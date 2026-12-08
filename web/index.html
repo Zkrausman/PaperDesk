@@ -30,7 +30,7 @@
           <section class="pages-section" aria-labelledby="pages-label">
             <div class="section-label" id="pages-label">PAGES <span id="page-count">02</span></div>
             <div class="page-list" id="page-list"></div>
-            <div class="m2-actions"><button class="quiet-button" id="new-weather">+ Weather</button><button class="quiet-button" id="new-ambient">+ Ambient art</button><button class="quiet-button" id="new-gallery">+ Photo gallery</button><button class="quiet-button" id="new-agenda">+ Optional agenda</button></div>
+            <div class="m2-actions"><button class="quiet-button" id="new-weather">+ Weather</button><button class="quiet-button" id="new-ambient">+ Ambient art</button><button class="quiet-button" id="new-generative">+ Daily art</button><button class="quiet-button" id="new-gallery">+ Photo gallery</button><button class="quiet-button" id="new-agenda">+ Optional agenda</button></div>
           </section>
 
           <section class="edit-section" aria-labelledby="edit-label">
@@ -78,6 +78,13 @@
               <label class="field-label interval-label" for="art-style">Original artwork</label>
               <select id="art-style" class="select-input"><option value="horizon">Quiet horizon</option><option value="grove">Autumn grove</option></select>
               <p class="rotation-note">Procedural six-ink artwork · no network needed.</p>
+            </div>
+            <div id="generative-controls" hidden>
+              <label class="field-label interval-label" for="edition-style">Daily edition style</label>
+              <select class="select-input" id="edition-style"><option value="geometry">Geometric print</option><option value="woodblock">Woodblock-inspired landscape</option></select>
+              <label class="field-label interval-label" for="edition-date">Edition date (empty = current UTC day)</label>
+              <input class="select-input" id="edition-date" type="date" min="1970-01-01" max="2100-12-31">
+              <p class="rotation-note">Original deterministic artwork, changes once per UTC day when date is blank.</p>
             </div>
             <div id="calendar-controls" hidden>
               <div id="calendar-manual">

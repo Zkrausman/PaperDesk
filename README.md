@@ -161,3 +161,14 @@ node --test web/*.test.mjs
 ```
 
 The tests exercise initial read and periodic checks, atomic replacement, unchanged-file no-rewrite behavior, deletion, recurrence/exclusion, DST and all-day boundaries, malformed/oversized/non-regular sources, missing source and recovery, save failure, restart/source matching, privacy and manual import separation, with synthetic fixtures only. The browser and physical E1002 remain unverified; no browser permission retry or device flashing was attempted.
+
+## M8 daily original art
+
+New office workspaces also include **Edition of the day**. Add a Daily art page to an existing workspace without replacing its contents. Choose geometric print or woodblock-inspired landscape and the accent ink. Leave the date blank for a new deterministic composition each UTC day, or pin a date (1970–2100) and save. The v1 seed is SHA-256 of date, style and accent and a fixed local PRNG; there is no external image generation or artwork replication. The browser checks for a day change once per minute while displaying the page, but device refresh policy and manual feed publishing stay unchanged.
+
+[Geometric edition](samples/m8/geometry-2026-12-08.png) · [next day](samples/m8/geometry-2026-12-09.png) · [woodblock-inspired edition](samples/m8/woodblock-2026-12-08.png) · [next day](samples/m8/woodblock-2026-12-09.png).
+
+```sh
+go run ./cmd/export-office-samples -daily -out samples/m8
+python3 tools/rasterize_samples.py samples/m8/*.svg
+```

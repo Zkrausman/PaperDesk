@@ -32,6 +32,10 @@ func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, erro
 	if photoIndex != 0 {
 		return nil, "", errors.New("photo index requires selected photos")
 	}
+	if scene.Kind == "generative" {
+		svg, e := RenderGenerative(scene, c.now())
+		return []byte(svg), "image/svg+xml; charset=utf-8", e
+	}
 	if scene.Kind == "weather" {
 		w, e := c.Weather.Snapshot()
 		if e != nil {

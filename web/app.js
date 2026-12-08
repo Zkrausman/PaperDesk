@@ -3,6 +3,7 @@ import { HEIGHT, WIDTH, quantizeRGBA } from "/quantize.mjs";
 import { pageAtElapsed, photoAtElapsed } from "/rotation.mjs";
 import { calendarStatusText, calendarFrameKey } from "/calendar-status.mjs";
 
+import { dailyFrameKey } from "/daily-frame.mjs";
 import { weatherStatusText, weatherFrameKey } from "/weather-status.mjs";
 
 const $ = (selector) => document.querySelector(selector);
@@ -53,7 +54,8 @@ function paintPhotoList(scene) {
 }
 function paintContent(scene) {
  const gallery=scene.kind==="gallery";$("#photo-controls").hidden=!gallery;$("#calendar-controls").hidden=scene.kind!=="agenda";
- $("#weather-controls").hidden=scene.kind!=="weather";$("#ambient-controls").hidden=scene.kind!=="ambient";
+ $("#weather-controls").hidden=scene.kind!=="weather";$("#ambient-controls").hidden=scene.kind!=="ambient";$("#generative-controls").hidden=scene.kind!=="generative";
+ if(scene.kind==="generative"){$("#edition-style").value=scene.artStyle;$("#edition-date").value=scene.artDate||"";}
  if(scene.kind==="weather"){$("#weather-unit").value=scene.weatherUnit;paintWeatherStatus();}
  if(scene.kind==="ambient")$("#art-style").value=scene.artStyle;
  if(gallery){$("#photo-fit").value=scene.photoFit||"cover";$("#photo-dither").value=scene.photoDither||"ordered";$("#photo-interval").value=scene.photoIntervalMinutes||30;paintPhotoList(scene);paintPhotoPosition();}
@@ -90,6 +92,8 @@ async function checkCalendarStatus(){
 }
 setInterval(checkCalendarStatus,60000);
 
+let dailyRefreshKey=null;
+setInterval(()=>{if(!workspace)return;const key=dailyFrameKey(activeScene(),new Date());if(key!==null && key!==dailyRefreshKey)requestRender();},60000);
 let weatherRefreshKey=null,weatherEpoch=0,weatherPollActive=false;
 function paintWeatherStatus(){ $("#weather-status").textContent=weatherStatusText(library.weather); }
 async function importWeather(){
@@ -173,8 +177,8 @@ async function saveWorkspace() {
 function addPage(kind) {
   if (scenes.length>=8) { announce("A workspace supports up to eight pages."); return; }
   let n=1; while(scenes.some(s=>s.id===`${kind}-${n}`)) n++;
-  const id=`${kind}-${n}`; const titles={agenda:"New dashboard",gallery:"New gallery",weather:"The week ahead",ambient:"Quiet horizon"}; const page={id,kind,title:titles[kind],accent:"#39769B",widgets:kind==="agenda"?["agenda","calendar","gallery"]:[kind]};
- if(kind==="weather")page.weatherUnit="C";if(kind==="ambient")page.artStyle="horizon";
+  const id=`${kind}-${n}`; const titles={agenda:"New dashboard",gallery:"New gallery",weather:"The week ahead",ambient:"Quiet horizon",generative:"Edition of the day"}; const page={id,kind,title:titles[kind],accent:"#39769B",widgets:kind==="agenda"?["agenda","calendar","gallery"]:[kind]};
+ if(kind==="weather")page.weatherUnit="C";if(kind==="ambient")page.artStyle="horizon";if(kind==="generative")page.artStyle="geometry";
   if (kind==="agenda") page.template="classic";
   scenes.push(page); config.rotation.pageIds.push(id); changed(); selectPage(id); paintPages();
 }
@@ -220,7 +224,7 @@ function paintPages() {
     cardTitle.textContent = scene.title;
     const cardMeta = document.createElement("span");
     cardMeta.className = "page-card-meta";
-    cardMeta.textContent = ({gallery:"Photo gallery",agenda:"Optional agenda",weather:"Seven-day forecast",ambient:"Ambient art"})[scene.kind];
+    cardMeta.textContent = ({gallery:"Photo gallery",agenda:"Optional agenda",weather:"Seven-day forecast",ambient:"Ambient art",generative:"Daily art"})[scene.kind];
     copy.append(cardTitle, cardMeta);
     const arrow = document.createElement("span");
     arrow.className = "page-arrow";
@@ -323,6 +327,7 @@ async function requestRender() {
   const scene = structuredClone(activeScene());
   agendaRefreshKey=calendarFrameKey(scene,library.calendar,new Date());
   weatherRefreshKey=weatherFrameKey(scene,library.weather);
+  dailyRefreshKey=dailyFrameKey(scene,new Date());
   if (!scene || scene.title.trim() === "") {
     $("#preview-feedback").textContent="Add a page title to render this frame.";
     return;
@@ -499,6 +504,9 @@ $("#new-ambient").addEventListener("click",()=>{if(workspace)addPage("ambient");
 $("#weather-import").addEventListener("click",importWeather);
 $("#weather-unit").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="weather"){s.weatherUnit=e.target.value;changed();requestRender();}});
 $("#art-style").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="ambient"){s.artStyle=e.target.value;changed();requestRender();}});
+$("#new-generative").addEventListener("click",()=>{if(workspace)addPage("generative");});
+$("#edition-style").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="generative"){s.artStyle=e.target.value;changed();requestRender();}});
+$("#edition-date").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="generative"){s.artDate=e.target.value;changed();requestRender();}});
 $("#new-gallery").addEventListener("click",()=>{if(workspace)addPage("gallery");});
 $("#delete-page").addEventListener("click",()=>{if(workspace)removePage();});
 $("#move-page-up").addEventListener("click",()=>{if(workspace)movePage(-1);});
