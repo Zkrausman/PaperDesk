@@ -32,3 +32,8 @@ test("shared location affects astronomy's day and city, explicit overrides are i
  const override={...s,skyLatitude:0,skyLongitude:0,skyZone:"UTC"};
  assert.equal(dailyFrameKey(override,a,p),dailyFrameKey(override,a,{...p,latitude:20,city:"Another city"}));
 });
+
+test("museum curator layout and daily collection are separate native frame inputs",()=>{
+ const d=new Date("2026-12-08T12:00:00Z"),s={id:"museum",kind:"museum",museumWork:"daily",museumCaption:true,accent:"#39769B"};
+ const key=dailyFrameKey(s,d);assert.notEqual(dailyFrameKey({...s,museumContext:true},d),key);assert.notEqual(dailyFrameKey({...s,museumCollection:"japan"},d),key);
+});

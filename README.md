@@ -1,6 +1,6 @@
 # PaperDesk
 
-PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. The original editor is offline; M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files. M4 adds a checksummed device frame format, an isolated read-only LAN feed, and compiled ESP32-S3 firmware with host-tested cache, retry and refresh policy. M5 adds conservative daily maintenance refresh and an explicit all-white storage-clear workflow. M6 adds a periodically verified, read-only subscription to one explicitly selected local ICS file. M7 changes fresh workspaces to office-first weather and ambient art; the calendar is optional. M8 adds daily procedural art, M9 adds local approximate astronomy, and M10 adds a curated offline personal museum. M11 adds a shared private office location and an opt-in public NWS forecast. M12 adds the real location/time-specific Tonight’s Sky chart. M13 adds a dedicated six-ink Theme Studio. M14 prepares reproducible Linux and Windows x64 host packages.
+PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. The original editor is offline; M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files. M4 adds a checksummed device frame format, an isolated read-only LAN feed, and compiled ESP32-S3 firmware with host-tested cache, retry and refresh policy. M5 adds conservative daily maintenance refresh and an explicit all-white storage-clear workflow. M6 adds a periodically verified, read-only subscription to one explicitly selected local ICS file. M7 changes fresh workspaces to office-first weather and ambient art; the calendar is optional. M8 adds daily procedural art, M9 adds local approximate astronomy, and M10 adds a curated offline personal museum. M11 adds a shared private office location and an opt-in public NWS forecast. M12 adds the real location/time-specific Tonight’s Sky chart. M13 adds a dedicated six-ink Theme Studio. M14 prepares reproducible Linux and Windows x64 host packages. M15 adds a virtual device lab; M16 a custom widget studio; M17 adaptive scene selection; M18 local photo curation; M19 curated museum context and portable host updates.
 
 ## Run locally
 
@@ -221,7 +221,7 @@ Reproduce from the checked-in cache:
 ```sh
 go run ./cmd/export-museum-samples -captions -out internal/paperdesk/museum_assets
 python3 tools/rasterize_samples.py internal/paperdesk/museum_assets/*-caption.svg
-go run ./cmd/export-museum-samples
+go run ./cmd/export-museum-samples -legacy
 ```
 
 ### Office milestone acceptance and remaining gaps
@@ -398,3 +398,32 @@ In a Photo gallery page, explicitly import local JPEG/PNG files (existing per-fi
 **Smart crop** estimates focus from contrast gradients in a fixed 32×32 oriented sampling grid with mild center bias, clamping the crop to the image boundary. It is deterministic and local, not face recognition or ML; uniform images center-crop, and manual center/contain are always available. Error diffusion adds a Floyd–Steinberg option beside ordered and nearest-ink quantization. Each renderer emits a native exact-palette PNG; the original import is unchanged. The existing 5–1440-minute per-page photo rotation and firmware's separate refresh gate remain intact.
 
 The synthetic lighthouse in `samples/m18/` intentionally places the subject off-center; compare `center-ordered.png`, `smart-ordered.png`, `smart-diffusion.png` and `full-fit.png`. Reproduce with `go run ./cmd/export-photo-curation-samples`. No personal photos were used. Tests cover bounded curation metadata, local save/reopen and embedded upload/render, deterministic focus/quantization and all supported fits; browser and hardware behavior remain unverified.
+
+## M19 — Personal museum curator
+
+The offline **Personal museum** now has six individually verified Open Access works, with daily UTC selection from all works or a saved Japanese prints, European painting, or American landscape collection. Pin any single artwork independently of the daily collection. The editor shows the selected work's actual title, artist, date, era, medium, a short original curatorial note, credit line and an explicit link to the official object page. The optional **Curator's card** puts the same context alongside the complete image at native 800×480; the classic small caption and uncaptioned views remain. All six-ink art pixels are untouched by browser/editor themes, with only the chrome recolored. Workspace v9 preserves old museum selections, captions, and all other pages. New museum pages expose curator mode by default; existing pages opt in.
+
+The local images and context plates are bundled and their source identities checked; no museum request is made at application runtime. The daily selector will skip an unverified primary to a verified alternate within the chosen collection, visibly marking the alternate as an **OFFLINE CACHE FALLBACK** and showing its actual details. A fixed selection is never silently substituted; when no verified artwork is available, show an explicit no-art fallback rather than inventing art or making a network request.
+
+### Additional per-work source verification (2026-12-08)
+
+The official [Met Open Access policy](https://www.metmuseum.org/hubs/open-access) provides CC0 redistribution for individually identified public-domain images and their basic records. The three M19 additions were each checked for the official object page, matching Collection API ID, true `isPublicDomain` flag, official image URL, bounded JPEG size/dimensions, and the SHA-256 of the exact downloaded source. Two Monet records considered for inclusion lacked the API public-domain flag and image; they were **excluded**, not substituted. Context text is freshly written from the cited object information and visual observations.
+
+| Artist / work | Official record | Cached source SHA-256 |
+|---|---|---|
+| Johannes Vermeer, *Young Woman with a Water Pitcher*, ca. 1662 | [Object 437881](https://www.metmuseum.org/art/collection/search/437881) · [API](https://collectionapi.metmuseum.org/public/collection/v1/objects/437881) | `13120aa067755f1f50d2b900417807ef9da3f8b2b63a1bbea428fe3f2d8d00a9` |
+| Thomas Cole, *The Oxbow*, 1836 | [Object 10497](https://www.metmuseum.org/art/collection/search/10497) · [API](https://collectionapi.metmuseum.org/public/collection/v1/objects/10497) | `917a5ac37897c7d10bbe2116cc1ababa7f6cff94e1a85eec4f4f243a2aa1fc06` |
+| Pieter Bruegel the Elder, *The Harvesters*, 1565 | [Object 435809](https://www.metmuseum.org/art/collection/search/435809) · [API](https://collectionapi.metmuseum.org/public/collection/v1/objects/435809) | `98dc6d6e23c008b23056108d04d9143b8c7f73fe6fa2a940fd09663290135e25` |
+
+Original three work attributions remain in M10. Each preserved JSON contains its artwork credit and actual official image URL. All six records are included in the portable release licenses. Actual native cards are in `samples/m19/`.
+
+```sh
+go run ./cmd/export-museum-samples -captions -out internal/paperdesk/museum_assets
+go run ./cmd/export-museum-samples -context-plates -out internal/paperdesk/museum_assets
+python3 tools/rasterize_samples.py internal/paperdesk/museum_assets/*-caption.svg internal/paperdesk/museum_assets/*-context.svg internal/paperdesk/museum_assets/museum-fallback.svg
+go run ./cmd/export-museum-samples -curator -out samples/m19
+```
+
+### M15–M19 portable host update
+
+From the clean M19 commit: `python3 tools/build_host_release.py --milestone m19 --verify`. This produces two reproducibility-checked host archives and receipt at `.paperdesk/releases/m19/`, independent of the previous M14 outputs. No archive contains actual owner configuration, photos, contact information, calendar files or provider cache. Linux native startup and Windows cross-compilation are distinct; native Windows runner, browser interaction and real display tests remain outstanding. No firmware changes are necessary for these host-only features; the portable firmware host simulation is the source of verified cooldown, cache and refresh behavior.

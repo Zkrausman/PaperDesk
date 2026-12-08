@@ -1,4 +1,4 @@
-# PaperDesk M14 host setup (Linux & Windows x64)
+# PaperDesk host setup (Linux & Windows x64)
 
 PaperDesk host is a local-only Go application with embedded editor, six-ink renderer, curated museum images and astronomy catalog. The portable archive is not an installer: it changes no system settings, installs no dependencies, and requires no Go/Node runtime. It does not contain the owner's workspace, coordinates, calendar, contact information, Wi-Fi credentials, weather/sky caches or private previews.
 
@@ -20,7 +20,7 @@ Windows PowerShell (keep it open):
 
 When the console prints “PaperDesk is ready,” open http://127.0.0.1:8080 in your local browser. Stop with Ctrl+C. If port 8080 is occupied, run `./paperdesk -addr 127.0.0.1:8082` or `.\paperdesk.exe -addr 127.0.0.1:8082` and open that address. The editor accepts only loopback; no firewall changes or public hosting are needed.
 
-A new workspace has weather, ambient art, daily art, Tonight's Sky and personal museum; optional dashboard/photo/calendar pages remain available. Save the workspace after editing. Theme Studio provides six physical palette presets and custom themes; editor dark mode is independent of the display.
+A new workspace has weather, ambient art, daily art, Tonight's Sky and personal museum; optional dashboard/photo/calendar pages remain available. Save the workspace after editing. Theme Studio provides six physical palette presets and custom themes; editor dark mode is independent of the display. In M15–M19 use Setup for the virtual device lab, Widget Studio for reusable native compositions, Adaptive scenes for opt-in local time/daylight scheduling, Photo gallery for private albums and favorites, and Personal museum for curated public-domain art with an optional context card.
 
 ## Local data and paths
 

@@ -54,6 +54,8 @@ type Scene struct {
 	SkyDate              string         `json:"skyDate,omitempty"`
 	SkyView              string         `json:"skyView,omitempty"`
 	MuseumWork           string         `json:"museumWork,omitempty"`
+	MuseumCollection     string         `json:"museumCollection,omitempty"`
+	MuseumContext        bool           `json:"museumContext,omitempty"`
 	MuseumCaption        bool           `json:"museumCaption,omitempty"`
 	Composition          []CustomWidget `json:"composition,omitempty"`
 	ThemeID              string         `json:"themeId,omitempty"`
@@ -237,10 +239,13 @@ func ValidateScene(scene Scene) error {
 		}
 	}
 	if scene.Kind == "museum" {
+		if !museumCollectionKnown(scene.MuseumCollection) {
+			return errors.New("unknown museum collection")
+		}
 		if scene.MuseumWork != "daily" && !museumWorkKnown(scene.MuseumWork) {
 			return errors.New("unknown museum artwork")
 		}
-	} else if scene.MuseumWork != "" || scene.MuseumCaption {
+	} else if scene.MuseumWork != "" || scene.MuseumCaption || scene.MuseumCollection != "" || scene.MuseumContext {
 		return errors.New("museum settings require a museum page")
 	}
 	if e := validateCustom(scene); e != nil {

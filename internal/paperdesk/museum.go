@@ -25,12 +25,19 @@ type MuseumWork struct {
 	ID         string
 	ObjectID   int
 	ShortTitle string
+	Collection string
+	Era        string
+	Medium     string
+	Context    string
 }
 
 var museumWorks = []MuseumWork{
-	{"great-wave", 36491, "Under the Wave off Kanagawa"},
-	{"wheat-field", 436535, "Wheat Field with Cypresses"},
-	{"ejiri", 56988, "Ejiri in Suruga Province"},
+	{"great-wave", 36491, "Under the Wave off Kanagawa", "japan", "Edo-period Japan", "Woodblock print", "A towering wave dwarfs boats; distant Mount Fuji anchors Hokusai's series of views."},
+	{"wheat-field", 436535, "Wheat Field with Cypresses", "europe", "Late 19th-century Europe", "Oil on canvas", "Painted at Saint-Rémy in 1889, wind-shaped cypresses stand above a field of wheat."},
+	{"ejiri", 56988, "Ejiri in Suruga Province", "japan", "Edo-period Japan", "Woodblock print", "A gust scatters travelers' papers as Mount Fuji appears beyond the road."},
+	{"water-pitcher", 437881, "Young Woman with a Water Pitcher", "europe", "Dutch Golden Age", "Oil on canvas", "Window light turns a quiet morning ritual into a study of the domestic interior."},
+	{"oxbow", 10497, "The Oxbow", "america", "American Romantic landscape", "Oil on canvas", "Storm-struck woods overlook farmland; the river's bend divides the landscape."},
+	{"harvesters", 435809, "The Harvesters", "europe", "Netherlandish Renaissance", "Oil on oak", "Harvest labor and midday rest fill a summer landscape from a cycle of the seasons."},
 }
 
 func MuseumWorks() []MuseumWork { return append([]MuseumWork(nil), museumWorks...) }
@@ -42,20 +49,41 @@ func museumWorkKnown(id string) bool {
 	}
 	return false
 }
-func museumWorkFor(selection string, now time.Time) (MuseumWork, error) {
-	if selection == "daily" {
-		// UTC date ordinal modulo the curated collection; floor for pre-epoch dates.
-		day := now.UTC().Truncate(24*time.Hour).Unix() / 86400
-		n := int64(len(museumWorks))
-		i := (day%n + n) % n
-		return museumWorks[i], nil
+func museumCollectionKnown(id string) bool {
+	return id == "" || id == "all" || id == "japan" || id == "europe" || id == "america"
+}
+func museumCandidates(selection, collection string, now time.Time) ([]MuseumWork, error) {
+	if !museumCollectionKnown(collection) {
+		return nil, errors.New("unknown museum collection")
 	}
-	for _, w := range museumWorks {
-		if selection == w.ID {
-			return w, nil
+	if selection != "daily" {
+		for _, work := range museumWorks {
+			if selection == work.ID {
+				return []MuseumWork{work}, nil
+			}
+		}
+		return nil, errors.New("unknown museum artwork")
+	}
+	var group []MuseumWork
+	for _, work := range museumWorks {
+		if collection == "" || collection == "all" || work.Collection == collection {
+			group = append(group, work)
 		}
 	}
-	return MuseumWork{}, errors.New("unknown museum artwork")
+	if len(group) == 0 {
+		return nil, errors.New("empty museum collection")
+	}
+	day := now.UTC().Truncate(24*time.Hour).Unix() / 86400
+	n := int64(len(group))
+	i := int((day%n + n) % n)
+	return append(append([]MuseumWork{}, group[i:]...), group[:i]...), nil
+}
+func museumWorkFor(selection string, now time.Time) (MuseumWork, error) {
+	works, e := museumCandidates(selection, "all", now)
+	if e != nil {
+		return MuseumWork{}, e
+	}
+	return works[0], nil
 }
 
 type museumRecord struct {
@@ -65,6 +93,8 @@ type museumRecord struct {
 	Date         string `json:"objectDate"`
 	PublicDomain bool   `json:"isPublicDomain"`
 	SHA256       string `json:"sha256"`
+	URL          string `json:"objectURL"`
+	Credit       string `json:"creditLine"`
 }
 
 func museumSource(work MuseumWork) (museumRecord, []byte, error) {
@@ -118,13 +148,29 @@ func renderMuseum(s Scene, now time.Time, t *Theme) ([]byte, error) {
 	if s.Kind != "museum" {
 		return nil, errors.New("museum scene required")
 	}
-	work, e := museumWorkFor(s.MuseumWork, now)
+	candidates, e := museumCandidates(s.MuseumWork, s.MuseumCollection, now)
 	if e != nil {
 		return nil, e
 	}
+	return renderMuseumCandidates(candidates, func(work MuseumWork, fallback bool) ([]byte, error) { return renderMuseumWork(s, work, t, fallback) }, func() ([]byte, error) { return museumOfflineFrame(t) })
+}
+func renderMuseumCandidates(candidates []MuseumWork, render func(MuseumWork, bool) ([]byte, error), offline func() ([]byte, error)) ([]byte, error) {
+	for i, work := range candidates {
+		if rendered, e := render(work, i > 0); e == nil {
+			return rendered, nil
+		}
+	}
+	// Fixed selections are never silently replaced. Daily alternatives are
+	// restricted to the already-verified local collection.
+	return offline()
+}
+func renderMuseumWork(s Scene, work MuseumWork, t *Theme, fallback bool) ([]byte, error) {
 	_, source, e := museumSource(work)
 	if e != nil {
 		return nil, e
+	}
+	if s.MuseumContext || fallback {
+		return renderMuseumContext(s, work, source, t, fallback)
 	}
 	// Contain rather than crop: preserve the complete museum image, pulled
 	// through the same bounded gallery decoder and deterministic palette mapper.

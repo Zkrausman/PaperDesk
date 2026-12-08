@@ -10,7 +10,7 @@ import (
 	"sync"
 )
 
-const WorkspaceVersion = 8
+const WorkspaceVersion = 9
 const MaxWorkspaceBytes = 64 << 10
 
 // Workspace is the editable part of the E1002 profile. The hardware profile
@@ -107,6 +107,9 @@ func DecodeWorkspace(r io.Reader) (Workspace, error) {
 		w.Version = 7
 	}
 	if w.Version == 7 {
+		w.Version = 8
+	}
+	if w.Version == 8 {
 		w.Version = WorkspaceVersion
 	}
 	return w, ValidateWorkspace(w)

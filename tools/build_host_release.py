@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -26,7 +27,7 @@ SKY_FILES = (
     "ATTRIBUTION.md", "HYG-LICENSE.txt", "ASTROPY-LICENSE.txt",
     "stars.csv", "constellation-roman87.dat", "constellation-names.dat",
 )
-MUSEUM_RECORDS = ("36491.json", "436535.json", "56988.json")
+MUSEUM_RECORDS = ("36491.json", "436535.json", "56988.json", "437881.json", "10497.json", "435809.json")
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -98,19 +99,22 @@ def bundled_docs(goroot):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--out", type=Path, default=ROOT / ".paperdesk/releases/m14")
+    ap.add_argument("--milestone", default="m14", help="archive label, e.g. m19")
+    ap.add_argument("--out", type=Path, help="default: .paperdesk/releases/<milestone>")
     ap.add_argument("--verify", action="store_true")
     args = ap.parse_args()
     if git("status", "--porcelain", "--untracked-files=all"):
         raise SystemExit("Release packaging requires a clean Git checkout.")
-    out = args.out.resolve()
+    if not re.fullmatch(r"m[0-9]{1,3}", args.milestone):
+        raise SystemExit("Invalid milestone label; expected mNN.")
+    out = (args.out or ROOT / ".paperdesk/releases" / args.milestone).resolve()
     out.mkdir(parents=True, exist_ok=True, mode=0o700)
     commit = git("rev-parse", "HEAD")
     env = environment("linux")
     version = subprocess.check_output(["go", "version"], cwd=ROOT, env=env, text=True).strip()
     goroot = Path(subprocess.check_output(["go", "env", "GOROOT"], cwd=ROOT, env=env, text=True).strip())
     docs = bundled_docs(goroot)
-    manifest = {"version": 1, "commit": commit, "go": version,
+    manifest = {"version": 1, "milestone": args.milestone, "commit": commit, "go": version,
                 "buildFlags": "-mod=readonly -trimpath -buildvcs=false -ldflags=-buildid=",
                 "reproducibilityChecked": args.verify, "targets": {}}
     with tempfile.TemporaryDirectory(prefix="host-build-", dir=out) as temp:
@@ -123,9 +127,9 @@ def main():
                 if bins != repeat:
                     raise SystemExit(f"Non-reproducible binaries: {name}")
             files = dict(docs, **bins)
-            files["BUILD.txt"] = f"PaperDesk M14\nCommit: {commit}\n{version}\nTarget: {name}\n".encode()
+            files["BUILD.txt"] = f"PaperDesk {args.milestone.upper()}\nCommit: {commit}\n{version}\nTarget: {name}\n".encode()
             files["SHA256SUMS.txt"] = "".join(f"{sha(data)}  {key}\n" for key, data in sorted(files.items())).encode()
-            zipname = f"paperdesk-m14-{name}.zip"
+            zipname = f"paperdesk-{args.milestone}-{name}.zip"
             path = stage / zipname
             archive(path, files, set(bins))
             zipped = path.read_bytes()

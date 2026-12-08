@@ -118,10 +118,33 @@ function customWeatherKey(scene,status){
  const key=weatherFrameKey(customDataScene(scene,"weather"),status);if(!key||scene?.kind!=="custom"||!status?.zone)return key;
  try{return JSON.stringify([key,new Intl.DateTimeFormat("en-CA",{timeZone:status.zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())]);}catch{return key;}
 }
+let museumEpoch=0,museumCatalog=null;
+async function paintMuseum(scene){
+ const version=++museumEpoch;const selection=scene.museumWork,collection=scene.museumCollection||"all";
+ $("#museum-work").value=selection;$("#museum-collection").value=collection;$("#museum-collection").disabled=selection!=="daily";
+ $("#museum-context").checked=!!scene.museumContext;$("#museum-caption").checked=!!scene.museumCaption;$("#museum-caption").disabled=!!scene.museumContext;
+ $("#museum-status").textContent="Checking local verified cache…";
+ const query=new URLSearchParams({work:selection,collection,caption:!!scene.museumCaption,context:!!scene.museumContext});
+ try{
+  const response=await fetch("/api/museum?"+query,{cache:"no-store"});if(!response.ok)throw Error("Museum unavailable");
+  const result=await response.json();if(version!==museumEpoch||activeId!==scene.id)return;
+  museumCatalog=result.catalog;
+  const select=$("#museum-work");select.replaceChildren();
+  for(const [id,title] of [["daily","Daily selection (UTC)"],...museumCatalog.map(w=>[w.id,w.artist+" · "+w.title])]){const o=document.createElement("option");o.value=id;o.textContent=title;select.append(o);}
+  if(!Array.from(select.options).some(o=>o.value===selection)){const o=document.createElement("option");o.value=selection;o.textContent="Saved artwork (unavailable)";select.append(o);}select.value=selection;
+  const w=result.selected;$("#museum-selected-title").textContent=w?.title||"No verified artwork";
+  $("#museum-selected-artist").textContent=w?`${w.artist} · ${w.date} · ${w.era} · ${w.medium}`:"";
+  $("#museum-selected-context").textContent=w?.context||"The local museum cache does not contain an available selection.";
+  $("#museum-selected-credit").textContent=w?w.credit+" · The Met / public domain (CC0)":"";
+  const link=$("#museum-source");link.hidden=!w||!/^https:\/\/www\.metmuseum\.org\/art\/collection\/search\/\d+$/.test(w.source);
+  if(!link.hidden)link.href=w.source;else link.removeAttribute("href");
+  $("#museum-status").textContent=result.fallback?"Offline fallback · "+(w?"verified alternate artwork":"no verified art available"):"Verified bundled artwork · offline ready";
+ }catch(error){if(version===museumEpoch&&activeId===scene.id){$("#museum-selected-title").textContent="Local museum unavailable";for(const id of ["museum-selected-artist","museum-selected-context","museum-selected-credit"])$("#"+id).textContent="";$("#museum-source").hidden=true;$("#museum-status").textContent="Could not verify the local cache.";}}
+}
 function paintContent(scene) {
  const gallery=scene.kind==="gallery";$("#office-controls").hidden=!["weather","astronomy"].includes(scene.kind);if(!$("#office-controls").hidden)paintOffice();$("#photo-controls").hidden=!gallery;$("#calendar-controls").hidden=scene.kind!=="agenda";
  $("#weather-controls").hidden=scene.kind!=="weather";$("#ambient-controls").hidden=scene.kind!=="ambient";$("#generative-controls").hidden=scene.kind!=="generative";$("#astronomy-controls").hidden=scene.kind!=="astronomy";$("#museum-controls").hidden=scene.kind!=="museum";
- if(scene.kind==="museum"){$("#museum-work").value=scene.museumWork;$("#museum-caption").checked=!!scene.museumCaption;}
+ if(scene.kind==="museum")paintMuseum(scene);
  if(scene.kind==="astronomy"){paintSkyView(scene);paintSkyLocation(scene); $("#sky-latitude").value=scene.skyLatitude??"";$("#sky-longitude").value=scene.skyLongitude??"";$("#sky-zone").value=scene.skyZone||"";$("#sky-date").value=scene.skyDate||"";}
  if(scene.kind==="generative"){$("#edition-style").value=scene.artStyle;$("#edition-date").value=scene.artDate||"";}
  if(scene.kind==="weather"){$("#weather-unit").value=scene.weatherUnit;paintWeatherStatus();}
@@ -161,7 +184,7 @@ async function checkCalendarStatus(){
 setInterval(checkCalendarStatus,60000);
 
 let dailyRefreshKey=null;
-setInterval(()=>{if(!workspace)return;const key=activeDailyKey(activeScene());if(key!==null && key!==dailyRefreshKey)requestRender();},60000);
+setInterval(()=>{if(!workspace)return;const scene=activeScene(),key=activeDailyKey(scene);if(key!==null && key!==dailyRefreshKey){if(scene.kind==="museum")paintMuseum(scene);requestRender();}},60000);
 let weatherRefreshKey=null,weatherEpoch=0,weatherPollActive=false;
 function paintWeatherStatus(){ $("#weather-status").textContent=weatherStatusText(library.weather);$("#weather-manual").hidden=library.office?.weatherProvider==="nws"; }
 function activeDailyKey(s){
@@ -512,7 +535,7 @@ function addPage(kind) {
   if (scenes.length>=8) { announce("A workspace supports up to eight pages."); return; }
   let n=1; while(scenes.some(s=>s.id===`${kind}-${n}`)) n++;
   const id=`${kind}-${n}`; const titles={agenda:"New dashboard",gallery:"New gallery",weather:"The week ahead",ambient:"Quiet horizon",generative:"Edition of the day",astronomy:"Tonight’s sky",museum:"Personal museum",custom:"A deliberate day"}; const page={id,kind,title:titles[kind],accent:"#39769B",widgets:kind==="agenda"?["agenda","calendar","gallery"]:[kind]};
- if(kind==="custom")page.composition=compositionPreset();if(kind==="weather")page.weatherUnit="F";if(kind==="ambient")page.artStyle="horizon";if(kind==="generative")page.artStyle="geometry";if(kind==="museum"){page.museumWork="daily";page.museumCaption=true;}if(kind==="astronomy")page.skyView="tonight";
+ if(kind==="custom")page.composition=compositionPreset();if(kind==="weather")page.weatherUnit="F";if(kind==="ambient")page.artStyle="horizon";if(kind==="generative")page.artStyle="geometry";if(kind==="museum"){page.museumWork="daily";page.museumCaption=true;page.museumContext=true;}if(kind==="astronomy")page.skyView="tonight";
   if (kind==="agenda") page.template="classic";
   scenes.push(page); config.rotation.pageIds.push(id); changed(); selectPage(id); paintPages();
 }
@@ -972,8 +995,10 @@ $("#sky-apply").addEventListener("click",()=>{
 $("#sky-clear").addEventListener("click",()=>{const s=activeScene();if(s?.kind==="astronomy"){delete s.skyLatitude;delete s.skyLongitude;delete s.skyZone;changed();paintContent(s);requestRender();}});
 $("#sky-date").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="astronomy"){s.skyDate=e.target.value;changed();requestRender();}});
 $("#new-museum").addEventListener("click",()=>{if(workspace)addPage("museum");});
-$("#museum-work").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="museum"){s.museumWork=e.target.value;changed();requestRender();}});
-$("#museum-caption").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="museum"){s.museumCaption=e.target.checked;changed();requestRender();}});
+$("#museum-work").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="museum"){s.museumWork=e.target.value;changed();paintMuseum(s);requestRender();}});
+$("#museum-collection").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="museum"){s.museumCollection=e.target.value;changed();paintMuseum(s);requestRender();}});
+$("#museum-context").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="museum"){s.museumContext=e.target.checked;changed();paintMuseum(s);requestRender();}});
+$("#museum-caption").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="museum"){s.museumCaption=e.target.checked;changed();paintMuseum(s);requestRender();}});
 $("#new-gallery").addEventListener("click",()=>{if(workspace)addPage("gallery");});
 $("#delete-page").addEventListener("click",()=>{if(workspace)removePage();});
 $("#move-page-up").addEventListener("click",()=>{if(workspace)movePage(-1);});

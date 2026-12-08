@@ -163,9 +163,17 @@
             </div>
             <div id="museum-controls" hidden>
               <label class="field-label interval-label" for="museum-work">Curated artwork</label>
-              <select id="museum-work" class="select-input"><option value="daily">Daily selection (UTC)</option><option value="great-wave">Hokusai · Under the Wave off Kanagawa</option><option value="wheat-field">Van Gogh · Wheat Field with Cypresses</option><option value="ejiri">Hokusai · Ejiri in Suruga Province</option></select>
+              <select id="museum-work" class="select-input"><option value="daily">Daily selection (UTC)</option><option value="great-wave">Hokusai · Under the Wave off Kanagawa</option><option value="wheat-field">Van Gogh · Wheat Field with Cypresses</option><option value="ejiri">Hokusai · Ejiri in Suruga Province</option><option value="water-pitcher">Vermeer · Young Woman with a Water Pitcher</option><option value="oxbow">Cole · The Oxbow</option><option value="harvesters">Bruegel · The Harvesters</option></select>
+              <label class="field-label interval-label" for="museum-collection">Daily collection</label>
+              <select id="museum-collection" class="select-input"><option value="all">All six works</option><option value="japan">Edo-period Japanese prints</option><option value="europe">European painting</option><option value="america">American landscape</option></select>
               <div class="m2-actions"><label><input id="museum-caption" type="checkbox"> Show discreet museum caption</label></div>
-              <p class="rotation-note">The Met Open Access · verified public domain images bundled locally. Entire image fits the frame; no live downloads. Title names the page; artwork title appears in caption.</p>
+              <div class="m2-actions"><label><input id="museum-context" type="checkbox"> Curator's card · artist, era, context</label></div>
+              <article id="museum-details" class="museum-details" aria-live="polite">
+                <div class="eyebrow">FROM THE COLLECTION</div><h3 id="museum-selected-title">Curated selection</h3><p id="museum-selected-artist"></p><p id="museum-selected-context"></p><small id="museum-selected-credit"></small>
+                <a id="museum-source" target="_blank" rel="noopener noreferrer" hidden>Official museum record ↗</a>
+                <p id="museum-status" role="status">Verified offline cache</p>
+              </article>
+              <p class="rotation-note">The Met Open Access · individually verified public-domain images bundled locally. Entire artwork always fits. Daily selection uses UTC. No live downloads.</p>
             </div>
             <div id="calendar-controls" hidden>
               <div id="calendar-manual">
@@ -299,7 +307,7 @@
         </section>
       </main>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
-      <footer class="app-footer"><span>PAPERDESK <b>·</b> M18 STUDIO</span><span>LOCAL ONLY <b>·</b> OPTIONAL PUBLIC FORECAST & SKY · NO ACCOUNTS</span></footer>
+      <footer class="app-footer"><span>PAPERDESK <b>·</b> M19 STUDIO</span><span>LOCAL ONLY <b>·</b> OPTIONAL PUBLIC FORECAST & SKY · NO ACCOUNTS</span></footer>
     </div>
   </body>
 </html>

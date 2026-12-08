@@ -13,8 +13,11 @@ import (
 func main() {
 	out := flag.String("out", "samples/m10", "output directory")
 	captions := flag.Bool("captions", false, "emit caption plate SVGs")
+	context := flag.Bool("context-plates", false, "emit curator and fallback plates")
+	curator := flag.Bool("curator", false, "emit curated artwork frames")
+	legacy := flag.Bool("legacy", false, "only original three M10 works")
 	flag.Parse()
-	if e := run(*out, *captions); e != nil {
+	if e := run(*out, *captions, *context, *curator, *legacy); e != nil {
 		fmt.Fprintln(os.Stderr, e)
 		os.Exit(1)
 	}
@@ -43,11 +46,24 @@ func write(path string, data []byte) error {
 	}
 	return closeErr
 }
-func run(out string, captions bool) error {
+func run(out string, captions, context, curator, legacy bool) error {
 	if e := os.MkdirAll(out, 0755); e != nil {
 		return e
 	}
-	for _, w := range paperdesk.MuseumWorks() {
+	for i, w := range paperdesk.MuseumWorks() {
+		if legacy && i >= 3 {
+			break
+		}
+		if context {
+			svg, e := paperdesk.MuseumContextSVG(w.ID)
+			if e != nil {
+				return e
+			}
+			if e = write(filepath.Join(out, w.ID+"-context.svg"), []byte(svg)); e != nil {
+				return e
+			}
+			continue
+		}
 		if captions {
 			svg, e := paperdesk.MuseumCaptionSVG(w.ID)
 			if e != nil {
@@ -60,6 +76,17 @@ func run(out string, captions bool) error {
 		}
 		s := paperdesk.DefaultConfig().Scenes[4]
 		s.MuseumWork = w.ID
+		if curator {
+			s.MuseumContext = true
+			b, e := paperdesk.RenderMuseum(s, time.Time{})
+			if e != nil {
+				return e
+			}
+			if e = write(filepath.Join(out, w.ID+"-curator.png"), b); e != nil {
+				return e
+			}
+			continue
+		}
 		for _, caption := range []bool{true, false} {
 			s.MuseumCaption = caption
 			b, e := paperdesk.RenderMuseum(s, time.Time{})
@@ -74,6 +101,9 @@ func run(out string, captions bool) error {
 				return e
 			}
 		}
+	}
+	if context {
+		return write(filepath.Join(out, "museum-fallback.svg"), []byte(paperdesk.MuseumFallbackSVG()))
 	}
 	return nil
 }

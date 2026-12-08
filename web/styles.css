@@ -286,3 +286,11 @@ button:disabled, select:disabled { opacity:.5; cursor:not-allowed; }
 .photo-collection #photo-use-collection{margin-top:7px;font-size:10px}
 .photo-favorite[aria-pressed="true"]{color:var(--red);font-weight:700}
 .photo-row label{gap:3px}.photo-row label span{font-size:9px}
+
+/* M19 local artwork provenance card. */
+.museum-details{margin:12px 0 5px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.museum-details h3{font:500 19px Georgia,serif;margin:5px 0 7px;line-height:1.1}
+.museum-details p{font-size:11px;line-height:1.5;color:var(--muted);margin:6px 0}
+.museum-details small{display:block;font-size:9px;line-height:1.4;color:var(--muted)}
+.museum-details a{display:inline-block;margin-top:7px;color:var(--blue);font-size:10px;text-decoration:underline}
+#museum-status{border-top:1px solid var(--line);padding-top:7px;font-weight:600;color:var(--green)}
