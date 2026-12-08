@@ -41,6 +41,10 @@ func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, erro
 	if photoIndex != 0 {
 		return nil, "", errors.New("photo index requires selected photos")
 	}
+	if scene.Kind == "landscape" {
+		svg, e := RenderLivingLandscape(scene, c.landscapeState(c.now()))
+		return []byte(svg), "image/svg+xml; charset=utf-8", e
+	}
 	if scene.Kind == "custom" {
 		d := CustomData{Now: c.now()}
 		for _, w := range scene.Composition {
@@ -128,6 +132,7 @@ func (c *LocalContent) WeatherState(now time.Time) (*WeatherSnapshot, WeatherSta
 func (c *LocalContent) routes(mux *http.ServeMux, store *WorkspaceStore) {
 	c.adaptiveRoute(mux)
 	c.museumRoute(mux)
+	c.landscapeRoute(mux)
 	mux.HandleFunc("GET /api/content", func(w http.ResponseWriter, _ *http.Request) {
 		photos, e := c.Photos.List()
 		if e != nil {

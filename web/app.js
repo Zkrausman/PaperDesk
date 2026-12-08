@@ -7,7 +7,7 @@ import { HEIGHT, WIDTH, quantizeRGBA } from "/quantize.mjs";
 import { pageAtElapsed, photoAtElapsed } from "/rotation.mjs";
 import { calendarStatusText, calendarFrameKey } from "/calendar-status.mjs";
 
-import { dailyFrameKey,museumSelectionKey } from "/daily-frame.mjs";
+import { dailyFrameKey,museumSelectionKey,landscapeFrameKey } from "/daily-frame.mjs";
 import { skyStatusText, skyFrameKey } from "/sky-status.mjs";
 import {roles,originalTheme,maxCustomThemes,validateTheme,contrastRatio,effectiveTheme,deleteThemeReference,editorAppearance,themeFile} from "/theme-studio.mjs";
 import { weatherStatusText, weatherFrameKey } from "/weather-status.mjs";
@@ -143,9 +143,21 @@ async function paintMuseum(scene,refresh=false){
   if(refresh&&previous!==null&&key!==previous)requestRender();
  }catch(error){if(version===museumEpoch&&activeId===scene.id){$("#museum-selected-title").textContent="Local museum unavailable";for(const id of ["museum-selected-artist","museum-selected-context","museum-selected-credit"])$("#"+id).textContent="";$("#museum-source").hidden=true;$("#museum-status").textContent="Could not verify the local cache.";}}
 }
+let landscapeEpoch=0,landscapeKey=null,landscapePolling=false;
+async function paintLandscape(scene,refresh=false){
+ const version=++landscapeEpoch;
+ try{
+  const response=await fetch("/api/landscape",{cache:"no-store"});if(!response.ok)throw Error("Landscape state unavailable");
+  const state=await response.json();if(version!==landscapeEpoch||scene.id!==activeId)return;
+  $("#landscape-status").textContent=[state.season,state.light,state.weather,state.weatherReason].join(" · ");
+  const key=landscapeFrameKey(scene,state),previous=landscapeKey;landscapeKey=key;
+  if(refresh&&previous!==null&&previous!==key)requestRender();
+ }catch{if(version===landscapeEpoch&&scene.id===activeId)$("#landscape-status").textContent="Local state unavailable · preview may be out of date.";}
+}
 function paintContent(scene) {
- const gallery=scene.kind==="gallery";$("#office-controls").hidden=!["weather","astronomy"].includes(scene.kind);if(!$("#office-controls").hidden)paintOffice();$("#photo-controls").hidden=!gallery;$("#calendar-controls").hidden=scene.kind!=="agenda";
+ const gallery=scene.kind==="gallery";$("#office-controls").hidden=!["weather","astronomy","landscape"].includes(scene.kind);if(!$("#office-controls").hidden)paintOffice();$("#photo-controls").hidden=!gallery;$("#calendar-controls").hidden=scene.kind!=="agenda";
  $("#weather-controls").hidden=scene.kind!=="weather";$("#ambient-controls").hidden=scene.kind!=="ambient";$("#generative-controls").hidden=scene.kind!=="generative";$("#astronomy-controls").hidden=scene.kind!=="astronomy";$("#museum-controls").hidden=scene.kind!=="museum";
+ $("#landscape-controls").hidden=scene.kind!=="landscape";if(scene.kind==="landscape")paintLandscape(scene);
  if(scene.kind==="museum")paintMuseum(scene);
  if(scene.kind==="astronomy"){paintSkyView(scene);paintSkyLocation(scene); $("#sky-latitude").value=scene.skyLatitude??"";$("#sky-longitude").value=scene.skyLongitude??"";$("#sky-zone").value=scene.skyZone||"";$("#sky-date").value=scene.skyDate||"";}
  if(scene.kind==="generative"){$("#edition-style").value=scene.artStyle;$("#edition-date").value=scene.artDate||"";}
@@ -188,6 +200,7 @@ setInterval(checkCalendarStatus,60000);
 let dailyRefreshKey=null;
 setInterval(async()=>{if(!workspace)return;const scene=activeScene(),key=activeDailyKey(scene);
  if(key!==null&&key!==dailyRefreshKey){if(scene.kind==="museum")paintMuseum(scene);requestRender();}
+ else if(scene?.kind==="landscape"&&!landscapePolling){landscapePolling=true;try{await paintLandscape(scene,true);}finally{landscapePolling=false;}}
  else if(scene?.kind==="museum"&&scene.museumWork==="daily"&&scene.museumCollection==="woodblock"&&!museumWeatherPolling){
   museumWeatherPolling=true;try{await paintMuseum(scene,true);}finally{museumWeatherPolling=false;}
  }
@@ -268,7 +281,7 @@ async function saveOffice(clear=false){
   library.office=saved;paintOffice();
   if(activeScene()?.kind==="astronomy"){paintSkyLocation(activeScene());try{library.skyStatus=await fetchSkyStatus();paintSkyProviderStatus();}catch{}}
   try{const st=await fetch("/api/weather/status",{cache:"no-store"});if(st.ok)library.weather=await st.json();else throw new Error("Unavailable");}catch{library.weather={provider:saved.weatherProvider,place:saved.city,available:false};}
-  paintWeatherStatus();requestRender();announce(clear?"Office location cleared; live weather off.":"Office location saved.");
+  paintWeatherStatus();if(activeScene()?.kind==="landscape")paintLandscape(activeScene());requestRender();announce(clear?"Office location cleared; live weather off.":"Office location saved.");
  }catch(e){announce(e.message);}finally{officeSaving=false;weatherEpoch++;$("#office-save").disabled=false;$("#office-clear").disabled=false;}
 }
 async function importWeather(){
@@ -541,7 +554,7 @@ async function saveWorkspace() {
 function addPage(kind) {
   if (scenes.length>=8) { announce("A workspace supports up to eight pages."); return; }
   let n=1; while(scenes.some(s=>s.id===`${kind}-${n}`)) n++;
-  const id=`${kind}-${n}`; const titles={agenda:"New dashboard",gallery:"New gallery",weather:"The week ahead",ambient:"Quiet horizon",generative:"Edition of the day",astronomy:"Tonight’s sky",museum:"Personal museum",custom:"A deliberate day"}; const page={id,kind,title:titles[kind],accent:"#39769B",widgets:kind==="agenda"?["agenda","calendar","gallery"]:[kind]};
+  const id=`${kind}-${n}`; const titles={agenda:"New dashboard",gallery:"New gallery",weather:"The week ahead",ambient:"Quiet horizon",generative:"Edition of the day",landscape:"Living Landscapes",astronomy:"Tonight’s sky",museum:"Personal museum",custom:"A deliberate day"}; const page={id,kind,title:titles[kind],accent:"#39769B",widgets:kind==="agenda"?["agenda","calendar","gallery"]:[kind]};
  if(kind==="custom")page.composition=compositionPreset();if(kind==="weather")page.weatherUnit="F";if(kind==="ambient")page.artStyle="horizon";if(kind==="generative")page.artStyle="geometry";if(kind==="museum"){page.museumWork="daily";page.museumCaption=true;page.museumContext=true;}if(kind==="astronomy")page.skyView="tonight";
   if (kind==="agenda") page.template="classic";
   scenes.push(page); config.rotation.pageIds.push(id); changed(); selectPage(id); paintPages();
@@ -580,7 +593,7 @@ function paintPages() {
     button.setAttribute("aria-current", scene.id === activeId ? "page" : "false");
     button.setAttribute("aria-label", `Edit ${scene.title}`);
     const thumb = document.createElement("span");
-    thumb.className = `page-thumb ${["gallery","ambient","generative","museum"].includes(scene.kind) ? "gallery" : ""}`;
+    thumb.className = `page-thumb ${["gallery","ambient","generative","landscape","museum"].includes(scene.kind) ? "gallery" : ""}`;
     thumb.dataset.ink=(effectiveTheme(scene,workspaceTheme,themePresets,customThemes)?.accent||scene.accent).toUpperCase();
     const copy = document.createElement("span");
     const cardTitle = document.createElement("span");
@@ -588,7 +601,7 @@ function paintPages() {
     cardTitle.textContent = scene.title;
     const cardMeta = document.createElement("span");
     cardMeta.className = "page-card-meta";
-    cardMeta.textContent = ({gallery:"Photo gallery",agenda:"Optional agenda",weather:"Seven-day forecast",ambient:"Ambient art",generative:"Daily art",astronomy:"Astronomy",museum:"Personal museum",custom:"Widget composition"})[scene.kind];
+    cardMeta.textContent = ({gallery:"Photo gallery",agenda:"Optional agenda",weather:"Seven-day forecast",ambient:"Ambient art",generative:"Daily art",landscape:"Living landscape",astronomy:"Astronomy",museum:"Personal museum",custom:"Widget composition"})[scene.kind];
     copy.append(cardTitle, cardMeta);
     const arrow = document.createElement("span");
     arrow.className = "page-arrow";
@@ -988,6 +1001,7 @@ $("#new-ambient").addEventListener("click",()=>{if(workspace)addPage("ambient");
 $("#weather-import").addEventListener("click",importWeather);
 $("#weather-unit").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="weather"){s.weatherUnit=e.target.value;changed();requestRender();}});
 $("#art-style").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="ambient"){s.artStyle=e.target.value;changed();requestRender();}});
+$("#new-landscape").addEventListener("click",()=>{if(workspace)addPage("landscape");});
 $("#new-generative").addEventListener("click",()=>{if(workspace)addPage("generative");});
 $("#edition-style").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="generative"){s.artStyle=e.target.value;changed();requestRender();}});
 $("#edition-date").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="generative"){s.artDate=e.target.value;changed();requestRender();}});

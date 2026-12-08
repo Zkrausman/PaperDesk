@@ -22,7 +22,7 @@ func TestEmbeddedEditorEntryPoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(t.TempDir()))
-	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/", "id=\"weather-import\""}, {"/", "id=\"office-save\""}, {"/", "id=\"sky-settings-save\""}, {"/", "id=\"theme-studio\""}, {"/api/themes", "\"id\":\"midnight\""}, {"/theme-studio.mjs", "contrastRatio"}, {"/sky-status.mjs", "skyFrameKey"}, {"/api/sky/settings", "\"contactSaved\":false"}, {"/api/office", "\"weatherProvider\":\"manual\""}, {"/", "id=\"sky-apply\""}, {"/", "id=\"museum-caption\""}, {"/daily-frame.mjs", "dailyFrameKey"}, {"/weather-status.mjs", "weatherFrameKey"}, {"/app.js", "/api/workspace"}, {"/api/museum", "\"fallback\":false"}, {"/", "id=\"museum-context\""}, {"/photo-curation.mjs", "collectionIDs"}, {"/", "id=\"photo-collection-filter\""}, {"/adaptive-scenes.mjs", "canSelectAdaptive"}, {"/", "id=\"adaptive-enabled\""}, {"/widget-studio.mjs", "validComposition"}, {"/", "id=\"custom-grid\""}, {"/virtual-device.mjs", "VirtualDevice"}, {"/", "id=\"virtual-offer\""}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":10"}, {"/api/content", "\"available\":false"}} {
+	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/", "id=\"weather-import\""}, {"/", "id=\"office-save\""}, {"/", "id=\"sky-settings-save\""}, {"/", "id=\"theme-studio\""}, {"/api/themes", "\"id\":\"midnight\""}, {"/theme-studio.mjs", "contrastRatio"}, {"/sky-status.mjs", "skyFrameKey"}, {"/api/sky/settings", "\"contactSaved\":false"}, {"/api/office", "\"weatherProvider\":\"manual\""}, {"/", "id=\"sky-apply\""}, {"/", "id=\"museum-caption\""}, {"/daily-frame.mjs", "dailyFrameKey"}, {"/weather-status.mjs", "weatherFrameKey"}, {"/app.js", "/api/workspace"}, {"/api/museum", "\"fallback\":false"}, {"/", "id=\"museum-context\""}, {"/photo-curation.mjs", "collectionIDs"}, {"/", "id=\"photo-collection-filter\""}, {"/adaptive-scenes.mjs", "canSelectAdaptive"}, {"/", "id=\"adaptive-enabled\""}, {"/widget-studio.mjs", "validComposition"}, {"/", "id=\"custom-grid\""}, {"/virtual-device.mjs", "VirtualDevice"}, {"/", "id=\"virtual-offer\""}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":11"}, {"/api/content", "\"available\":false"}} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest("GET", route.path, nil))
 		if w.Code != 200 || !strings.Contains(w.Body.String(), route.fragment) {
@@ -284,5 +284,49 @@ func TestDisplayChromeEditorEntryPoint(t *testing.T) {
 	w = send("GET", "/", nil)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "id=\"show-header\"") || !strings.Contains(w.Body.String(), "id=\"show-footer\"") || !strings.Contains(w.Body.String(), "PaperDesk") {
 		t.Fatal("editor controls/branding missing")
+	}
+}
+
+func TestLivingLandscapeEditorEntryPoint(t *testing.T) {
+	store, e := paperdesk.OpenWorkspace(filepath.Join(t.TempDir(), "workspace.json"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	content := paperdesk.NewLocalContent(t.TempDir())
+	h := paperdesk.NewContentHandler(webFiles, store, content)
+	now := time.Now().UTC().Truncate(time.Second)
+	w := paperdesk.WeatherSnapshot{Version: 1, Place: "Example locality", Zone: "UTC", IssuedAt: now, Days: []paperdesk.WeatherDay{{Date: now.Format("2006-01-02"), Theme: "rain"}}}
+	encoded, _ := json.Marshal(w)
+	req := httptest.NewRequest("POST", "/api/weather", bytes.NewReader(encoded))
+	req.Header.Set("Content-Type", "application/octet-stream")
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	if rr.Code != 200 {
+		t.Fatal(rr.Code, rr.Body)
+	}
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/landscape", nil))
+	var st paperdesk.LandscapeState
+	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &st) != nil || st.Weather != "rain" || st.Light != "unknown" {
+		t.Fatal(rr.Body)
+	}
+	s := paperdesk.LivingLandscapeScene()
+	expected, e := paperdesk.RenderLivingLandscape(s, st)
+	if e != nil {
+		t.Fatal(e)
+	}
+	raw, _ := json.Marshal(map[string]any{"scene": s, "photoIndex": 0})
+	req = httptest.NewRequest("POST", "/api/render-content", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	if rr.Code != 200 || rr.Body.String() != expected {
+		t.Fatal("state and output disagree", rr.Code)
+	}
+	doc := store.Get()
+	doc.Scenes = append(doc.Scenes, s)
+	doc.Rotation.PageIDs = append(doc.Rotation.PageIDs, s.ID)
+	if _, e = store.Save(doc); e != nil {
+		t.Fatal(e)
 	}
 }

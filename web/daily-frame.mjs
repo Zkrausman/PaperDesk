@@ -21,3 +21,7 @@ export function dailyFrameKey(scene,now,office) {
 export function museumSelectionKey(scene,result){
  return JSON.stringify([scene.id,scene.museumWork,scene.museumCollection||"all",!!scene.museumContext,!!scene.museumCaption,!!scene.showHeader,!!scene.showFooter,result.selected?.id||null,!!result.fallback]);
 }
+
+export function landscapeFrameKey(scene,state){
+ return JSON.stringify([scene.id,scene.accent,!!scene.showHeader,!!scene.showFooter,state.date,state.season,state.light,state.weather]);
+}

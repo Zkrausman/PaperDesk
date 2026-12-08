@@ -164,10 +164,10 @@ func ValidateScene(scene Scene) error {
 			return errors.New("page id must use lowercase letters, numbers or hyphens")
 		}
 	}
-	if scene.Kind != "agenda" && scene.Kind != "gallery" && scene.Kind != "weather" && scene.Kind != "ambient" && scene.Kind != "generative" && scene.Kind != "astronomy" && scene.Kind != "museum" && scene.Kind != "custom" {
+	if scene.Kind != "agenda" && scene.Kind != "gallery" && scene.Kind != "weather" && scene.Kind != "ambient" && scene.Kind != "generative" && scene.Kind != "astronomy" && scene.Kind != "museum" && scene.Kind != "custom" && scene.Kind != "landscape" {
 		return errors.New("unsupported page kind")
 	}
-	if (scene.ID == "agenda" || scene.ID == "gallery" || scene.ID == "weather" || scene.ID == "ambient" || scene.ID == "generative" || scene.ID == "astronomy" || scene.ID == "museum" || scene.ID == "custom") && scene.Kind != scene.ID {
+	if (scene.ID == "agenda" || scene.ID == "gallery" || scene.ID == "weather" || scene.ID == "ambient" || scene.ID == "generative" || scene.ID == "astronomy" || scene.ID == "museum" || scene.ID == "custom" || scene.ID == "landscape") && scene.Kind != scene.ID {
 		return errors.New("kind must match the selected page id")
 	}
 	if scene.Template != "" {
@@ -202,7 +202,7 @@ func ValidateScene(scene Scene) error {
 	}
 	seen := make(map[string]bool, len(scene.Widgets))
 	for _, widget := range scene.Widgets {
-		if widget != "agenda" && widget != "calendar" && widget != "gallery" && !(scene.Kind == "weather" && widget == "weather") && !(scene.Kind == "ambient" && widget == "ambient") && !(scene.Kind == "generative" && widget == "generative") && !(scene.Kind == "astronomy" && widget == "astronomy") && !(scene.Kind == "museum" && widget == "museum") && !(scene.Kind == "custom" && widget == "custom") {
+		if widget != "agenda" && widget != "calendar" && widget != "gallery" && !(scene.Kind == "weather" && widget == "weather") && !(scene.Kind == "ambient" && widget == "ambient") && !(scene.Kind == "generative" && widget == "generative") && !(scene.Kind == "astronomy" && widget == "astronomy") && !(scene.Kind == "museum" && widget == "museum") && !(scene.Kind == "custom" && widget == "custom") && !(scene.Kind == "landscape" && widget == "landscape") {
 			return fmt.Errorf("unsupported widget %q", widget)
 		}
 		if seen[widget] {
@@ -213,7 +213,7 @@ func ValidateScene(scene Scene) error {
 	if scene.Kind == "gallery" && (len(scene.Widgets) != 1 || !seen["gallery"]) {
 		return errors.New("gallery page must contain only the gallery widget")
 	}
-	if (scene.Kind == "weather" || scene.Kind == "ambient" || scene.Kind == "generative" || scene.Kind == "astronomy" || scene.Kind == "museum" || scene.Kind == "custom") && (len(scene.Widgets) != 1 || !seen[scene.Kind]) {
+	if (scene.Kind == "weather" || scene.Kind == "ambient" || scene.Kind == "generative" || scene.Kind == "astronomy" || scene.Kind == "museum" || scene.Kind == "custom" || scene.Kind == "landscape") && (len(scene.Widgets) != 1 || !seen[scene.Kind]) {
 		return errors.New("office page must contain only its matching widget")
 	}
 	if scene.Kind == "weather" {

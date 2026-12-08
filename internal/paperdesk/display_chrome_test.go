@@ -46,7 +46,7 @@ func checkDisplaySVG(t *testing.T, data []byte) {
 func TestDisplayChromeNativeSVG(t *testing.T) {
 	c := NewLocalContent(t.TempDir())
 	c.now = func() time.Time { return time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC) }
-	scenes := append(append(DefaultConfig().Scenes, LegacyConfig().Scenes...), CustomSampleScene())
+	scenes := append(append(DefaultConfig().Scenes, LegacyConfig().Scenes...), CustomSampleScene(), LivingLandscapeScene())
 	approximate := DefaultConfig().Scenes[3]
 	approximate.SkyView = "approximate"
 	scenes = append(scenes, approximate)

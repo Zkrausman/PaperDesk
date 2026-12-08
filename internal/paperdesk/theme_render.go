@@ -340,6 +340,9 @@ func ThemePreview(t Theme, sample string) ([]byte, string, error) {
 			w.Days = append(w.Days, WeatherDay{Date: now.AddDate(0, 0, i).Format("2006-01-02"), HighC: &high, LowC: &low, Rain: &rain})
 		}
 		svg, e = RenderWeather(s, &w, now)
+	case "landscape":
+		s = LivingLandscapeScene()
+		svg, e = RenderLivingLandscape(s, LandscapeState{Date: "2026-12-08", Season: "winter", Light: "dusk", Weather: "clear"})
 	case "ambient":
 		s = DefaultConfig().Scenes[1]
 		svg, e = RenderSVG(s)

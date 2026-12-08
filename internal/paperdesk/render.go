@@ -22,6 +22,9 @@ func RenderSVGWithAgenda(scene Scene, agenda *AgendaView) (string, error) {
 	if err := ValidateScene(scene); err != nil {
 		return "", err
 	}
+	if scene.Kind == "landscape" {
+		return RenderLivingLandscape(scene, ResolveLandscape(time.Now(), OfficeProfile{}, nil, WeatherStatus{}))
+	}
 	if scene.Kind == "custom" {
 		return RenderCustom(scene, CustomData{})
 	}
