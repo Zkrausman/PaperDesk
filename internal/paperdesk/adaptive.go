@@ -66,8 +66,15 @@ func validateAdaptive(a *AdaptiveSchedule, ids []string) error {
 	return nil
 }
 func SelectAdaptive(a AdaptiveSchedule, ids []string, p OfficeProfile, now time.Time) (AdaptiveDecision, error) {
-	if e := validateAdaptive(&a, ids); e != nil {
+	selectAt, e := prepareAdaptiveSelector(a, ids, p)
+	if e != nil {
 		return AdaptiveDecision{}, e
+	}
+	return selectAt(now), nil
+}
+func prepareAdaptiveSelector(a AdaptiveSchedule, ids []string, p OfficeProfile) (func(time.Time) AdaptiveDecision, error) {
+	if e := validateAdaptive(&a, ids); e != nil {
+		return nil, e
 	}
 	result := AdaptiveDecision{PageID: a.Fallback, Reason: "fallback", Rule: -1, Daylight: "unknown"}
 	officeOK := p.Configured && ValidateOfficeProfile(p) == nil
@@ -75,15 +82,19 @@ func SelectAdaptive(a AdaptiveSchedule, ids []string, p OfficeProfile, now time.
 	if zone == "office" {
 		if !officeOK {
 			result.Reason = "office-location-required"
-			return result, nil
+			return func(time.Time) AdaptiveDecision { return result }, nil
 		}
 		zone = p.Zone
 	}
 	loc, e := calendarZone(zone)
 	if e != nil {
 		result.Reason = "timezone-unavailable"
-		return result, nil
+		return func(time.Time) AdaptiveDecision { return result }, nil
 	}
+	return func(now time.Time) AdaptiveDecision { return selectAdaptiveAt(a, p, loc, officeOK, now) }, nil
+}
+func selectAdaptiveAt(a AdaptiveSchedule, p OfficeProfile, loc *time.Location, officeOK bool, now time.Time) AdaptiveDecision {
+	result := AdaptiveDecision{PageID: a.Fallback, Reason: "fallback", Rule: -1, Daylight: "unknown"}
 	t := now.In(loc)
 	minute := t.Hour()*60 + t.Minute()
 	if officeOK {
@@ -110,7 +121,7 @@ func SelectAdaptive(a AdaptiveSchedule, ids []string, p OfficeProfile, now time.
 			matches = result.Daylight == r.Mode
 		}
 		if matches && r.Days&(1<<weekday) != 0 {
-			return AdaptiveDecision{PageID: r.PageID, Reason: r.Mode, Rule: i, Daylight: result.Daylight}, nil
+			return AdaptiveDecision{PageID: r.PageID, Reason: r.Mode, Rule: i, Daylight: result.Daylight}
 		}
 	}
 	if !officeOK {
@@ -121,7 +132,7 @@ func SelectAdaptive(a AdaptiveSchedule, ids []string, p OfficeProfile, now time.
 			}
 		}
 	}
-	return result, nil
+	return result
 }
 func validAdaptivePageID(id string) bool {
 	if len(id) < 1 || len(id) > 48 {

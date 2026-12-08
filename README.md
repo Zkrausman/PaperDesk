@@ -510,3 +510,45 @@ go run ./cmd/export-museum-samples -natural -context-plates -out internal/paperd
 python3 tools/rasterize_samples.py internal/paperdesk/museum_assets/{frankfort-rose,erica-fulgida,whip-poor-will,eastern-phoebe,ursa-major,leo-major}-{caption,context}.svg
 go run ./cmd/export-museum-samples -natural -curator -out samples/natural-history
 ```
+
+### Gallery Designer and weekly visual planning
+
+Each art page (Living Landscapes, Daily Art, Ambient Art, Museum, and imported
+photos) can optionally override its native surround. In **Page Details → Gallery
+designer**, enable a custom mat, choose 0–64 px and a 0/2/6 px rule, and select
+the surround and border directly from the six hardware inks. Full screen removes
+optional headings, rules, captions and curator context; museum art retains its
+complete composition and can letterbox to preserve aspect ratio. Photos use the
+existing photo fit/dithering settings (full-screen cover can crop), and
+procedural art can retain its composition or fill the frame. The synthetic
+postcard placeholder keeps its original composition until a photo is imported.
+Artwork is never recolored by theme roles. Header and footer remain independent
+opt-in settings. Workspace v13 adds an optional art-frame record; existing
+unframed pages retain their layout.
+
+**Week preview** builds a seven-day visual schedule with a start date, timezone,
+starting scene and one to three distinct sample times each day. It uses the
+draft page order and adaptive rules, simulates the selected cadence from the
+first valid civil instant, labels DST folds (first occurrence) and unavailable
+civil minutes, and shows when a candidate must wait for the current page's
+minimum hold. An unknown office timezone uses labeled UTC fallback; adaptive
+daylight selection itself still follows its normal missing-location fallback.
+A paused rotation can be explored hypothetically. Only up to eight current
+representative frames are rendered locally, once per unique scene; these
+thumbnails neither fetch forecasts nor predict future art, sky, weather or
+physical refresh times. The board is an editor-only tool.
+
+Reproducible native samples (fixed synthetic dates, no private settings):
+[full Red Fuji](samples/gallery-designer/red-fuji-full.png),
+[framed Ursa Major](samples/gallery-designer/ursa-major-framed.png),
+[matted rose curator view](samples/gallery-designer/rose-curator-mat.png),
+[full landscape](samples/gallery-designer/landscape-full.png),
+[framed landscape](samples/gallery-designer/landscape-framed.png),
+and [weekly visual specimen](samples/gallery-designer/week-board.png) (desktop
+planner illustration based on the real plan; not a panel scene).
+Offline reproduction: `go run ./cmd/export-gallery-design-samples`,
+`python3 tools/rasterize_samples.py samples/gallery-designer/*.svg`,
+`python3 tools/gallery_week_specimen.py`. The two optional sample scripts use the
+existing local sample-rendering environment, not a new host runtime dependency.
+Browser interaction and physical E1002 behavior have not been accepted; API and
+offline tests exercise the same native renderers and week planner.

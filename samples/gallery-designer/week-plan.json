@@ -1,0 +1,169 @@
+{
+  "startDate": "2026-12-07",
+  "zone": "UTC",
+  "zoneFallback": false,
+  "adaptive": true,
+  "days": [
+    {
+      "date": "2026-12-07",
+      "slots": [
+        {
+          "time": "08:00",
+          "pageId": "red-fuji-full",
+          "candidateId": "red-fuji-full",
+          "reason": "time"
+        },
+        {
+          "time": "12:00",
+          "pageId": "rose-curator-mat",
+          "candidateId": "rose-curator-mat",
+          "reason": "time"
+        },
+        {
+          "time": "20:00",
+          "pageId": "ursa-major-framed",
+          "candidateId": "ursa-major-framed",
+          "reason": "fallback"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "slots": [
+        {
+          "time": "08:00",
+          "pageId": "red-fuji-full",
+          "candidateId": "red-fuji-full",
+          "reason": "time"
+        },
+        {
+          "time": "12:00",
+          "pageId": "rose-curator-mat",
+          "candidateId": "rose-curator-mat",
+          "reason": "time"
+        },
+        {
+          "time": "20:00",
+          "pageId": "ursa-major-framed",
+          "candidateId": "ursa-major-framed",
+          "reason": "fallback"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-09",
+      "slots": [
+        {
+          "time": "08:00",
+          "pageId": "red-fuji-full",
+          "candidateId": "red-fuji-full",
+          "reason": "time"
+        },
+        {
+          "time": "12:00",
+          "pageId": "rose-curator-mat",
+          "candidateId": "rose-curator-mat",
+          "reason": "time"
+        },
+        {
+          "time": "20:00",
+          "pageId": "ursa-major-framed",
+          "candidateId": "ursa-major-framed",
+          "reason": "fallback"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-10",
+      "slots": [
+        {
+          "time": "08:00",
+          "pageId": "red-fuji-full",
+          "candidateId": "red-fuji-full",
+          "reason": "time"
+        },
+        {
+          "time": "12:00",
+          "pageId": "rose-curator-mat",
+          "candidateId": "rose-curator-mat",
+          "reason": "time"
+        },
+        {
+          "time": "20:00",
+          "pageId": "ursa-major-framed",
+          "candidateId": "ursa-major-framed",
+          "reason": "fallback"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-11",
+      "slots": [
+        {
+          "time": "08:00",
+          "pageId": "red-fuji-full",
+          "candidateId": "red-fuji-full",
+          "reason": "time"
+        },
+        {
+          "time": "12:00",
+          "pageId": "rose-curator-mat",
+          "candidateId": "rose-curator-mat",
+          "reason": "time"
+        },
+        {
+          "time": "20:00",
+          "pageId": "ursa-major-framed",
+          "candidateId": "ursa-major-framed",
+          "reason": "fallback"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-12",
+      "slots": [
+        {
+          "time": "08:00",
+          "pageId": "red-fuji-full",
+          "candidateId": "red-fuji-full",
+          "reason": "time"
+        },
+        {
+          "time": "12:00",
+          "pageId": "red-fuji-full",
+          "candidateId": "red-fuji-full",
+          "reason": "time"
+        },
+        {
+          "time": "20:00",
+          "pageId": "ursa-major-framed",
+          "candidateId": "ursa-major-framed",
+          "reason": "fallback"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-13",
+      "slots": [
+        {
+          "time": "08:00",
+          "pageId": "red-fuji-full",
+          "candidateId": "red-fuji-full",
+          "reason": "time"
+        },
+        {
+          "time": "12:00",
+          "pageId": "red-fuji-full",
+          "candidateId": "red-fuji-full",
+          "reason": "time"
+        },
+        {
+          "time": "20:00",
+          "pageId": "ursa-major-framed",
+          "candidateId": "ursa-major-framed",
+          "reason": "fallback"
+        }
+      ]
+    }
+  ]
+}

@@ -22,7 +22,7 @@ func TestEmbeddedEditorEntryPoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(t.TempDir()))
-	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/", "id=\"weather-import\""}, {"/", "id=\"office-save\""}, {"/", "id=\"sky-settings-save\""}, {"/", "id=\"theme-studio\""}, {"/api/themes", "\"id\":\"midnight\""}, {"/theme-studio.mjs", "contrastRatio"}, {"/sky-status.mjs", "skyFrameKey"}, {"/api/sky/settings", "\"contactSaved\":false"}, {"/api/office", "\"weatherProvider\":\"manual\""}, {"/", "id=\"sky-apply\""}, {"/", "id=\"museum-caption\""}, {"/daily-frame.mjs", "dailyFrameKey"}, {"/weather-status.mjs", "weatherFrameKey"}, {"/app.js", "/api/workspace"}, {"/api/museum", "\"fallback\":false"}, {"/", "id=\"museum-context\""}, {"/photo-curation.mjs", "collectionIDs"}, {"/", "id=\"photo-collection-filter\""}, {"/adaptive-scenes.mjs", "canSelectAdaptive"}, {"/", "id=\"adaptive-enabled\""}, {"/widget-studio.mjs", "validComposition"}, {"/", "id=\"custom-grid\""}, {"/virtual-device.mjs", "VirtualDevice"}, {"/", "id=\"virtual-offer\""}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":12"}, {"/api/content", "\"available\":false"}} {
+	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/", "id=\"weather-import\""}, {"/", "id=\"office-save\""}, {"/", "id=\"sky-settings-save\""}, {"/", "id=\"theme-studio\""}, {"/api/themes", "\"id\":\"midnight\""}, {"/theme-studio.mjs", "contrastRatio"}, {"/sky-status.mjs", "skyFrameKey"}, {"/api/sky/settings", "\"contactSaved\":false"}, {"/api/office", "\"weatherProvider\":\"manual\""}, {"/", "id=\"sky-apply\""}, {"/", "id=\"museum-caption\""}, {"/daily-frame.mjs", "dailyFrameKey"}, {"/weather-status.mjs", "weatherFrameKey"}, {"/app.js", "/api/workspace"}, {"/api/museum", "\"fallback\":false"}, {"/", "id=\"museum-context\""}, {"/photo-curation.mjs", "collectionIDs"}, {"/", "id=\"photo-collection-filter\""}, {"/adaptive-scenes.mjs", "canSelectAdaptive"}, {"/", "id=\"adaptive-enabled\""}, {"/widget-studio.mjs", "validComposition"}, {"/", "id=\"custom-grid\""}, {"/virtual-device.mjs", "VirtualDevice"}, {"/", "id=\"virtual-offer\""}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":13"}, {"/api/content", "\"available\":false"}} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest("GET", route.path, nil))
 		if w.Code != 200 || !strings.Contains(w.Body.String(), route.fragment) {
@@ -363,5 +363,44 @@ func TestNaturalHistoryEditorEntryPoint(t *testing.T) {
 	doc.Scenes[4] = s
 	if _, e = store.Save(doc); e != nil {
 		t.Fatal(e)
+	}
+}
+
+func TestGalleryDesignerEntryPoint(t *testing.T) {
+	store, e := paperdesk.OpenWorkspace(filepath.Join(t.TempDir(), "workspace.json"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	h := paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(t.TempDir()))
+	for _, route := range []struct{ path, want string }{{"/", "id=\"week-open\""}, {"/", "id=\"art-frame-enabled\""}, {"/gallery-design.mjs", "weekMinutes"}} {
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, httptest.NewRequest("GET", route.path, nil))
+		if rr.Code != 200 || !strings.Contains(rr.Body.String(), route.want) {
+			t.Fatal(route, rr.Code)
+		}
+	}
+	doc := store.Get()
+	raw, _ := json.Marshal(paperdesk.WeekPreviewRequest{Rotation: doc.Rotation, StartDate: "2026-12-07", Zone: "UTC", AnchorPage: doc.Rotation.PageIDs[0], Minutes: []int{480, 720, 1200}})
+	req := httptest.NewRequest("POST", "/api/week-preview", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	var plan paperdesk.WeekPlan
+	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &plan) != nil || len(plan.Days) != 7 || len(plan.Days[0].Slots) != 3 {
+		t.Fatal(rr.Code, rr.Body)
+	}
+	sc := paperdesk.DefaultConfig().Scenes[4]
+	sc.MuseumWork = "red-fuji"
+	sc.MuseumCaption = false
+	sc.MuseumContext = false
+	sc.ArtFrame = paperdesk.DefaultArtFrame()
+	sc.ArtFrame.Mat = 20
+	raw, _ = json.Marshal(map[string]any{"scene": sc, "photoIndex": 0})
+	req = httptest.NewRequest("POST", "/api/render-content", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	if rr.Code != 200 || rr.Header().Get("Content-Type") != "image/png" {
+		t.Fatal(rr.Code, rr.Header())
 	}
 }

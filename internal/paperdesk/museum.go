@@ -248,7 +248,14 @@ func renderMuseumArt(work MuseumWork, source []byte, fit, dither string, width, 
 	if e != nil {
 		return nil, e
 	}
-	return renderPhotoAt(selected, fit, dither, width, height)
+	return renderPhotoAtMat(selected, fit, dither, width, height, 1)
+}
+func renderMuseumArtMat(work MuseumWork, source []byte, width, height int, mat uint8) ([]byte, error) {
+	selected, e := museumDisplaySource(work, source)
+	if e != nil {
+		return nil, e
+	}
+	return renderPhotoAtMat(selected, "contain", "ordered", width, height, mat)
 }
 func renderMuseumWork(s Scene, work MuseumWork, t *Theme, fallback bool) ([]byte, error) {
 	_, source, e := museumSource(work)
@@ -264,13 +271,16 @@ func renderMuseumWork(s Scene, work MuseumWork, t *Theme, fallback bool) ([]byte
 	if s.MuseumCaption {
 		width, height, x, y = 736, 380, 32, 16
 	}
-	rendered, e := renderMuseumArt(work, source, "contain", "ordered", width, height)
-	if e != nil {
-		return nil, e
-	}
-	art, e := png.Decode(bytes.NewReader(rendered))
-	if e != nil {
-		return nil, e
+	var art image.Image
+	if s.ArtFrame == nil {
+		rendered, e := renderMuseumArt(work, source, "contain", "ordered", width, height)
+		if e != nil {
+			return nil, e
+		}
+		art, e = png.Decode(bytes.NewReader(rendered))
+		if e != nil {
+			return nil, e
+		}
 	}
 	out := image.NewPaletted(image.Rect(0, 0, 800, 480), photoPalette)
 	bg := uint8(1)
@@ -326,8 +336,14 @@ func renderMuseumWork(s Scene, work MuseumWork, t *Theme, fallback bool) ([]byte
 	if s.MuseumCaption && !s.ShowFooter {
 		solidInkRect(out, image.Rect(0, 407, 800, 412), bg)
 	}
+	if s.ArtFrame != nil {
+		if e = designRasterArt(out, rasterArtArea(s, s.MuseumCaption), s.ArtFrame, func(w, h int, mat uint8) ([]byte, error) { return renderMuseumArtMat(work, source, w, h, mat) }); e != nil {
+			return nil, e
+		}
+	} else {
+		draw.Draw(out, image.Rect(x, y, x+width, y+height), art, art.Bounds().Min, draw.Src)
+	}
 	displayMatChrome(out, s, t)
-	draw.Draw(out, image.Rect(x, y, x+width, y+height), art, art.Bounds().Min, draw.Src)
 	var b bytes.Buffer
 	e = png.Encode(&b, out)
 	return b.Bytes(), e

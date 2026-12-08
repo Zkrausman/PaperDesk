@@ -31,7 +31,7 @@ func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, erro
 		if photoIndex < 0 || photoIndex >= len(scene.PhotoIDs) {
 			return nil, "", errors.New("photo index out of range")
 		}
-		if scene.ShowHeader || scene.ShowFooter {
+		if scene.ArtFrame != nil || scene.ShowHeader || scene.ShowFooter {
 			png, e := mattedPhoto(c.Photos, scene, photoIndex, nil)
 			return png, "image/png", e
 		}
@@ -133,6 +133,7 @@ func (c *LocalContent) routes(mux *http.ServeMux, store *WorkspaceStore) {
 	c.adaptiveRoute(mux)
 	c.museumRoute(mux)
 	c.landscapeRoute(mux)
+	c.weekPreviewRoute(mux)
 	mux.HandleFunc("GET /api/content", func(w http.ResponseWriter, _ *http.Request) {
 		photos, e := c.Photos.List()
 		if e != nil {

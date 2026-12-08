@@ -147,8 +147,12 @@ func renderAmbient(s Scene) (string, error) {
 	var b strings.Builder
 	officeStart(&b, s, "Original procedural landscape, designed for six-ink e-paper.")
 	// Two handcrafted procedural compositions, all geometry in six ink values.
-	rect(&b, 22, 22, 756, 390, black)
-	rect(&b, 24, 24, 752, 386, white)
+	if s.ArtFrame != nil {
+		beginSVGArtFrame(&b, artDisplayArea(s), s.ArtFrame, "24 24 752 386")
+	} else {
+		rect(&b, 22, 22, 756, 390, black)
+		rect(&b, 24, 24, 752, 386, white)
+	}
 	b.WriteString(`<defs><clipPath id="art"><rect x="24" y="24" width="752" height="386"/></clipPath></defs><g clip-path="url(#art)">`)
 	if s.ArtStyle == "grove" {
 		rect(&b, 24, 24, 752, 386, yellow)
@@ -191,6 +195,9 @@ func renderAmbient(s Scene) (string, error) {
 		}
 	}
 	b.WriteString("</g>")
+	if s.ArtFrame != nil {
+		endSVGArtFrame(&b)
+	}
 	if s.ShowHeader {
 		officeText(&b, 24, 16, 10, black, "start", "Arial,sans-serif", "AMBIENT ART")
 	}

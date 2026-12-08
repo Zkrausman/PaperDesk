@@ -237,6 +237,9 @@ func (p *PhotoLibrary) Thumbnail(id string) ([]byte, error) {
 	return p.renderAt(id, "contain", "none", 160, 96)
 }
 func (p *PhotoLibrary) renderAt(id, fit, dither string, width, height int) ([]byte, error) {
+	return p.renderAtMat(id, fit, dither, width, height, 1)
+}
+func (p *PhotoLibrary) renderAtMat(id, fit, dither string, width, height int, mat uint8) ([]byte, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if !validPhotoID(id) {
@@ -249,7 +252,7 @@ func (p *PhotoLibrary) renderAt(id, fit, dither string, width, height int) ([]by
 	if fmt.Sprintf("%x", sha256.Sum256(data)) != id {
 		return nil, errors.New("stored photo digest mismatch")
 	}
-	return renderPhotoAt(data, fit, dither, width, height)
+	return renderPhotoAtMat(data, fit, dither, width, height, mat)
 }
 
 // smartCropOrigin estimates a focus point from a fixed 32×32 oriented
@@ -297,6 +300,9 @@ func RenderPhoto(data []byte, fit, dither string) ([]byte, error) {
 	return renderPhotoAt(data, fit, dither, CanvasWidth, CanvasHeight)
 }
 func renderPhotoAt(data []byte, fit, dither string, width, height int) ([]byte, error) {
+	return renderPhotoAtMat(data, fit, dither, width, height, 1)
+}
+func renderPhotoAtMat(data []byte, fit, dither string, width, height int, mat uint8) ([]byte, error) {
 	if fit != "contain" && fit != "cover" && fit != "smart" {
 		return nil, errors.New("fit must be contain, cover or smart")
 	}
@@ -330,7 +336,7 @@ func renderPhotoAt(data []byte, fit, dither string, width, height int) ([]byte, 
 			sx := (float64(x)+.5-ox)/scale - .5
 			sy := (float64(y)+.5-oy)/scale - .5
 			if sx < -.5 || sx >= float64(w)-.5 || sy < -.5 || sy >= float64(h)-.5 {
-				out.SetColorIndex(x, y, 1)
+				out.SetColorIndex(x, y, mat)
 				continue
 			}
 			sx = math.Max(0, math.Min(float64(w-1), sx))

@@ -297,3 +297,21 @@ button:disabled, select:disabled { opacity:.5; cursor:not-allowed; }
 
 .display-chrome-controls{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 2px;font-size:11px}
 .display-chrome-controls label{display:flex;align-items:center;gap:4px}
+
+/* Gallery framing and weekly visual proof board */
+.gallery-design {border:1px solid var(--line, #d0c8ba);border-radius:10px;padding:12px;margin:14px 0;}
+.gallery-design[hidden], .week-panel[hidden], #art-frame-settings[hidden]{display:none;}
+#art-mat{width:100%;}
+.week-panel{min-width:0;padding:22px;margin:18px 0;border:1px solid var(--line, #d0c8ba);border-radius:14px;}
+.week-panel h2{margin:4px 0 12px;}
+.week-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0;}
+.week-form label{font-size:12px;min-width:0;}
+.week-form input,.week-form select{width:100%;box-sizing:border-box;min-width:0;margin-top:5px;}
+.week-grid{display:grid;grid-template-columns:repeat(7,minmax(128px,1fr));gap:10px;overflow-x:auto;padding:10px 0;}
+.week-day{min-width:0;border:1px solid var(--line, #d0c8ba);border-radius:9px;padding:8px;}
+.week-day h3{font-size:12px;letter-spacing:.02em;margin:0 0 10px;}
+.week-slot{display:grid;gap:5px;margin-bottom:12px;min-width:0;}
+.week-slot img{width:100%;aspect-ratio:5/3;object-fit:contain;border:1px solid var(--line, #d0c8ba);border-radius:3px;}
+.week-slot strong{font-size:12px;overflow-wrap:anywhere;}
+.week-slot small{font-size:10px;overflow-wrap:anywhere;}
+@media(max-width:700px){.week-form{grid-template-columns:repeat(2,minmax(0,1fr));}.week-grid{grid-template-columns:repeat(7,minmax(140px,1fr));}}

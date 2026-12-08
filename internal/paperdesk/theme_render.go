@@ -253,6 +253,24 @@ func mattedPhoto(p *PhotoLibrary, s Scene, index int, t *Theme) ([]byte, error) 
 	if index < 0 || index >= len(s.PhotoIDs) {
 		return nil, errors.New("photo index out of range")
 	}
+	if s.ArtFrame != nil {
+		out := image.NewPaletted(image.Rect(0, 0, 800, 480), photoPalette)
+		bg := uint8(1)
+		if t != nil {
+			bg = inkIndex(t.Background)
+		}
+		fillPaletted(out, bg)
+		e := designRasterArt(out, rasterArtArea(s, false), s.ArtFrame, func(w, h int, mat uint8) ([]byte, error) {
+			return p.renderAtMat(s.PhotoIDs[index], s.PhotoFit, s.PhotoDither, w, h, mat)
+		})
+		if e != nil {
+			return nil, e
+		}
+		displayMatChrome(out, s, t)
+		var b bytes.Buffer
+		e = png.Encode(&b, out)
+		return b.Bytes(), e
+	}
 	const w, h = 768, 448
 	raw, e := p.renderAt(s.PhotoIDs[index], s.PhotoFit, s.PhotoDither, w, h)
 	if e != nil {

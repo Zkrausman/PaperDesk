@@ -43,6 +43,18 @@
             </div>
             <p class="rotation-note">Optional headings and rules on the display. Credits and essential data or status stay visible.</p>
 
+            <section id="gallery-design" class="gallery-design" hidden>
+              <div class="field-row"><span class="field-label">Gallery designer</span><button id="art-fullscreen" class="quiet-button" type="button">Full screen</button></div>
+              <label><input type="checkbox" id="art-frame-enabled"> Customize mat and frame</label>
+              <div id="art-frame-settings" hidden>
+                <label class="field-label" for="art-mat">Mat width · <output id="art-mat-value">0</output> px</label><input id="art-mat" type="range" min="0" max="64" step="1">
+                <label class="field-label" for="art-border">Frame rule</label><select id="art-border" class="select-input"><option value="0">None</option><option value="2">Fine · 2 px</option><option value="6">Bold · 6 px</option></select>
+                <label class="field-label" for="art-mat-ink">Mat ink</label><select id="art-mat-ink" class="select-input"></select>
+                <label class="field-label" for="art-border-ink">Frame ink</label><select id="art-border-ink" class="select-input"></select>
+                <label class="field-label" for="art-frame-fit">Art fit</label><select id="art-frame-fit" class="select-input"><option value="contain">Keep whole composition</option><option value="cover">Fill frame · crop</option></select>
+              </div>
+              <p id="art-frame-note" class="rotation-note">Artwork inks remain unchanged.</p>
+            </section>
             <label class="field-label" for="page-theme">Display theme · this page</label>
             <select id="page-theme" class="select-input"></select>
             <label class="field-label" for="workspace-theme">Display theme · workspace default</label>
@@ -233,6 +245,7 @@
               <h2 id="preview-title">The week ahead</h2>
             </div>
             <div class="preview-actions">
+              <button class="quiet-button" id="week-open" type="button">Week preview</button>
               <button class="quiet-button" id="advance" type="button" title="Advance the schedule preview manually">Next page <span aria-hidden="true">→</span></button>
               <button class="download-button" id="download" type="button"><span aria-hidden="true">↓</span> Download PNG</button>
             </div>
@@ -248,6 +261,21 @@
             <div class="preview-caption"><span><b>SIMULATED</b> · Local frame preview</span><span>NO DEVICE CONNECTED</span></div>
           </div>
 
+          <section class="week-panel" id="week-panel" hidden aria-label="Weekly visual schedule preview">
+            <div class="field-row"><div><div class="eyebrow">GALLERY DESIGNER · PREVIEW</div><h2>Seven days of scenes</h2></div><button class="quiet-button" id="week-close" type="button">Close</button></div>
+            <p class="rotation-note">Plan from the first valid minute of the selected week. Current representative thumbnails, not future weather, sky or physical refresh predictions.</p>
+            <div class="week-form">
+              <label>Start date <input class="text-input" id="week-start" type="date" min="1970-01-01" max="2100-12-25"></label>
+              <label>Timezone <input class="text-input" id="week-zone" maxlength="80" placeholder="office or IANA timezone"></label>
+              <label>Starting page <select id="week-anchor" class="select-input"></select></label>
+              <label>First sample <input class="text-input" id="week-time-1" type="time" value="08:00"></label>
+              <label>Second sample <input class="text-input" id="week-time-2" type="time" value="12:00"></label>
+              <label>Third sample <input class="text-input" id="week-time-3" type="time" value="20:00"></label>
+            </div>
+            <button class="download-button" id="week-build" type="button">Build weekly board</button>
+            <p id="week-status" class="rotation-note" role="status" aria-live="polite"></p>
+            <div id="week-grid" class="week-grid"></div>
+          </section>
           <div class="status-grid">
             <article class="status-card palette-card">
               <div class="status-title">DEVICE INKS <span>06</span></div>

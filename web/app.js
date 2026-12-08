@@ -1,3 +1,4 @@
+import {isArtFrameKind,defaultArtFrame,weekMinutes,weekMonday} from "/gallery-design.mjs";
 import { normalizeCuration,toggleFavorite,albumNameOK,collectionIDs } from "/photo-curation.mjs";
 import { minimumCheckMs,timeMinutes,formatMinutes,canSelectAdaptive,validAdaptive,afterPageRemoved } from "/adaptive-scenes.mjs";
 import { compositionPreset,validComposition,moveWidget,newWidget,compositionFile } from "/widget-studio.mjs";
@@ -83,14 +84,14 @@ function paintPhotoList(scene) {
   const thumb=document.createElement("img");thumb.src=`/api/photos/${photo.id}/thumbnail`;thumb.alt="Local six-ink photo thumbnail";thumb.loading="lazy";
   const name=document.createElement("span");name.textContent=`${photo.id.slice(0,8)} · ${photo.width}×${photo.height}`;
   label.append(thumb,check,name);row.append(label);
-  check.addEventListener("change",()=>{photoSettings(scene);if(check.checked)scene.photoIds.push(photo.id);else scene.photoIds=scene.photoIds.filter(id=>id!==photo.id);changed();resetPhoto();paintPhotoList(scene);requestRender();});
+  check.addEventListener("change",()=>{photoSettings(scene);if(check.checked)scene.photoIds.push(photo.id);else scene.photoIds=scene.photoIds.filter(id=>id!==photo.id);changed();resetPhoto();paintPhotoList(scene);paintArtFrame(scene);requestRender();});
   const favorite=document.createElement("button");favorite.type="button";favorite.className="photo-favorite";const isFavorite=photoCuration.favorites.includes(photo.id);
   favorite.textContent=isFavorite?"★":"☆";favorite.setAttribute("aria-pressed",String(isFavorite));favorite.setAttribute("aria-label",`${isFavorite?"Remove":"Add"} favorite ${photo.id.slice(0,8)}`);
   favorite.addEventListener("click",()=>{try{photoCuration=toggleFavorite(photoCuration,photo.id);markSettingsChanged();paintPhotoList(scene);}catch(error){announce(error.message);}});row.append(favorite);
   const index=selected.indexOf(photo.id);
   if(index>=0)for(const [delta,glyph] of [[-1,"↑"],[1,"↓"]]){
    const b=document.createElement("button");b.type="button";b.textContent=glyph;b.disabled=index+delta<0||index+delta>=selected.length;
-   b.setAttribute("aria-label",`Move photo ${index+1} ${delta<0?"earlier":"later"}`);b.addEventListener("click",()=>{[scene.photoIds[index],scene.photoIds[index+delta]]=[scene.photoIds[index+delta],scene.photoIds[index]];changed();resetPhoto();paintPhotoList(scene);requestRender();});row.append(b);
+   b.setAttribute("aria-label",`Move photo ${index+1} ${delta<0?"earlier":"later"}`);b.addEventListener("click",()=>{[scene.photoIds[index],scene.photoIds[index+delta]]=[scene.photoIds[index+delta],scene.photoIds[index]];changed();resetPhoto();paintPhotoList(scene);paintArtFrame(scene);requestRender();});row.append(b);
   }
   list.append(row);
  }
@@ -178,8 +179,8 @@ function paintCalendarStatus(){
 }
 async function loadContent(){const response=await fetch("/api/content",{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error);library=data; calendarEpoch++; if(library.calendar.zone)$("#calendar-zone").value=library.calendar.zone;}
 async function upload(path,file){const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:file});const result=await response.json();if(!response.ok)throw new Error(result.error);return result;}
-async function importPhotos(){if(importing||!workspace)return;const files=[...$("#photo-files").files];if(!files.length)return announce("Choose JPEG or PNG files first.");if(files.length>32||files.some(file=>file.size>8*1024*1024))return announce("Choose at most 32 files, each ≤8 MiB.");const page=activeScene();importing=true;$("#photo-import").disabled=true;let added=0;try{for(const file of files){const info=await upload("/api/photos",file);photoSettings(page);if(!page.photoIds.includes(info.id)){page.photoIds.push(info.id);added++;photoStates.delete(page.id);changed();}}announce(`Imported ${added} selected photos.`);}catch(error){announce(`Imported ${added}; ${error.message}`);}finally{try{await loadContent();}catch(error){announce(error.message);}importing=false;$("#photo-import").disabled=false;$("#photo-files").value="";resetPhoto();paintContent(activeScene());requestRender();}}
-async function importCalendar(){if(importing||!workspace||library.calendar.source==="subscription")return;const file=$("#calendar-file").files[0];if(!file)return announce("Choose an ICS file first.");if(file.size>1024*1024)return announce("ICS must be at most 1 MiB.");const zone=$("#calendar-zone").value.trim();const page=activeScene();importing=true;$("#calendar-import").disabled=true;try{library.calendar=await upload(`/api/calendar?zone=${encodeURIComponent(zone)}`,file);calendarEpoch++;page.useCalendar=true;changed();announce("Calendar snapshot imported locally.");}catch(error){announce(error.message);}finally{importing=false;$("#calendar-import").disabled=false;$("#calendar-file").value="";paintContent(activeScene());requestRender();}}
+async function importPhotos(){if(importing||!workspace)return;const files=[...$("#photo-files").files];if(!files.length)return announce("Choose JPEG or PNG files first.");if(files.length>32||files.some(file=>file.size>8*1024*1024))return announce("Choose at most 32 files, each ≤8 MiB.");const page=activeScene();importing=true;$("#photo-import").disabled=true;let added=0;try{for(const file of files){const info=await upload("/api/photos",file);photoSettings(page);if(!page.photoIds.includes(info.id)){page.photoIds.push(info.id);added++;photoStates.delete(page.id);changed();}}announce(`Imported ${added} selected photos.`);}catch(error){announce(`Imported ${added}; ${error.message}`);}finally{try{await loadContent();}catch(error){announce(error.message);}importing=false;$("#photo-import").disabled=false;$("#photo-files").value="";resetPhoto();paintContent(activeScene());paintArtFrame(activeScene());requestRender();}}
+async function importCalendar(){if(importing||!workspace||library.calendar.source==="subscription")return;const file=$("#calendar-file").files[0];if(!file)return announce("Choose an ICS file first.");if(file.size>1024*1024)return announce("ICS must be at most 1 MiB.");const zone=$("#calendar-zone").value.trim();const page=activeScene();importing=true;$("#calendar-import").disabled=true;try{library.calendar=await upload(`/api/calendar?zone=${encodeURIComponent(zone)}`,file);calendarEpoch++;page.useCalendar=true;changed();announce("Calendar snapshot imported locally.");}catch(error){announce(error.message);}finally{importing=false;$("#calendar-import").disabled=false;$("#calendar-file").value="";paintContent(activeScene());paintArtFrame(activeScene());requestRender();}}
 setInterval(()=>{if(!workspace||importing)return;const scene=activeScene();const ids=scene?.photoIds||[];if(ids.length>1){const previous=photoIndex;syncPhoto();if(photoIndex!==previous)requestRender();}},1000);
 async function checkCalendarStatus(){
  if(!workspace||importing||calendarPollActive)return;
@@ -743,9 +744,93 @@ function syncEditor() {
   paintWidgets(scene);
   paintLayout(scene);
   paintContent(scene);
+  paintArtFrame(scene);
   paintWidgetStudio(scene);
   paintAdaptive();
 }
+
+function paintArtFrame(scene){
+ const panel=$("#gallery-design");panel.hidden=!isArtFrameKind(scene.kind);if(panel.hidden)return;
+ const frame=scene.artFrame||defaultArtFrame(), sample=scene.kind==="gallery"&&!scene.photoIds?.length;
+ $("#art-frame-enabled").checked=!!scene.artFrame;$("#art-frame-settings").hidden=!scene.artFrame;
+ $("#art-fullscreen").disabled=sample;$("#art-mat").value=frame.mat;$("#art-mat-value").value=frame.mat;
+ $("#art-border").value=frame.border;
+ for(const [id,key] of [["art-mat-ink","matInk"],["art-border-ink","borderInk"]]){
+  const input=$("#"+id);input.replaceChildren();for(const ink of config.device.palette)themeOption(input,ink.hex,ink.name);input.value=frame[key].toUpperCase();
+ }
+ $("#art-frame-fit").value=frame.fit;$("#art-frame-fit").disabled=["gallery","museum"].includes(scene.kind);
+ $("#art-frame-note").textContent=sample?"Import and select photos to frame them; sample postcards retain their original layout.":scene.kind==="museum"?"Museum framing preserves the entire artwork; aspect ratios may leave a mat. Captions remain optional.":scene.kind==="gallery"?"Photo fit and dithering are controlled under gallery settings. Source photo stays unchanged.":"Frame inks stay exact; cover may crop the composition.";
+}
+let artMatTimer;
+$("#art-frame-enabled").addEventListener("change",e=>{
+ const scene=activeScene();if(!scene||!isArtFrameKind(scene.kind))return;
+ if(e.target.checked)scene.artFrame=defaultArtFrame();else delete scene.artFrame;
+ changed();paintArtFrame(scene);requestRender();
+});
+$("#art-fullscreen").addEventListener("click",()=>{
+ const scene=activeScene();if(!scene||!isArtFrameKind(scene.kind))return;
+ scene.artFrame=defaultArtFrame();delete scene.showHeader;delete scene.showFooter;
+ if(scene.kind==="gallery"){scene.photoFit="cover";}
+ else if(scene.kind==="museum"){scene.museumCaption=false;scene.museumContext=false;}
+ else scene.artFrame.fit="cover";
+ changed();syncEditor();requestRender();
+});
+for(const [id,key,number] of [["art-border","border",true],["art-mat-ink","matInk"],["art-border-ink","borderInk"],["art-frame-fit","fit"]]){
+ $("#"+id).addEventListener("change",e=>{
+  const scene=activeScene();if(!scene?.artFrame)return;
+  scene.artFrame[key]=number?Number(e.target.value):e.target.value;changed();requestRender();
+ });
+}
+$("#art-mat").addEventListener("input",e=>{
+ const scene=activeScene();if(!scene?.artFrame)return;
+ scene.artFrame.mat=Number(e.target.value);$("#art-mat-value").value=scene.artFrame.mat;
+ changed();++renderVersion;clearTimeout(artMatTimer);artMatTimer=setTimeout(()=>{if(activeId===scene.id)requestRender();},120);
+});
+let weekRun=null,weekURLs=[];
+function resetWeek(){if(weekRun)weekRun.abort();weekRun=null;for(const url of weekURLs)URL.revokeObjectURL(url);weekURLs=[];$("#week-grid").replaceChildren();}
+function paintWeekControls(){
+ const choice=$("#week-anchor").value;$("#week-anchor").replaceChildren();
+ for(const id of config.rotation.pageIds){const page=scenes.find(s=>s.id===id);if(page)themeOption($("#week-anchor"),id,page.title);}
+ $("#week-anchor").value=config.rotation.pageIds.includes(choice)?choice:activeId;
+ const adaptive=config.rotation.adaptive;
+ $("#week-zone").disabled=!!adaptive;if(adaptive)$("#week-zone").value=adaptive.zone;
+}
+async function buildWeek(){
+ if(!workspace)return;resetWeek();paintWeekControls();const run=new AbortController();weekRun=run;
+ const status=$("#week-status"),grid=$("#week-grid");status.textContent="Building schedule and native thumbnails…";
+ try{
+  const data={rotation:structuredClone(config.rotation),startDate:$("#week-start").value,zone:$("#week-zone").value.trim(),anchorPage:$("#week-anchor").value,minutes:weekMinutes([1,2,3].map(i=>$("#week-time-"+i).value))};
+  const draft=new Map(scenes.map(s=>[s.id,renderThemePayload(structuredClone(s))]));
+  const response=await fetch("/api/week-preview",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),signal:run.signal});
+  const plan=await response.json();if(run.signal.aborted)return;if(!response.ok)throw Error(plan.error||"Week preview unavailable.");
+  const cells=new Map();
+  for(const day of plan.days){
+   const column=document.createElement("article");column.className="week-day";
+   const heading=document.createElement("h3");heading.textContent=day.date;column.append(heading);
+   for(const slot of day.slots){
+    const cell=document.createElement("div");cell.className="week-slot";
+    const stamp=document.createElement("small");stamp.textContent=slot.time+(slot.repeated?" · first occurrence":"");cell.append(stamp);
+    const label=document.createElement("strong");label.textContent=draft.get(slot.pageId)?.scene.title||"No sample";cell.append(label);
+    const reason=document.createElement("small");reason.textContent=slot.reason;
+    if(slot.pageId){const img=document.createElement("img");img.alt=label.textContent+" · current representative preview";cell.append(img);if(!cells.has(slot.pageId))cells.set(slot.pageId,[]);cells.get(slot.pageId).push(img);}
+    cell.append(reason);column.append(cell);
+   }grid.append(column);
+  }
+  let failed=0;
+  for(const [id,images] of cells){
+   const result=await fetch("/api/render-content",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...draft.get(id),photoIndex:0}),signal:run.signal});
+   if(!result.ok){failed++;for(const img of images)img.replaceWith(Object.assign(document.createElement("small"),{textContent:"Preview unavailable"}));continue;}
+   const blob=await result.blob();if(run.signal.aborted)return;
+   const url=URL.createObjectURL(blob);weekURLs.push(url);for(const img of images)img.src=url;
+  }
+  if(!run.signal.aborted)status.textContent=plan.zone+(plan.zoneFallback?" · office timezone unavailable; UTC used":"")+" · "+(plan.adaptive?"Adaptive cadence":"Interval schedule")+" · "+(failed?failed+" preview(s) unavailable":"Representative current page visuals")+(data.rotation.enabled?"":" · rotation currently paused; hypothetical board");
+ }catch(error){if(!run.signal.aborted)status.textContent=error.message;}
+}
+$("#week-open").addEventListener("click",()=>{
+ if(!workspace)return;$("#week-panel").hidden=false;$("#week-start").value=weekMonday();$("#week-zone").value=library.office.configured?"office":"UTC";paintWeekControls();buildWeek();
+});
+$("#week-close").addEventListener("click",()=>{resetWeek();$("#week-panel").hidden=true;});
+$("#week-build").addEventListener("click",buildWeek);
 
 async function requestRender() {
   const version = ++renderVersion;

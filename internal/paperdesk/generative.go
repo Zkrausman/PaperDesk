@@ -36,8 +36,12 @@ func RenderGenerative(s Scene, now time.Time) (string, error) {
 	r := editionRNG{binary.BigEndian.Uint64(hash[:8])}
 	var b strings.Builder
 	officeStart(&b, s, "Original daily procedural composition. Seeded by UTC civil date, style and accent.")
-	rect(&b, 22, 22, 756, 390, black)
-	rect(&b, 24, 24, 752, 386, white)
+	if s.ArtFrame != nil {
+		beginSVGArtFrame(&b, artDisplayArea(s), s.ArtFrame, "24 24 752 386")
+	} else {
+		rect(&b, 22, 22, 756, 390, black)
+		rect(&b, 24, 24, 752, 386, white)
+	}
 	b.WriteString(`<defs><clipPath id="edition"><rect x="24" y="24" width="752" height="386"/></clipPath></defs><g clip-path="url(#edition)">`)
 	colors := []string{red, yellow, green, blue, black, white}
 	if s.ArtStyle == "geometry" {
@@ -104,6 +108,9 @@ func RenderGenerative(s Scene, now time.Time) (string, error) {
 		}
 	}
 	b.WriteString("</g>")
+	if s.ArtFrame != nil {
+		endSVGArtFrame(&b)
+	}
 	if s.ShowHeader {
 		officeText(&b, 24, 16, 10, black, "start", "Arial,sans-serif", "DAILY ART")
 	}

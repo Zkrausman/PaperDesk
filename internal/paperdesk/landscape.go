@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"image"
 	"net/http"
 	"strings"
 	"time"
@@ -134,7 +135,12 @@ func RenderLivingLandscape(s Scene, st LandscapeState) (string, error) {
 	if s.ShowFooter {
 		bottom = 443
 	}
-	fmt.Fprintf(&b, `<svg x="0" y="%d" width="800" height="%d" viewBox="0 0 800 480" preserveAspectRatio="xMidYMid meet"><g>`, top, bottom-top)
+	if s.ArtFrame != nil {
+		beginSVGArtFrame(&b, image.Rect(0, top, 800, bottom), s.ArtFrame, "0 0 800 480")
+		b.WriteString("<g>")
+	} else {
+		fmt.Fprintf(&b, `<svg x="0" y="%d" width="800" height="%d" viewBox="0 0 800 480" preserveAspectRatio="xMidYMid meet"><g>`, top, bottom-top)
+	}
 	sky, far, mid, land, water, light := white, blue, green, black, blue, yellow
 	switch st.Season {
 	case "winter":
@@ -276,7 +282,12 @@ func RenderLivingLandscape(s Scene, st LandscapeState) (string, error) {
 			fmt.Fprintf(&b, `<path d="M%d %d q20 -8 42 0" fill="none" stroke="%s" stroke-width="2"/>`, x, y, white)
 		}
 	}
-	b.WriteString("</g></svg>")
+	b.WriteString("</g>")
+	if s.ArtFrame != nil {
+		endSVGArtFrame(&b)
+	} else {
+		b.WriteString("</svg>")
+	}
 	if s.ShowHeader {
 		label(&b, 24, 20, s.Accent, "start", "LIVING LANDSCAPES")
 		label(&b, 776, 20, black, "end", st.Date)

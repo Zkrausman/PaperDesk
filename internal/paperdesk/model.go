@@ -36,6 +36,7 @@ type Scene struct {
 	ID                   string         `json:"id"`
 	Kind                 string         `json:"kind"`
 	ShowHeader           bool           `json:"showHeader,omitempty"`
+	ArtFrame             *ArtFrame      `json:"artFrame,omitempty"`
 	ShowFooter           bool           `json:"showFooter,omitempty"`
 	Title                string         `json:"title"`
 	Accent               string         `json:"accent"`
@@ -249,6 +250,9 @@ func ValidateScene(scene Scene) error {
 		}
 	} else if scene.MuseumWork != "" || scene.MuseumCaption || scene.MuseumCollection != "" || scene.MuseumContext {
 		return errors.New("museum settings require a museum page")
+	}
+	if e := validateArtFrame(scene); e != nil {
+		return e
 	}
 	if e := validateCustom(scene); e != nil {
 		return e
