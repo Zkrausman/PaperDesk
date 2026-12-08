@@ -16,3 +16,10 @@ test("astronomy uses selected civil zone, not browser or UTC date",()=>{
  assert.notEqual(dailyFrameKey(s,b),dailyFrameKey(s,c));
  assert.equal(dailyFrameKey({...s,skyDate:"2026-01-01"},b),dailyFrameKey({...s,skyDate:"2026-01-01"},c));
 });
+test("museum fixed selection remains stable while daily selection advances",()=>{
+ const s={id:"museum",kind:"museum",museumWork:"daily",museumCaption:true,accent:"#588469"};
+ const a=new Date("2026-12-08T23:59:59Z"),b=new Date("2026-12-09T00:00:00Z");
+ assert.notEqual(dailyFrameKey(s,a),dailyFrameKey(s,b));
+ assert.equal(dailyFrameKey({...s,museumWork:"great-wave"},a),dailyFrameKey({...s,museumWork:"great-wave"},b));
+ assert.notEqual(dailyFrameKey(s,a),dailyFrameKey({...s,museumCaption:false},a));
+});

@@ -1,4 +1,7 @@
 export function dailyFrameKey(scene,now) {
+  if(scene?.kind==="museum"){
+    return JSON.stringify([scene.id,scene.museumWork,!!scene.museumCaption,scene.accent,scene.museumWork==="daily"?now.toISOString().slice(0,10):null]);
+  }
   if(scene?.kind==="astronomy"){
     let date=scene.skyDate;
     if(!date){try{

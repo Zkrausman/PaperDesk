@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"mime"
 	"net/http"
+	"time"
 )
 
 const maxJSONBody = 64 << 10
@@ -77,6 +78,17 @@ func handleRender(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if scene.Kind == "museum" {
+		png, err := RenderMuseum(scene, time.Now())
+		if err != nil {
+			writeError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(png)
+		return
+	}
 	svg, err := RenderSVG(scene)
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
@@ -113,8 +125,13 @@ func handleSetupSimulation(w http.ResponseWriter, r *http.Request, content *Loca
 				_, _, err := content.Render(*req.Scene, req.PhotoIndex)
 				found = err == nil
 			} else {
-				_, err := RenderSVG(*req.Scene)
-				found = err == nil
+				if req.Scene.Kind == "museum" {
+					_, err := RenderMuseum(*req.Scene, time.Now())
+					found = err == nil
+				} else {
+					_, err := RenderSVG(*req.Scene)
+					found = err == nil
+				}
 			}
 		}
 	}

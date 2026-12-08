@@ -32,6 +32,10 @@ func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, erro
 	if photoIndex != 0 {
 		return nil, "", errors.New("photo index requires selected photos")
 	}
+	if scene.Kind == "museum" {
+		png, e := RenderMuseum(scene, c.now())
+		return png, "image/png", e
+	}
 	if scene.Kind == "astronomy" {
 		svg, e := RenderAstronomy(scene, c.now())
 		return []byte(svg), "image/svg+xml; charset=utf-8", e

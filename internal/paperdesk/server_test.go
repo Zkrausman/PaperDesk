@@ -69,6 +69,9 @@ func TestEverySampleFrameUsesOnlyTheSixPaletteInks(t *testing.T) {
 	colorLiteral := regexp.MustCompile(`(?i)#[0-9a-f]{6}`)
 	for _, scene := range append(LegacyConfig().Scenes, DefaultConfig().Scenes...) {
 		t.Run(scene.ID, func(t *testing.T) {
+			if scene.Kind == "museum" {
+				t.Skip("museum is tested through the PNG renderer")
+			}
 			svg, err := RenderSVG(scene)
 			if err != nil {
 				t.Fatal(err)

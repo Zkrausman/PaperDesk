@@ -25,6 +25,9 @@ func RenderSVGWithAgenda(scene Scene, agenda *AgendaView) (string, error) {
 	if scene.Kind == "weather" {
 		return RenderWeather(scene, nil, time.Time{})
 	}
+	if scene.Kind == "museum" {
+		return "", fmt.Errorf("use the local museum PNG renderer for this page")
+	}
 	if scene.Kind == "astronomy" {
 		return RenderAstronomy(scene, time.Now())
 	}

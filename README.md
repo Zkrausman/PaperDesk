@@ -1,6 +1,6 @@
 # PaperDesk
 
-PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. It makes no cloud requests and M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files. M4 adds a checksummed device frame format, an isolated read-only LAN feed, and compiled ESP32-S3 firmware with host-tested cache, retry and refresh policy. M5 adds conservative daily maintenance refresh and an explicit all-white storage-clear workflow. M6 adds a periodically verified, read-only subscription to one explicitly selected local ICS file. M7 changes fresh workspaces to office-first weather and ambient art; the calendar is optional.
+PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. It makes no cloud requests and M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files. M4 adds a checksummed device frame format, an isolated read-only LAN feed, and compiled ESP32-S3 firmware with host-tested cache, retry and refresh policy. M5 adds conservative daily maintenance refresh and an explicit all-white storage-clear workflow. M6 adds a periodically verified, read-only subscription to one explicitly selected local ICS file. M7 changes fresh workspaces to office-first weather and ambient art; the calendar is optional. M8 adds daily procedural art, M9 adds local approximate astronomy, and M10 adds a curated offline personal museum.
 
 ## Run locally
 
@@ -24,9 +24,9 @@ The app listens on loopback by default. `go run . -addr 127.0.0.1:8081` selects 
 ## What the emulator does
 
 - The SVG frame is generated locally, then PNG export rasterizes it to exactly 800×480 and maps every output pixel to one of six palette colors. The palette values are preview inks; physical pigment calibration still needs hardware.
-- Fresh office workspaces contain weather (initially unavailable) and original ambient art. Optional agenda, calendar, and postcard examples are synthetic. Imported local files are optional; PaperDesk never reads a live calendar or account.
+- Fresh office workspaces contain weather (initially unavailable), ambient art, daily art, astronomy (initially unconfigured), and the personal museum. Optional agenda, calendar, and postcard examples are synthetic. Imported local files are optional; PaperDesk never reads a live calendar or account.
 - `Next page` advances the rotation manually. Enable rotation preview to advance automatically in the open browser, using elapsed monotonic time. It starts from the selected page and skips missed slots; manual selection resets the interval. A five-minute minimum and 24-hour maximum apply. There is no clock widget or background page scheduler; device refresh scheduling is separate.
-- The setup simulator validates a local profile and scene, then explicitly skips USB communication and firmware flashing. There is no physical device connection in M1–M5 verification.
+- The setup simulator validates a local profile and scene, then explicitly skips USB communication and firmware flashing. There is no physical device connection in M1–M10 verification.
 - The refresh model is full-screen only. A single refresh runs at a time; requests received while it is busy coalesce to one latest-frame request. M4 includes a firmware adapter and host-simulated refresh policy. M5 refreshes the last verified frame at a 24-hour elapsed maintenance boundary, even offline, while respecting cooldown and fault handling. Actual panel behavior remains unverified.
 
 ## M2 workspace and editor
@@ -76,7 +76,7 @@ The subscription does not publish to the device feed or refresh a physical panel
 
 ## M7 office-first weather and ambient art
 
-Fresh workspaces contain **The week ahead** and **Quiet horizon**, with a 60-minute opt-in browser rotation. Existing saved workspaces retain their pages: add Weather or Ambient art and remove/reorder any unwanted pages, then Save. The optional agenda and photo gallery remain available. Ambient art has two original procedural styles; no runtime downloads.
+M7 introduced **The week ahead** and **Quiet horizon**, with a 60-minute opt-in browser rotation. Fresh workspaces now also include M8–M10 pages; no clock or calendar is in the default rotation. Existing saved workspaces retain their pages: add Weather or Ambient art and remove/reorder any unwanted pages, then Save. The optional agenda and photo gallery remain available. Ambient art has two original procedural styles; no runtime downloads.
 
 ### Local forecast
 
@@ -105,6 +105,11 @@ Useful official references:
 - [Seeed official E-Series firmware hub (recovery and self-test reference)](https://seeed-projects.github.io/OSHW-reTerminal-Series-E-D/)
 
 ## Roadmap
+
+- **M7 — office-first (offline-tested):** seven-day local forecast snapshots and original ambient art, optional calendar retained.
+- **M8 — daily art (offline-tested):** deterministic UTC-day geometric and woodblock-inspired compositions.
+- **M9 — astronomy (offline-tested):** explicit location/timezone, approximate solar rise/set and lunar phase, not a real sky map.
+- **M10 — personal museum (offline-tested):** three verified Met Open Access images cached locally; daily rotation or fixed selection and optional caption.
 
 - **M2 — editor and rotation (implemented; browser acceptance pending):** template-based slot placement, local persistence, page ordering, and an opt-in timed browser preview.
 - **M3 — local gallery and calendar (implemented; browser acceptance pending):** local JPEG/PNG photo imports and read-only ICS snapshots, with bounded supported recurrence and stale status. Live account sync requires separate explicit authorization.
@@ -185,3 +190,32 @@ Examples (not the owner's location): [Greenwich](samples/m9/greenwich-example.pn
 go run ./cmd/export-office-samples -sky -out samples/m9
 python3 tools/rasterize_samples.py samples/m9/*.svg
 ```
+
+
+## M10 personal museum
+
+Choose **Personal museum** in a fresh workspace or add it to a saved one. Select a daily UTC rotation through three curated works or pin one. The optional caption identifies artwork, artist, date, and museum; the page title is a sidebar label. Palette reduction uses the existing bounded photo decoder and deterministic ordered six-ink dithering, preserving the full image with paper margins. Captions are fixed local raster plates, composited by Go into a paletted 800×480 PNG (no runtime fonts or external network). The source JPEGs, metadata, and plates ship inside the program. The daily selection advances only once per UTC day; it does not alter the conservative firmware refresh policy.
+
+### Source and license verification · 2026-12-08
+
+The [Met Open Access policy](https://www.metmuseum.org/hubs/open-access) and [Terms and Conditions](https://www.metmuseum.org/policies/terms-and-conditions) identify Open Access public-domain images as CC0. Each source below was individually checked against its official object page and the Met Collection API: all three records declared `isPublicDomain: true`, provided their own official `primaryImageSmall` URL, and matched object IDs. The bundled source bytes are the museum's JPEGs, not newly generated substitutes. Attribution JSON preserves object/accession numbers, credit lines, URL, retrieval date and SHA-256 of the exact source.
+
+| Work | Museum credit | Official sources | SHA-256 of cached source |
+|---|---|---|---|
+| Katsushika Hokusai, *Under the Wave off Kanagawa*, ca. 1830–32 (JP10) | Rogers Fund, 1914 | [Object](https://www.metmuseum.org/art/collection/search/36491) · [API](https://collectionapi.metmuseum.org/public/collection/v1/objects/36491) | `f01508db940f3fae63a864b68ebdcf25f5b9734842ffdf81606648e4703e3ec3` |
+| Vincent van Gogh, *Wheat Field with Cypresses*, 1889 (1993.132) | Purchase, The Annenberg Foundation Gift, 1993 | [Object](https://www.metmuseum.org/art/collection/search/436535) · [API](https://collectionapi.metmuseum.org/public/collection/v1/objects/436535) | `af0e3486621c210b54932d055294051b5601aa3362af4b84ab97e2831f8163bc` |
+| Katsushika Hokusai, *Ejiri in Suruga Province*, ca. 1830–32 (JP2553) | The Howard Mansfield Collection, Purchase, Rogers Fund, 1936 | [Object](https://www.metmuseum.org/art/collection/search/56988) · [API](https://collectionapi.metmuseum.org/public/collection/v1/objects/56988) | `94ec36db5c80e3e81a36bbcf438e19166319129876876a24f3076f83a1da6e4f` |
+
+[Wave](samples/m10/great-wave.png) · [Wheat field](samples/m10/wheat-field.png) · [Ejiri](samples/m10/ejiri.png) · [Wave without caption](samples/m10/great-wave-uncaptioned.png). The local renderer verifies each source digest on render. No collection crawling, paid service or external fetch at runtime. The source metadata remains available even when the optional display caption is off.
+
+Reproduce from the checked-in cache:
+
+```sh
+go run ./cmd/export-museum-samples -captions -out internal/paperdesk/museum_assets
+python3 tools/rasterize_samples.py internal/paperdesk/museum_assets/*-caption.svg
+go run ./cmd/export-museum-samples
+```
+
+### Office milestone acceptance and remaining gaps
+
+M7–M10 are locally implemented and offline-tested; new documents default to the five office pages at a 60-minute preview interval, rotation opt-in. Existing version 1–3 layouts migrate without automatically deleting or adding pages, and saved version 4 documents retain their selected pages, order, and settings. Go route, migration, persistence, validation, date-boundary, deterministic rendering and palette tests cover the new kinds while retaining M1–M6 regression checks. The browser integrations have not been clicked through or visually verified because earlier browser permission was declined; no attempt was made to work around that. No hardware has arrived or been flashed; M4–M5 panel behavior remains unverified and the existing firmware has not changed. Browser and device calibration will need owner-approved acceptance. Weather still requires your chosen local forecast file (or future authorized location/provider); sunrise and sunset require your explicit coordinates/zone. The museum needs no personal location or account.

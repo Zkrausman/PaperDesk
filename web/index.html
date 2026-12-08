@@ -30,7 +30,7 @@
           <section class="pages-section" aria-labelledby="pages-label">
             <div class="section-label" id="pages-label">PAGES <span id="page-count">02</span></div>
             <div class="page-list" id="page-list"></div>
-            <div class="m2-actions"><button class="quiet-button" id="new-weather">+ Weather</button><button class="quiet-button" id="new-ambient">+ Ambient art</button><button class="quiet-button" id="new-generative">+ Daily art</button><button class="quiet-button" id="new-astronomy">+ Astronomy</button><button class="quiet-button" id="new-gallery">+ Photo gallery</button><button class="quiet-button" id="new-agenda">+ Optional agenda</button></div>
+            <div class="m2-actions"><button class="quiet-button" id="new-weather">+ Weather</button><button class="quiet-button" id="new-ambient">+ Ambient art</button><button class="quiet-button" id="new-generative">+ Daily art</button><button class="quiet-button" id="new-astronomy">+ Astronomy</button><button class="quiet-button" id="new-museum">+ Personal museum</button><button class="quiet-button" id="new-gallery">+ Photo gallery</button><button class="quiet-button" id="new-agenda">+ Optional agenda</button></div>
           </section>
 
           <section class="edit-section" aria-labelledby="edit-label">
@@ -97,6 +97,12 @@
               <label class="field-label interval-label" for="sky-date">Sky date (empty = local day)</label>
               <input class="select-input" id="sky-date" type="date" min="1970-01-01" max="2100-12-31">
               <p class="rotation-note">Approximate sun and lunar phase calculations, no network. Sky artwork is illustrative, not a star map.</p>
+            </div>
+            <div id="museum-controls" hidden>
+              <label class="field-label interval-label" for="museum-work">Curated artwork</label>
+              <select id="museum-work" class="select-input"><option value="daily">Daily selection (UTC)</option><option value="great-wave">Hokusai · Under the Wave off Kanagawa</option><option value="wheat-field">Van Gogh · Wheat Field with Cypresses</option><option value="ejiri">Hokusai · Ejiri in Suruga Province</option></select>
+              <div class="m2-actions"><label><input id="museum-caption" type="checkbox"> Show discreet museum caption</label></div>
+              <p class="rotation-note">The Met Open Access · verified public domain images bundled locally. Entire image fits the frame; no live downloads. Title names the page; artwork title appears in caption.</p>
             </div>
             <div id="calendar-controls" hidden>
               <div id="calendar-manual">
@@ -171,7 +177,7 @@
           <div class="toast" id="toast" role="status" aria-live="polite"></div>
         </section>
       </main>
-      <footer class="app-footer"><span>PAPERDESK <b>·</b> M6 STUDIO</span><span>LOCAL ONLY <b>·</b> LOCAL FILES ONLY · NO ACCOUNTS</span></footer>
+      <footer class="app-footer"><span>PAPERDESK <b>·</b> M10 STUDIO</span><span>LOCAL ONLY <b>·</b> LOCAL FILES ONLY · NO ACCOUNTS</span></footer>
     </div>
   </body>
 </html>
