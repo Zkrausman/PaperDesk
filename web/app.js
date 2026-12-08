@@ -1,3 +1,4 @@
+import { normalizeCuration,toggleFavorite,albumNameOK,collectionIDs } from "/photo-curation.mjs";
 import { minimumCheckMs,timeMinutes,formatMinutes,canSelectAdaptive,validAdaptive,afterPageRemoved } from "/adaptive-scenes.mjs";
 import { compositionPreset,validComposition,moveWidget,newWidget,compositionFile } from "/widget-studio.mjs";
 import { VirtualDevice } from "/virtual-device.mjs";
@@ -39,6 +40,7 @@ let virtualOffering = false;
 const virtualURLs=new Set();
 let library = {photos:[],calendar:{available:false},weather:{available:false},office:{version:1,configured:false,weatherProvider:"manual"},skySettings:{version:1,enabled:false,observation:"21:00"},skyStatus:{}};
 let photoIndex=0;
+let photoCuration=normalizeCuration(null),photoFilter="all";
 const photoStates=new Map();
 let importing=false;
 let frameType="";
@@ -55,13 +57,57 @@ function syncPhoto() {
  photoIndex=ids.indexOf(id);paintPhotoPosition();
 }
 function paintPhotoPosition() {const ids=activeScene()?.photoIds||[];$("#photo-position").textContent=ids.length?`${photoIndex+1} of ${ids.length}`:"Sample postcards";$("#photo-next").disabled=ids.length<2;}
+function selectedAlbum(){return photoFilter.startsWith("album:")?photoCuration.albums.find(a=>a.id===photoFilter.slice(6)):null;}
+function paintPhotoCollections(scene){
+ const filter=$("#photo-collection-filter");filter.replaceChildren();
+ const options=[["all","All photos"],["favorites",`Favorites · ${photoCuration.favorites.length}`],...photoCuration.albums.map(a=>["album:"+a.id,a.name+" · "+a.photoIds.length])];
+ options.forEach(([value,label])=>{const o=document.createElement("option");o.value=value;o.textContent=label;filter.append(o);});
+ if(!options.some(o=>o[0]===photoFilter))photoFilter="all";filter.value=photoFilter;
+ const album=selectedAlbum();$("#photo-album-name").value=album?.name||"";
+ for(const id of ["photo-album-rename","photo-album-save","photo-album-remove"])$("#"+id).disabled=!album;
+ $("#photo-album-new").disabled=photoCuration.albums.length>=12;
+ const ids=collectionIDs(photoCuration,photoFilter,library.photos.map(p=>p.id));
+ $("#photo-use-collection").disabled=photoFilter==="all"||ids.length===0;
+ $("#photo-collection-status").textContent=`${ids.length} available · ${(scene.photoIds||[]).length} in this page's rotation`;
+ return ids;
+}
 function paintPhotoList(scene) {
- const list=$("#photo-list"); list.replaceChildren();
- if (!library.photos.length) {list.textContent="No photos imported yet.";return;}
- const selected=scene.photoIds||[];const ordered=[...selected.map(id=>library.photos.find(p=>p.id===id)).filter(Boolean),...library.photos.filter(p=>!selected.includes(p.id))];
- ordered.forEach(photo=>{const row=document.createElement("div");row.className="layout-slot photo-row";const label=document.createElement("label");const check=document.createElement("input");check.type="checkbox";check.checked=selected.includes(photo.id);const thumb=document.createElement("img");thumb.src=`/api/photos/${photo.id}/thumbnail`;thumb.alt="Local photo thumbnail";thumb.loading="lazy";label.append(thumb);const name=document.createElement("span");name.textContent=`${photo.id.slice(0,8)} · ${photo.width}×${photo.height}`;label.append(check,name);row.append(label);
- check.addEventListener("change",()=>{photoSettings(scene);if(check.checked)scene.photoIds.push(photo.id);else scene.photoIds=scene.photoIds.filter(id=>id!==photo.id);changed();resetPhoto();paintPhotoList(scene);requestRender();});
- const i=selected.indexOf(photo.id);if(i>=0){for(const [delta,glyph] of [[-1,"↑"],[1,"↓"]]){const b=document.createElement("button");b.type="button";b.textContent=glyph;b.disabled=i+delta<0||i+delta>=selected.length;b.setAttribute("aria-label",`Move photo ${i+1} ${delta<0?"earlier":"later"}`);b.addEventListener("click",()=>{[scene.photoIds[i],scene.photoIds[i+delta]]=[scene.photoIds[i+delta],scene.photoIds[i]];changed();resetPhoto();paintPhotoList(scene);requestRender();});row.append(b);}}list.append(row);});
+ const list=$("#photo-list");list.replaceChildren();const ids=paintPhotoCollections(scene);
+ if(!ids.length){list.textContent=library.photos.length?"This collection is empty.":"No photos imported yet.";return;}
+ const selected=scene.photoIds||[];const order=[...selected.filter(id=>ids.includes(id)),...ids.filter(id=>!selected.includes(id))];
+ for(const id of order){
+  const photo=library.photos.find(p=>p.id===id);if(!photo)continue;
+  const row=document.createElement("div");row.className="layout-slot photo-row";
+  const label=document.createElement("label");const check=document.createElement("input");check.type="checkbox";check.checked=selected.includes(photo.id);
+  check.setAttribute("aria-label",`Include photo ${photo.id.slice(0,8)} in rotation`);
+  const thumb=document.createElement("img");thumb.src=`/api/photos/${photo.id}/thumbnail`;thumb.alt="Local six-ink photo thumbnail";thumb.loading="lazy";
+  const name=document.createElement("span");name.textContent=`${photo.id.slice(0,8)} · ${photo.width}×${photo.height}`;
+  label.append(thumb,check,name);row.append(label);
+  check.addEventListener("change",()=>{photoSettings(scene);if(check.checked)scene.photoIds.push(photo.id);else scene.photoIds=scene.photoIds.filter(id=>id!==photo.id);changed();resetPhoto();paintPhotoList(scene);requestRender();});
+  const favorite=document.createElement("button");favorite.type="button";favorite.className="photo-favorite";const isFavorite=photoCuration.favorites.includes(photo.id);
+  favorite.textContent=isFavorite?"★":"☆";favorite.setAttribute("aria-pressed",String(isFavorite));favorite.setAttribute("aria-label",`${isFavorite?"Remove":"Add"} favorite ${photo.id.slice(0,8)}`);
+  favorite.addEventListener("click",()=>{try{photoCuration=toggleFavorite(photoCuration,photo.id);markSettingsChanged();paintPhotoList(scene);}catch(error){announce(error.message);}});row.append(favorite);
+  const index=selected.indexOf(photo.id);
+  if(index>=0)for(const [delta,glyph] of [[-1,"↑"],[1,"↓"]]){
+   const b=document.createElement("button");b.type="button";b.textContent=glyph;b.disabled=index+delta<0||index+delta>=selected.length;
+   b.setAttribute("aria-label",`Move photo ${index+1} ${delta<0?"earlier":"later"}`);b.addEventListener("click",()=>{[scene.photoIds[index],scene.photoIds[index+delta]]=[scene.photoIds[index+delta],scene.photoIds[index]];changed();resetPhoto();paintPhotoList(scene);requestRender();});row.append(b);
+  }
+  list.append(row);
+ }
+}
+function photoAlbumAction(action){
+ const scene=activeScene();if(scene?.kind!=="gallery")return;
+ const name=$("#photo-album-name").value.trim(),album=selectedAlbum(),ids=[...(scene.photoIds||[])];
+ if(action==="create"){
+  if(photoCuration.albums.length>=12||!albumNameOK(photoCuration,name))return announce("Enter a unique album name of up to 32 characters.");
+  let n=1;while(photoCuration.albums.some(a=>a.id===`album-${n}`))n++;
+  const next={id:`album-${n}`,name,photoIds:ids};photoCuration.albums.push(next);photoFilter="album:"+next.id;
+ }else if(album){
+  if(action==="rename"){if(!albumNameOK(photoCuration,name,album.id))return announce("Enter a unique album name.");album.name=name;}
+  if(action==="save")album.photoIds=ids;
+  if(action==="remove"){if(!confirm("Remove this album? The photos remain in the library."))return;photoCuration.albums=photoCuration.albums.filter(a=>a.id!==album.id);photoFilter="all";}
+ }else return;
+ markSettingsChanged();paintPhotoList(scene);announce("Collection updated · save workspace to keep.");
 }
 function customDataScene(scene,kind) {
  if(scene?.kind==="custom"&&scene.composition?.some(w=>w.kind===kind))return {...scene,kind:kind==="weather"?"weather":"agenda",weatherUnit:"F",useCalendar:kind==="calendar"};
@@ -451,13 +497,13 @@ function exportTheme(){
 }
 async function saveWorkspace() {
   if (saving || !workspace) return;
-  const doc={...workspace,scenes:structuredClone(scenes),rotation:structuredClone(config.rotation),themeDefault:workspaceTheme,themes:structuredClone(customThemes)};
+  const doc={...workspace,scenes:structuredClone(scenes),rotation:structuredClone(config.rotation),themeDefault:workspaceTheme,themes:structuredClone(customThemes),photoCuration:structuredClone(photoCuration)};
   saving=true; $("#save-workspace").disabled=true;$("#theme-workspace-save").disabled=true;
   try {
     const response=await fetch("/api/workspace",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(doc)});
     const result=await response.json(); if (!response.ok) throw new Error(result.error);
     workspace=result;
-    dirty=JSON.stringify(scenes)!==JSON.stringify(doc.scenes)||JSON.stringify(config.rotation)!==JSON.stringify(doc.rotation)||workspaceTheme!==doc.themeDefault||JSON.stringify(customThemes)!==JSON.stringify(doc.themes);
+    dirty=JSON.stringify(scenes)!==JSON.stringify(doc.scenes)||JSON.stringify(config.rotation)!==JSON.stringify(doc.rotation)||workspaceTheme!==doc.themeDefault||JSON.stringify(customThemes)!==JSON.stringify(doc.themes)||JSON.stringify(photoCuration)!==JSON.stringify(doc.photoCuration);
     $("#save-status").textContent=dirty?"Unsaved changes":"Saved locally";$("#theme-save-status").textContent=dirty?"Unsaved changes":"Workspace and themes saved locally";
   } catch(error) { $("#save-status").textContent="Save failed";$("#theme-save-status").textContent="Save failed";announce(error.message); }
   finally {saving=false;$("#save-workspace").disabled=false;$("#theme-workspace-save").disabled=false;}
@@ -825,7 +871,7 @@ async function start() {
     config = await response.json();
     const saved=await fetch("/api/workspace",{cache:"no-store"});
     if(!saved.ok) throw new Error("Workspace unavailable");
-    workspace=await saved.json();
+    workspace=await saved.json();photoCuration=normalizeCuration(workspace.photoCuration);
  const themeResponse=await fetch("/api/themes",{cache:"no-store"});if(!themeResponse.ok)throw Error("Theme library unavailable");themePresets=await themeResponse.json();customThemes=structuredClone(workspace.themes||[]);workspaceTheme=workspace.themeDefault||originalTheme;
     try { await loadContent(); } catch(error) { announce(`Local imports unavailable: ${error.message}`); }
     scenes=structuredClone(workspace.scenes); config.rotation=structuredClone(workspace.rotation);
@@ -942,6 +988,9 @@ $("#rotation-enabled").addEventListener("change",e=>{if(!workspace)return; confi
 $("#rotation-toggle").addEventListener("click",()=>{if(workspace)setRotationRunning(rotationTimer===undefined);});
 $("#photo-import").addEventListener("click",importPhotos);
 $("#calendar-import").addEventListener("click",importCalendar);
+$("#photo-collection-filter").addEventListener("change",e=>{photoFilter=e.target.value;if(activeScene()?.kind==="gallery")paintPhotoList(activeScene());});
+$("#photo-use-collection").addEventListener("click",()=>{const s=activeScene();if(s?.kind!=="gallery"||photoFilter==="all")return;const ids=collectionIDs(photoCuration,photoFilter,library.photos.map(p=>p.id));if(!ids.length)return;photoSettings(s);s.photoIds=ids;changed();resetPhoto();paintPhotoList(s);requestRender();});
+for(const [id,action] of [["photo-album-new","create"],["photo-album-rename","rename"],["photo-album-save","save"],["photo-album-remove","remove"]])$("#"+id).addEventListener("click",()=>photoAlbumAction(action));
 $("#photo-next").addEventListener("click",()=>{const ids=activeScene()?.photoIds||[];if(ids.length>1){resetPhoto((photoIndex+1)%ids.length);requestRender();}});
 for(const [selector,key] of [["#photo-fit","photoFit"],["#photo-dither","photoDither"],["#photo-interval","photoIntervalMinutes"]])$(selector).addEventListener("change",e=>{const scene=activeScene();if(!scene||scene.kind!=="gallery")return;photoSettings(scene);let value=e.target.value;if(key==="photoIntervalMinutes"){value=Number(value);if(!Number.isInteger(value)||value<5||value>1440){e.target.value=scene[key];return announce("Choose a whole number from 5 through 1440.");}}scene[key]=value;changed();resetPhoto();requestRender();});
 $("#use-calendar").addEventListener("change",e=>{const scene=activeScene();if(!scene)return;if(e.target.checked&&!library.calendar.available){e.target.checked=false;return announce(library.calendar.source==="subscription"?"Wait for the first verified local snapshot.":"Import an ICS file first.");}scene.useCalendar=e.target.checked;changed();requestRender();});

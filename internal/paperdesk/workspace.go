@@ -10,18 +10,19 @@ import (
 	"sync"
 )
 
-const WorkspaceVersion = 7
+const WorkspaceVersion = 8
 const MaxWorkspaceBytes = 64 << 10
 
 // Workspace is the editable part of the E1002 profile. The hardware profile
 // remains server-owned and never comes from an editable document.
 type Workspace struct {
-	Version      int           `json:"version"`
-	Revision     uint64        `json:"revision"`
-	Scenes       []Scene       `json:"scenes"`
-	Rotation     RotationModel `json:"rotation"`
-	ThemeDefault string        `json:"themeDefault"`
-	Themes       []Theme       `json:"themes,omitempty"`
+	Version       int            `json:"version"`
+	Revision      uint64         `json:"revision"`
+	Scenes        []Scene        `json:"scenes"`
+	Rotation      RotationModel  `json:"rotation"`
+	ThemeDefault  string         `json:"themeDefault"`
+	Themes        []Theme        `json:"themes,omitempty"`
+	PhotoCuration *PhotoCuration `json:"photoCuration,omitempty"`
 }
 
 func DefaultWorkspace() Workspace {
@@ -50,6 +51,9 @@ func ValidateWorkspace(w Workspace) error {
 		return errors.New("rotation must include every page exactly once")
 	}
 	if e := validateWorkspaceThemes(w); e != nil {
+		return e
+	}
+	if e := validatePhotoCuration(w.PhotoCuration); e != nil {
 		return e
 	}
 	return ValidateRotation(w.Rotation, w.Scenes)
@@ -100,6 +104,9 @@ func DecodeWorkspace(r io.Reader) (Workspace, error) {
 		w.Version = 6
 	}
 	if w.Version == 6 {
+		w.Version = 7
+	}
+	if w.Version == 7 {
 		w.Version = WorkspaceVersion
 	}
 	return w, ValidateWorkspace(w)
@@ -160,6 +167,7 @@ func cloneWorkspace(w Workspace) Workspace {
 		w.Rotation.Adaptive = &a
 	}
 	w.Themes = append([]Theme(nil), w.Themes...)
+	w.PhotoCuration = cloneCuration(w.PhotoCuration)
 	return w
 }
 

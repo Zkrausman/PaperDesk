@@ -77,11 +77,19 @@
               <label class="field-label interval-label" for="photo-files">Import JPEG or PNG photos</label>
               <input type="file" id="photo-files" accept="image/jpeg,image/png" multiple>
               <button class="quiet-button" id="photo-import">Import selected photos</button>
-              <div id="photo-list" class="layout-slots" aria-label="Photo library"></div>
+              <div class="photo-collection">
+                <label class="field-label interval-label" for="photo-collection-filter">Collection</label><select id="photo-collection-filter" class="select-input"></select>
+                <button class="quiet-button" id="photo-use-collection">Use collection in page rotation</button>
+                <p class="rotation-note" id="photo-collection-status"></p>
+                <div id="photo-list" class="layout-slots" aria-label="Photo library"></div>
+                <label class="field-label interval-label" for="photo-album-name">Album name</label><input class="text-input" id="photo-album-name" maxlength="32" placeholder="A local collection">
+                <div class="m2-actions"><button class="quiet-button" id="photo-album-new">Create from page</button><button class="quiet-button" id="photo-album-rename">Rename album</button><button class="quiet-button" id="photo-album-save">Update from page</button><button class="quiet-button" id="photo-album-remove">Remove album</button></div>
+                <p class="rotation-note">★ toggles a favorite. Albums and favorites are saved with your local workspace; removing an album never deletes its photos.</p>
+              </div>
               <label class="field-label interval-label" for="photo-fit">Image framing</label>
-              <select id="photo-fit" class="select-input"><option value="cover">Center crop · fill screen</option><option value="contain">Fit entire photo</option></select>
+              <select id="photo-fit" class="select-input"><option value="cover">Center crop · fill screen</option><option value="smart">Smart crop · contrast focus</option><option value="contain">Fit entire photo</option></select>
               <label class="field-label interval-label" for="photo-dither">Palette treatment</label>
-              <select id="photo-dither" class="select-input"><option value="ordered">Ordered dither</option><option value="none">Nearest ink</option></select>
+              <select id="photo-dither" class="select-input"><option value="ordered">Ordered dither</option><option value="diffusion">Error diffusion · photographic</option><option value="none">Nearest ink</option></select>
               <label class="field-label interval-label" for="photo-interval">Photo rotation (minutes)</label>
               <input id="photo-interval" type="number" min="5" max="1440" value="30" class="select-input">
               <div class="m2-actions"><button class="quiet-button" id="photo-next">Next photo</button><span id="photo-position"></span></div>
@@ -291,7 +299,7 @@
         </section>
       </main>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
-      <footer class="app-footer"><span>PAPERDESK <b>·</b> M17 STUDIO</span><span>LOCAL ONLY <b>·</b> OPTIONAL PUBLIC FORECAST & SKY · NO ACCOUNTS</span></footer>
+      <footer class="app-footer"><span>PAPERDESK <b>·</b> M18 STUDIO</span><span>LOCAL ONLY <b>·</b> OPTIONAL PUBLIC FORECAST & SKY · NO ACCOUNTS</span></footer>
     </div>
   </body>
 </html>

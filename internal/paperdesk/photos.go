@@ -252,17 +252,56 @@ func (p *PhotoLibrary) renderAt(id, fit, dither string, width, height int) ([]by
 	return renderPhotoAt(data, fit, dither, width, height)
 }
 
-// RenderPhoto applies EXIF orientation, centered contain/cover, and deterministic
-// weighted nearest ink or ordered Bayer dithering. The source is never changed.
+// smartCropOrigin estimates a focus point from a fixed 32×32 oriented
+// luminance grid. Contrast-rich content receives more weight; a mild center
+// prior prevents arbitrary movement in nearly uniform images. It is a local
+// heuristic, not subject/face detection, and always clamps to cover bounds.
+func smartCropOrigin(img image.Image, o, w, h, width, height int, scale float64) (float64, float64) {
+	const grid = 32
+	var lum [grid][grid]float64
+	b := img.Bounds()
+	for y := 0; y < grid; y++ {
+		for x := 0; x < grid; x++ {
+			sx := min(w-1, int((float64(x)+.5)*float64(w)/grid))
+			sy := min(h-1, int((float64(y)+.5)*float64(h)/grid))
+			xx, yy := orientedPoint(sx, sy, b.Dx(), b.Dy(), o)
+			r, g, blue, a := img.At(xx+b.Min.X, yy+b.Min.Y).RGBA()
+			lum[y][x] = (.2126*float64(r)+.7152*float64(g)+.0722*float64(blue))/257 + (1-float64(a)/65535)*245
+		}
+	}
+	var total, sx, sy float64
+	for y := 1; y < grid-1; y++ {
+		for x := 1; x < grid-1; x++ {
+			dx := math.Abs(lum[y][x+1] - lum[y][x-1])
+			dy := math.Abs(lum[y+1][x] - lum[y-1][x])
+			weight := math.Max(0, math.Min(180, dx+dy)-8)
+			total += weight
+			sx += weight * (float64(x) + .5) / grid
+			sy += weight * (float64(y) + .5) / grid
+		}
+	}
+	cx, cy := .5, .5
+	if total > 100 {
+		cx = .15*.5 + .85*sx/total
+		cy = .15*.5 + .85*sy/total
+	}
+	ox := float64(width)/2 - cx*float64(w)*scale
+	oy := float64(height)/2 - cy*float64(h)*scale
+	return math.Max(float64(width)-float64(w)*scale, math.Min(0, ox)), math.Max(float64(height)-float64(h)*scale, math.Min(0, oy))
+}
+
+// RenderPhoto applies EXIF orientation, centered contain/cover or a bounded
+// contrast-based smart crop, and deterministic
+// weighted nearest ink, ordered Bayer or error-diffusion dithering. The source is never changed.
 func RenderPhoto(data []byte, fit, dither string) ([]byte, error) {
 	return renderPhotoAt(data, fit, dither, CanvasWidth, CanvasHeight)
 }
 func renderPhotoAt(data []byte, fit, dither string, width, height int) ([]byte, error) {
-	if fit != "contain" && fit != "cover" {
-		return nil, errors.New("fit must be contain or cover")
+	if fit != "contain" && fit != "cover" && fit != "smart" {
+		return nil, errors.New("fit must be contain, cover or smart")
 	}
-	if dither != "none" && dither != "ordered" {
-		return nil, errors.New("dither must be none or ordered")
+	if dither != "none" && dither != "ordered" && dither != "diffusion" {
+		return nil, errors.New("dither must be none, ordered or diffusion")
 	}
 	img, o, err := decodePhoto(data)
 	if err != nil {
@@ -271,12 +310,20 @@ func renderPhotoAt(data []byte, fit, dither string, width, height int) ([]byte, 
 	bounds := img.Bounds()
 	w, h := orientedSize(bounds.Dx(), bounds.Dy(), o)
 	scale := math.Min(float64(width)/float64(w), float64(height)/float64(h))
-	if fit == "cover" {
+	if fit == "cover" || fit == "smart" {
 		scale = math.Max(float64(width)/float64(w), float64(height)/float64(h))
 	}
 	ox := (float64(width) - float64(w)*scale) / 2
 	oy := (float64(height) - float64(h)*scale) / 2
+	if fit == "smart" {
+		ox, oy = smartCropOrigin(img, o, w, h, width, height, scale)
+	}
 	out := image.NewPaletted(image.Rect(0, 0, width, height), photoPalette)
+	var current, next [][3]float64
+	if dither == "diffusion" {
+		current = make([][3]float64, width+2)
+		next = make([][3]float64, width+2)
+	}
 	bayer := [4][4]int{{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}}
 	for y := 0; y < height; y++ {
 		for x := 0; x < width; x++ {
@@ -303,6 +350,11 @@ func renderPhotoAt(data []byte, fit, dither string, width, height int) ([]byte, 
 					rgb[2] += weight * (float64(b)/257 + (1-alpha)*239)
 				}
 			}
+			if dither == "diffusion" {
+				for k := 0; k < 3; k++ {
+					rgb[k] = math.Max(0, math.Min(255, rgb[k]+current[x+1][k]))
+				}
+			}
 			shift := 0.
 			if dither == "ordered" {
 				shift = (float64(bayer[y%4][x%4]) - 7.5) * 5
@@ -321,6 +373,21 @@ func renderPhotoAt(data []byte, fit, dither string, width, height int) ([]byte, 
 				}
 			}
 			out.SetColorIndex(x, y, idx)
+			if dither == "diffusion" {
+				r, g, b, _ := photoPalette[idx].RGBA()
+				chosen := [3]float64{float64(r) / 257, float64(g) / 257, float64(b) / 257}
+				for k := 0; k < 3; k++ {
+					err := rgb[k] - chosen[k]
+					current[x+2][k] += err * 7 / 16
+					next[x][k] += err * 3 / 16
+					next[x+1][k] += err * 5 / 16
+					next[x+2][k] += err / 16
+				}
+			}
+		}
+		if dither == "diffusion" {
+			current, next = next, current
+			clear(next)
 		}
 	}
 	var buf bytes.Buffer

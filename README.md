@@ -390,3 +390,11 @@ python3 tools/rasterize_samples.py samples/m17/*.svg
 ```
 
 Tests exercise first-match priority, overnight boundaries, DST repeated hour, polar daylight/dark, missing location, invalid rules and stored-document migration; the embedded app handler and monotonic cadence helper are tested offline. Native Windows runtime, browser click-through and physical device acceptance remain pending.
+
+## M18 — Local photo curation
+
+In a Photo gallery page, explicitly import local JPEG/PNG files (existing per-file validation: 8 MiB, dimensions ≤8192, 12 megapixels, bounded decode, up to 32 files). The ★ button marks a favorite. Filter all/favorites/albums and choose **Use collection in page rotation** to copy the available collection's ordered IDs into this page. Create an album from the current page selection, rename it, update its membership from the page, or remove album metadata without deleting original files. Up to 12 albums and 32 favorites/IDs per album are validated and saved with the private workspace (version 8 migration); missing files remain metadata references but are excluded when applying a collection. Photos never leave the local imports directory or become tracked samples. Original data may contain EXIF/GPS; keep it private. The generated previews decode pixels only and contain no source metadata.
+
+**Smart crop** estimates focus from contrast gradients in a fixed 32×32 oriented sampling grid with mild center bias, clamping the crop to the image boundary. It is deterministic and local, not face recognition or ML; uniform images center-crop, and manual center/contain are always available. Error diffusion adds a Floyd–Steinberg option beside ordered and nearest-ink quantization. Each renderer emits a native exact-palette PNG; the original import is unchanged. The existing 5–1440-minute per-page photo rotation and firmware's separate refresh gate remain intact.
+
+The synthetic lighthouse in `samples/m18/` intentionally places the subject off-center; compare `center-ordered.png`, `smart-ordered.png`, `smart-diffusion.png` and `full-fit.png`. Reproduce with `go run ./cmd/export-photo-curation-samples`. No personal photos were used. Tests cover bounded curation metadata, local save/reopen and embedded upload/render, deterministic focus/quantization and all supported fits; browser and hardware behavior remain unverified.

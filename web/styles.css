@@ -280,3 +280,9 @@ button:disabled, select:disabled { opacity:.5; cursor:not-allowed; }
 .adaptive-days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;font-size:9px}
 .adaptive-days label{display:flex;align-items:center;gap:1px}
 .adaptive-days input{margin:0}
+
+/* M18 private photo curation controls. */
+.photo-collection{border-top:1px solid var(--line);margin-top:13px;padding-top:4px}
+.photo-collection #photo-use-collection{margin-top:7px;font-size:10px}
+.photo-favorite[aria-pressed="true"]{color:var(--red);font-weight:700}
+.photo-row label{gap:3px}.photo-row label span{font-size:9px}

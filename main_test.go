@@ -3,6 +3,9 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/png"
 	"net/http/httptest"
 	"paperdesk/internal/paperdesk"
 	"path/filepath"
@@ -18,7 +21,7 @@ func TestEmbeddedEditorEntryPoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(t.TempDir()))
-	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/", "id=\"weather-import\""}, {"/", "id=\"office-save\""}, {"/", "id=\"sky-settings-save\""}, {"/", "id=\"theme-studio\""}, {"/api/themes", "\"id\":\"midnight\""}, {"/theme-studio.mjs", "contrastRatio"}, {"/sky-status.mjs", "skyFrameKey"}, {"/api/sky/settings", "\"contactSaved\":false"}, {"/api/office", "\"weatherProvider\":\"manual\""}, {"/", "id=\"sky-apply\""}, {"/", "id=\"museum-caption\""}, {"/daily-frame.mjs", "dailyFrameKey"}, {"/weather-status.mjs", "weatherFrameKey"}, {"/app.js", "/api/workspace"}, {"/adaptive-scenes.mjs", "canSelectAdaptive"}, {"/", "id=\"adaptive-enabled\""}, {"/widget-studio.mjs", "validComposition"}, {"/", "id=\"custom-grid\""}, {"/virtual-device.mjs", "VirtualDevice"}, {"/", "id=\"virtual-offer\""}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":7"}, {"/api/content", "\"available\":false"}} {
+	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/", "id=\"weather-import\""}, {"/", "id=\"office-save\""}, {"/", "id=\"sky-settings-save\""}, {"/", "id=\"theme-studio\""}, {"/api/themes", "\"id\":\"midnight\""}, {"/theme-studio.mjs", "contrastRatio"}, {"/sky-status.mjs", "skyFrameKey"}, {"/api/sky/settings", "\"contactSaved\":false"}, {"/api/office", "\"weatherProvider\":\"manual\""}, {"/", "id=\"sky-apply\""}, {"/", "id=\"museum-caption\""}, {"/daily-frame.mjs", "dailyFrameKey"}, {"/weather-status.mjs", "weatherFrameKey"}, {"/app.js", "/api/workspace"}, {"/photo-curation.mjs", "collectionIDs"}, {"/", "id=\"photo-collection-filter\""}, {"/adaptive-scenes.mjs", "canSelectAdaptive"}, {"/", "id=\"adaptive-enabled\""}, {"/widget-studio.mjs", "validComposition"}, {"/", "id=\"custom-grid\""}, {"/virtual-device.mjs", "VirtualDevice"}, {"/", "id=\"virtual-offer\""}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":8"}, {"/api/content", "\"available\":false"}} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest("GET", route.path, nil))
 		if w.Code != 200 || !strings.Contains(w.Body.String(), route.fragment) {
@@ -88,5 +91,62 @@ func TestAdaptiveSelectionEntryPoint(t *testing.T) {
 		if w.Code != tc.code || !strings.Contains(w.Body.String(), tc.match) {
 			t.Fatalf("%d %s", w.Code, w.Body)
 		}
+	}
+}
+
+func TestPhotoCurationEntryPoint(t *testing.T) {
+	store, err := paperdesk.OpenWorkspace(filepath.Join(t.TempDir(), "workspace.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(t.TempDir()))
+	img := image.NewRGBA(image.Rect(0, 0, 120, 40))
+	img.SetRGBA(90, 20, color.RGBA{216, 80, 69, 255})
+	var buf bytes.Buffer
+	if err = png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("POST", "/api/photos", bytes.NewReader(buf.Bytes()))
+	req.Header.Set("Content-Type", "application/octet-stream")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != 200 {
+		t.Fatalf("import: %d %s", w.Code, w.Body)
+	}
+	var info paperdesk.PhotoInfo
+	if err = json.Unmarshal(w.Body.Bytes(), &info); err != nil {
+		t.Fatal(err)
+	}
+	scene := paperdesk.LegacyConfig().Scenes[1]
+	scene.PhotoIDs = []string{info.ID}
+	scene.PhotoFit = "smart"
+	scene.PhotoDither = "diffusion"
+	scene.PhotoIntervalMinutes = 30
+	doc := store.Get()
+	doc.Scenes = append(doc.Scenes, scene)
+	doc.Rotation.PageIDs = append(doc.Rotation.PageIDs, scene.ID)
+	doc.PhotoCuration = &paperdesk.PhotoCuration{Favorites: []string{info.ID}, Albums: []paperdesk.PhotoAlbum{{ID: "album-1", Name: "Synthetic", PhotoIDs: []string{info.ID}}}}
+	send := func(method, path string, value any) *httptest.ResponseRecorder {
+		data, e := json.Marshal(value)
+		if e != nil {
+			t.Fatal(e)
+		}
+		req := httptest.NewRequest(method, path, bytes.NewReader(data))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		return w
+	}
+	w = send("PUT", "/api/workspace", doc)
+	if w.Code != 200 {
+		t.Fatalf("save: %d %s", w.Code, w.Body)
+	}
+	w = send("POST", "/api/render-content", map[string]any{"scene": scene, "photoIndex": 0})
+	if w.Code != 200 || w.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("render status %d", w.Code)
+	}
+	rendered, err := png.Decode(w.Body)
+	if err != nil || rendered.Bounds().Dx() != 800 || rendered.Bounds().Dy() != 480 {
+		t.Fatalf("not native PNG: %v", err)
 	}
 }

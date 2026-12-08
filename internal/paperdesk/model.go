@@ -256,11 +256,11 @@ func ValidateScene(scene Scene) error {
 		if scene.Kind != "gallery" {
 			return errors.New("photo settings require a gallery page")
 		}
-		if scene.PhotoFit != "contain" && scene.PhotoFit != "cover" {
-			return errors.New("photo fit must be contain or cover")
+		if scene.PhotoFit != "contain" && scene.PhotoFit != "cover" && scene.PhotoFit != "smart" {
+			return errors.New("photo fit must be contain, cover or smart")
 		}
-		if scene.PhotoDither != "none" && scene.PhotoDither != "ordered" {
-			return errors.New("photo dither must be none or ordered")
+		if scene.PhotoDither != "none" && scene.PhotoDither != "ordered" && scene.PhotoDither != "diffusion" {
+			return errors.New("photo dither must be none, ordered or diffusion")
 		}
 		if scene.PhotoIntervalMinutes < MinPageIntervalMinutes || scene.PhotoIntervalMinutes > MaxPageIntervalMinutes {
 			return errors.New("photo rotation interval must be 5–1440 minutes")
