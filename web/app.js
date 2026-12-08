@@ -1,3 +1,4 @@
+import { compositionPreset,validComposition,moveWidget,newWidget,compositionFile } from "/widget-studio.mjs";
 import { VirtualDevice } from "/virtual-device.mjs";
 import { HEIGHT, WIDTH, quantizeRGBA } from "/quantize.mjs";
 
@@ -60,6 +61,15 @@ function paintPhotoList(scene) {
  check.addEventListener("change",()=>{photoSettings(scene);if(check.checked)scene.photoIds.push(photo.id);else scene.photoIds=scene.photoIds.filter(id=>id!==photo.id);changed();resetPhoto();paintPhotoList(scene);requestRender();});
  const i=selected.indexOf(photo.id);if(i>=0){for(const [delta,glyph] of [[-1,"↑"],[1,"↓"]]){const b=document.createElement("button");b.type="button";b.textContent=glyph;b.disabled=i+delta<0||i+delta>=selected.length;b.setAttribute("aria-label",`Move photo ${i+1} ${delta<0?"earlier":"later"}`);b.addEventListener("click",()=>{[scene.photoIds[i],scene.photoIds[i+delta]]=[scene.photoIds[i+delta],scene.photoIds[i]];changed();resetPhoto();paintPhotoList(scene);requestRender();});row.append(b);}}list.append(row);});
 }
+function customDataScene(scene,kind) {
+ if(scene?.kind==="custom"&&scene.composition?.some(w=>w.kind===kind))return {...scene,kind:kind==="weather"?"weather":"agenda",weatherUnit:"F",useCalendar:kind==="calendar"};
+ return scene;
+}
+function customCalendarKey(scene,status){return calendarFrameKey(customDataScene(scene,"calendar"),status,new Date());}
+function customWeatherKey(scene,status){
+ const key=weatherFrameKey(customDataScene(scene,"weather"),status);if(!key||scene?.kind!=="custom"||!status?.zone)return key;
+ try{return JSON.stringify([key,new Intl.DateTimeFormat("en-CA",{timeZone:status.zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())]);}catch{return key;}
+}
 function paintContent(scene) {
  const gallery=scene.kind==="gallery";$("#office-controls").hidden=!["weather","astronomy"].includes(scene.kind);if(!$("#office-controls").hidden)paintOffice();$("#photo-controls").hidden=!gallery;$("#calendar-controls").hidden=scene.kind!=="agenda";
  $("#weather-controls").hidden=scene.kind!=="weather";$("#ambient-controls").hidden=scene.kind!=="ambient";$("#generative-controls").hidden=scene.kind!=="generative";$("#astronomy-controls").hidden=scene.kind!=="astronomy";$("#museum-controls").hidden=scene.kind!=="museum";
@@ -95,7 +105,7 @@ async function checkCalendarStatus(){
    if(importing||epoch!==calendarEpoch)return;
    library.calendar=status;
    paintCalendarStatus();
-   const key=calendarFrameKey(activeScene(),status,new Date());
+   const key=customCalendarKey(activeScene(),status);
    if(key!==null&&(key!==agendaRefreshKey||!frameReady)){agendaRefreshKey=key;requestRender();}
  }catch{if(!importing&&epoch===calendarEpoch)$("#calendar-status").textContent="Calendar status unavailable · last preview may be out of date.";}
  finally{calendarPollActive=false;}
@@ -195,7 +205,7 @@ async function importWeather(){
 }
 async function checkWeatherStatus(){
  if(!workspace||importing||officeSaving||weatherPollActive)return;
- if(!["weather","astronomy"].includes(activeScene()?.kind))return;
+ if(!["weather","astronomy"].includes(activeScene()?.kind)&&customDataScene(activeScene(),"weather")?.kind!=="weather")return;
  weatherPollActive=true;const epoch=weatherEpoch;
  try{
  const profileResponse=await fetch("/api/office",{cache:"no-store"});
@@ -204,13 +214,13 @@ async function checkWeatherStatus(){
  if(importing||officeSaving||epoch!==weatherEpoch)return;
  const changedProfile=JSON.stringify(library.office)!==JSON.stringify(profile);library.office=profile;
  if(changedProfile){paintOffice();if(activeScene()?.kind==="astronomy"){paintSkyLocation(activeScene());requestRender();}}
- if(activeScene()?.kind!=="weather")return;
+ if(customDataScene(activeScene(),"weather")?.kind!=="weather")return;
  const response=await fetch("/api/weather/status",{cache:"no-store"});
  if(!response.ok)throw new Error("Forecast status unavailable");
  const status=await response.json();
  if(importing||officeSaving||epoch!==weatherEpoch)return;
  library.weather=status;paintWeatherStatus();
- const key=weatherFrameKey(activeScene(),status);
+ const key=customWeatherKey(activeScene(),status);
  if(key!==null&&(key!==weatherRefreshKey||!frameReady))requestRender();
  }catch{if(!importing&&epoch===weatherEpoch)$("#weather-status").textContent="Forecast status unavailable · last preview may be out of date.";}
  finally{weatherPollActive=false;}
@@ -395,8 +405,8 @@ async function saveWorkspace() {
 function addPage(kind) {
   if (scenes.length>=8) { announce("A workspace supports up to eight pages."); return; }
   let n=1; while(scenes.some(s=>s.id===`${kind}-${n}`)) n++;
-  const id=`${kind}-${n}`; const titles={agenda:"New dashboard",gallery:"New gallery",weather:"The week ahead",ambient:"Quiet horizon",generative:"Edition of the day",astronomy:"Tonight’s sky",museum:"Personal museum"}; const page={id,kind,title:titles[kind],accent:"#39769B",widgets:kind==="agenda"?["agenda","calendar","gallery"]:[kind]};
- if(kind==="weather")page.weatherUnit="F";if(kind==="ambient")page.artStyle="horizon";if(kind==="generative")page.artStyle="geometry";if(kind==="museum"){page.museumWork="daily";page.museumCaption=true;}if(kind==="astronomy")page.skyView="tonight";
+  const id=`${kind}-${n}`; const titles={agenda:"New dashboard",gallery:"New gallery",weather:"The week ahead",ambient:"Quiet horizon",generative:"Edition of the day",astronomy:"Tonight’s sky",museum:"Personal museum",custom:"A deliberate day"}; const page={id,kind,title:titles[kind],accent:"#39769B",widgets:kind==="agenda"?["agenda","calendar","gallery"]:[kind]};
+ if(kind==="custom")page.composition=compositionPreset();if(kind==="weather")page.weatherUnit="F";if(kind==="ambient")page.artStyle="horizon";if(kind==="generative")page.artStyle="geometry";if(kind==="museum"){page.museumWork="daily";page.museumCaption=true;}if(kind==="astronomy")page.skyView="tonight";
   if (kind==="agenda") page.template="classic";
   scenes.push(page); config.rotation.pageIds.push(id); changed(); selectPage(id); paintPages();
 }
@@ -442,7 +452,7 @@ function paintPages() {
     cardTitle.textContent = scene.title;
     const cardMeta = document.createElement("span");
     cardMeta.className = "page-card-meta";
-    cardMeta.textContent = ({gallery:"Photo gallery",agenda:"Optional agenda",weather:"Seven-day forecast",ambient:"Ambient art",generative:"Daily art",astronomy:"Astronomy",museum:"Personal museum"})[scene.kind];
+    cardMeta.textContent = ({gallery:"Photo gallery",agenda:"Optional agenda",weather:"Seven-day forecast",ambient:"Ambient art",generative:"Daily art",astronomy:"Astronomy",museum:"Personal museum",custom:"Widget composition"})[scene.kind];
     copy.append(cardTitle, cardMeta);
     const arrow = document.createElement("span");
     arrow.className = "page-arrow";
@@ -477,6 +487,52 @@ function paintSwatches(scene) {
   }
 }
 
+const customSelections=new Map();
+function customSelected(scene){return scene.composition?.find(w=>w.id===customSelections.get(scene.id))||scene.composition?.[0];}
+function updateCustom(scene,items,message){
+ if(!validComposition(items)){announce("Cards must fit the grid without overlapping and contain valid text.");return false;}
+ scene.composition=items;changed();paintWidgetStudio(scene);requestRender();
+ if(message)$("#custom-status").textContent=message;
+ return true;
+}
+function paintWidgetStudio(scene){
+ const panel=$("#widget-studio");panel.hidden=scene.kind!=="custom";if(panel.hidden)return;
+ const grid=$("#custom-grid"),items=scene.composition||[],selected=customSelected(scene);
+ grid.replaceChildren();
+ for(let y=0;y<2;y++)for(let x=0;x<4;x++){
+  if(items.some(w=>x>=w.x&&x<w.x+w.w&&y>=w.y&&y<w.y+w.h))continue;
+  const cell=document.createElement("button");cell.type="button";cell.className="custom-empty";cell.dataset.x=x;cell.dataset.y=y;cell.textContent="+";cell.setAttribute("aria-label",`Empty column ${x+1}, row ${y+1}; move selected card here`);
+  const move=(id)=>{const item=items.find(w=>w.id===id);if(!item)return;const next=moveWidget(items,id,x,y,item.w,item.h);if(next)updateCustom(scene,next,"Card moved.");else announce("That card cannot fit here.");};
+  cell.addEventListener("click",()=>selected&&move(selected.id));cell.addEventListener("dragover",event=>event.preventDefault());
+  cell.addEventListener("drop",event=>{event.preventDefault();move(event.dataTransfer.getData("text/plain"));});grid.append(cell);
+ }
+ for(const item of items){
+  const b=document.createElement("button");b.type="button";b.className="custom-card";b.dataset.x=item.x;b.dataset.y=item.y;b.dataset.w=item.w;b.dataset.h=item.h;
+  b.draggable=true;b.setAttribute("aria-pressed",String(selected?.id===item.id));
+  const kind=document.createElement("small");kind.textContent=item.kind;const title=document.createElement("strong");title.textContent=item.title;b.append(kind,title);
+  b.addEventListener("click",()=>{customSelections.set(scene.id,item.id);paintWidgetStudio(scene);});
+  b.addEventListener("dragstart",event=>event.dataTransfer.setData("text/plain",item.id));grid.append(b);
+ }
+ $("#custom-properties").hidden=!selected;$("#custom-add").disabled=items.length>=8;
+ if(!selected)return;
+ $("#custom-title").value=selected.title;$("#custom-body").value=selected.body||"";$("#custom-font").value=selected.font;
+ const manual=["text","metric"].includes(selected.kind);$("#custom-body").hidden=!manual;$("#custom-body-label").hidden=!manual;
+ $("#custom-body").maxLength=selected.kind==="metric"?16:120;
+ $("#custom-x").value=selected.x+1;$("#custom-y").value=selected.y+1;$("#custom-w").value=selected.w;$("#custom-h").value=selected.h;
+ $("#custom-remove").disabled=items.length<=1;
+}
+function editSelectedCustom(key,value){const scene=activeScene();if(scene?.kind!=="custom")return;const selected=customSelected(scene);if(!selected)return;
+ const items=scene.composition.map(w=>w.id===selected.id?{...w,[key]:value}:w);
+ if(!updateCustom(scene,items))paintWidgetStudio(scene);
+}
+function duplicateCustom(){const scene=activeScene();if(scene?.kind!=="custom"||scenes.length>=8)return announce("A workspace supports up to eight pages.");
+ let n=1;while(scenes.some(s=>s.id===`custom-${n}`))n++;
+ const copy=structuredClone(scene);copy.id=`custom-${n}`;copy.title=Array.from(copy.title).slice(0,42).join("")+" copy";scenes.push(copy);config.rotation.pageIds.push(copy.id);changed();selectPage(copy.id);}
+async function importCustomFile(file){if(!file||file.size>8192)return announce("Composition file must be at most 8 KiB.");const id=activeId;
+ try{const items=compositionFile(await file.text());if(id!==activeId||activeScene()?.kind!=="custom")return;if(confirm("Replace current composition with the imported layout?"))updateCustom(activeScene(),items,"Imported layout staged; save workspace.");}
+ catch(error){announce(error.message);}finally{$("#custom-import").value="";}}
+function exportCustomFile(){const s=activeScene();if(s?.kind!=="custom")return;const blob=new Blob([JSON.stringify({version:1,widgets:s.composition},null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="paperdesk-composition.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function paintWidgets(scene) {
   widgetList.replaceChildren();
   if(scene.kind!=="agenda" && scene.kind!=="gallery"){widgetList.textContent="Full-page design";return;}
@@ -537,6 +593,7 @@ function syncEditor() {
   paintWidgets(scene);
   paintLayout(scene);
   paintContent(scene);
+  paintWidgetStudio(scene);
 }
 
 async function requestRender() {
@@ -544,8 +601,8 @@ async function requestRender() {
   frameReady=false;
   $("#preview-feedback").textContent="Rendering local preview…";
   const scene = structuredClone(activeScene());
-  agendaRefreshKey=calendarFrameKey(scene,library.calendar,new Date());
-  weatherRefreshKey=weatherFrameKey(scene,library.weather);
+  agendaRefreshKey=customCalendarKey(scene,library.calendar);
+  weatherRefreshKey=customWeatherKey(scene,library.weather);
   dailyRefreshKey=activeDailyKey(scene);
   if (!scene || scene.title.trim() === "") {
     $("#preview-feedback").textContent="Add a page title to render this frame.";
@@ -774,6 +831,15 @@ $("#interval").addEventListener("change", (event) => {
 
 $("#save-workspace").addEventListener("click",saveWorkspace);
 $("#new-agenda").addEventListener("click",()=>{if(workspace)addPage("agenda");});
+$("#new-custom").addEventListener("click",()=>{if(workspace)addPage("custom");});
+$("#custom-add").addEventListener("click",()=>{const s=activeScene();if(s?.kind!=="custom")return;const next=newWidget(s.composition,$("#custom-add-kind").value);if(!next)return announce("No free cell; resize or remove a card first.");customSelections.set(s.id,next.at(-1).id);updateCustom(s,next);});
+for(const [id,key] of [["custom-title","title"],["custom-body","body"],["custom-font","font"]])$("#"+id).addEventListener("change",e=>editSelectedCustom(key,key==="body"?e.target.value.replace(/\s+/g," ").trim():e.target.value));
+$("#custom-position").addEventListener("click",()=>{const s=activeScene();if(s?.kind!=="custom")return;const item=customSelected(s);const next=moveWidget(s.composition,item.id,Number($("#custom-x").value)-1,Number($("#custom-y").value)-1,Number($("#custom-w").value),Number($("#custom-h").value));if(next)updateCustom(s,next);else announce("Card overlaps another card or is outside the grid.");});
+$("#custom-remove").addEventListener("click",()=>{const s=activeScene();if(s?.kind==="custom"&&s.composition.length>1)updateCustom(s,s.composition.filter(w=>w.id!==customSelected(s).id));});
+$("#custom-apply-preset").addEventListener("click",()=>{const s=activeScene();if(s?.kind==="custom"&&confirm("Replace the current card composition?"))updateCustom(s,compositionPreset($("#custom-preset").value));});
+$("#custom-duplicate").addEventListener("click",duplicateCustom);
+$("#custom-export").addEventListener("click",exportCustomFile);
+$("#custom-import").addEventListener("change",e=>importCustomFile(e.target.files[0]));
 $("#office-save").addEventListener("click",()=>saveOffice());
 $("#office-clear").addEventListener("click",()=>saveOffice(true));
 $("#new-weather").addEventListener("click",()=>{if(workspace)addPage("weather");});

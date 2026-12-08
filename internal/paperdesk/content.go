@@ -37,6 +37,21 @@ func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, erro
 	if photoIndex != 0 {
 		return nil, "", errors.New("photo index requires selected photos")
 	}
+	if scene.Kind == "custom" {
+		d := CustomData{Now: c.now()}
+		for _, w := range scene.Composition {
+			if w.Kind == "weather" && d.Forecast == nil {
+				d.Forecast, d.Weather, _ = c.WeatherState(d.Now)
+			}
+			if w.Kind == "calendar" && d.Agenda == nil {
+				if a, e := c.Calendar.Agenda("", d.Now); e == nil {
+					d.Agenda = &a
+				}
+			}
+		}
+		svg, e := RenderCustom(scene, d)
+		return []byte(svg), "image/svg+xml; charset=utf-8", e
+	}
 	if scene.Kind == "museum" {
 		png, e := RenderMuseum(scene, c.now())
 		return png, "image/png", e

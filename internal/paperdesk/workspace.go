@@ -10,7 +10,7 @@ import (
 	"sync"
 )
 
-const WorkspaceVersion = 5
+const WorkspaceVersion = 6
 const MaxWorkspaceBytes = 64 << 10
 
 // Workspace is the editable part of the E1002 profile. The hardware profile
@@ -89,12 +89,15 @@ func DecodeWorkspace(r io.Reader) (Workspace, error) {
 		w.Version = 4
 	}
 	if w.Version == 4 {
-		w.Version = WorkspaceVersion
+		w.Version = 5
 		w.ThemeDefault = OriginalTheme
 		w.Themes = nil
 		for i := range w.Scenes {
 			w.Scenes[i].ThemeID = ""
 		}
+	}
+	if w.Version == 5 {
+		w.Version = WorkspaceVersion
 	}
 	return w, ValidateWorkspace(w)
 }
@@ -137,6 +140,7 @@ func cloneWorkspace(w Workspace) Workspace {
 	for i := range w.Scenes {
 		w.Scenes[i].Widgets = append([]string(nil), w.Scenes[i].Widgets...)
 		w.Scenes[i].PhotoIDs = append([]string(nil), w.Scenes[i].PhotoIDs...)
+		w.Scenes[i].Composition = append([]CustomWidget(nil), w.Scenes[i].Composition...)
 		if w.Scenes[i].SkyLatitude != nil {
 			v := *w.Scenes[i].SkyLatitude
 			w.Scenes[i].SkyLatitude = &v

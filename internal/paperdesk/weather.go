@@ -48,6 +48,7 @@ type WeatherStatus struct {
 	Synthetic             bool       `json:"synthetic"`
 	IssuedAt              *time.Time `json:"issuedAt,omitempty"`
 	Place                 string     `json:"place,omitempty"`
+	Zone                  string     `json:"zone,omitempty"`
 }
 
 func ParseWeather(data []byte) (WeatherSnapshot, error) {
@@ -134,7 +135,7 @@ func (w WeatherSnapshot) Status(now time.Time) WeatherStatus {
 		}
 	}
 	encoded, _ := json.Marshal(w)
-	return WeatherStatus{Revision: fmt.Sprintf("%x", sha256.Sum256(encoded)), Available: true, Stale: stale, Empty: empty, Synthetic: w.Synthetic, IssuedAt: timePointer(w.IssuedAt), Place: w.Place}
+	return WeatherStatus{Revision: fmt.Sprintf("%x", sha256.Sum256(encoded)), Available: true, Stale: stale, Empty: empty, Synthetic: w.Synthetic, IssuedAt: timePointer(w.IssuedAt), Place: w.Place, Zone: w.Zone}
 }
 
 type WeatherStore struct {

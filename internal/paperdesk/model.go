@@ -33,29 +33,30 @@ var inks = []Ink{
 }
 
 type Scene struct {
-	ID                   string   `json:"id"`
-	Kind                 string   `json:"kind"`
-	Title                string   `json:"title"`
-	Accent               string   `json:"accent"`
-	Widgets              []string `json:"widgets"`
-	Template             string   `json:"template,omitempty"`
-	PhotoIDs             []string `json:"photoIds,omitempty"`
-	PhotoFit             string   `json:"photoFit,omitempty"`
-	PhotoDither          string   `json:"photoDither,omitempty"`
-	PhotoIntervalMinutes int      `json:"photoIntervalMinutes,omitempty"`
-	UseCalendar          bool     `json:"useCalendar,omitempty"`
-	CalendarDate         string   `json:"calendarDate,omitempty"`
-	WeatherUnit          string   `json:"weatherUnit,omitempty"`
-	ArtDate              string   `json:"artDate,omitempty"`
-	ArtStyle             string   `json:"artStyle,omitempty"`
-	SkyLatitude          *float64 `json:"skyLatitude,omitempty"`
-	SkyLongitude         *float64 `json:"skyLongitude,omitempty"`
-	SkyZone              string   `json:"skyZone,omitempty"`
-	SkyDate              string   `json:"skyDate,omitempty"`
-	SkyView              string   `json:"skyView,omitempty"`
-	MuseumWork           string   `json:"museumWork,omitempty"`
-	MuseumCaption        bool     `json:"museumCaption,omitempty"`
-	ThemeID              string   `json:"themeId,omitempty"`
+	ID                   string         `json:"id"`
+	Kind                 string         `json:"kind"`
+	Title                string         `json:"title"`
+	Accent               string         `json:"accent"`
+	Widgets              []string       `json:"widgets"`
+	Template             string         `json:"template,omitempty"`
+	PhotoIDs             []string       `json:"photoIds,omitempty"`
+	PhotoFit             string         `json:"photoFit,omitempty"`
+	PhotoDither          string         `json:"photoDither,omitempty"`
+	PhotoIntervalMinutes int            `json:"photoIntervalMinutes,omitempty"`
+	UseCalendar          bool           `json:"useCalendar,omitempty"`
+	CalendarDate         string         `json:"calendarDate,omitempty"`
+	WeatherUnit          string         `json:"weatherUnit,omitempty"`
+	ArtDate              string         `json:"artDate,omitempty"`
+	ArtStyle             string         `json:"artStyle,omitempty"`
+	SkyLatitude          *float64       `json:"skyLatitude,omitempty"`
+	SkyLongitude         *float64       `json:"skyLongitude,omitempty"`
+	SkyZone              string         `json:"skyZone,omitempty"`
+	SkyDate              string         `json:"skyDate,omitempty"`
+	SkyView              string         `json:"skyView,omitempty"`
+	MuseumWork           string         `json:"museumWork,omitempty"`
+	MuseumCaption        bool           `json:"museumCaption,omitempty"`
+	Composition          []CustomWidget `json:"composition,omitempty"`
+	ThemeID              string         `json:"themeId,omitempty"`
 	themeActive          bool
 }
 
@@ -158,10 +159,10 @@ func ValidateScene(scene Scene) error {
 			return errors.New("page id must use lowercase letters, numbers or hyphens")
 		}
 	}
-	if scene.Kind != "agenda" && scene.Kind != "gallery" && scene.Kind != "weather" && scene.Kind != "ambient" && scene.Kind != "generative" && scene.Kind != "astronomy" && scene.Kind != "museum" {
+	if scene.Kind != "agenda" && scene.Kind != "gallery" && scene.Kind != "weather" && scene.Kind != "ambient" && scene.Kind != "generative" && scene.Kind != "astronomy" && scene.Kind != "museum" && scene.Kind != "custom" {
 		return errors.New("unsupported page kind")
 	}
-	if (scene.ID == "agenda" || scene.ID == "gallery" || scene.ID == "weather" || scene.ID == "ambient" || scene.ID == "generative" || scene.ID == "astronomy" || scene.ID == "museum") && scene.Kind != scene.ID {
+	if (scene.ID == "agenda" || scene.ID == "gallery" || scene.ID == "weather" || scene.ID == "ambient" || scene.ID == "generative" || scene.ID == "astronomy" || scene.ID == "museum" || scene.ID == "custom") && scene.Kind != scene.ID {
 		return errors.New("kind must match the selected page id")
 	}
 	if scene.Template != "" {
@@ -196,7 +197,7 @@ func ValidateScene(scene Scene) error {
 	}
 	seen := make(map[string]bool, len(scene.Widgets))
 	for _, widget := range scene.Widgets {
-		if widget != "agenda" && widget != "calendar" && widget != "gallery" && !(scene.Kind == "weather" && widget == "weather") && !(scene.Kind == "ambient" && widget == "ambient") && !(scene.Kind == "generative" && widget == "generative") && !(scene.Kind == "astronomy" && widget == "astronomy") && !(scene.Kind == "museum" && widget == "museum") {
+		if widget != "agenda" && widget != "calendar" && widget != "gallery" && !(scene.Kind == "weather" && widget == "weather") && !(scene.Kind == "ambient" && widget == "ambient") && !(scene.Kind == "generative" && widget == "generative") && !(scene.Kind == "astronomy" && widget == "astronomy") && !(scene.Kind == "museum" && widget == "museum") && !(scene.Kind == "custom" && widget == "custom") {
 			return fmt.Errorf("unsupported widget %q", widget)
 		}
 		if seen[widget] {
@@ -207,7 +208,7 @@ func ValidateScene(scene Scene) error {
 	if scene.Kind == "gallery" && (len(scene.Widgets) != 1 || !seen["gallery"]) {
 		return errors.New("gallery page must contain only the gallery widget")
 	}
-	if (scene.Kind == "weather" || scene.Kind == "ambient" || scene.Kind == "generative" || scene.Kind == "astronomy" || scene.Kind == "museum") && (len(scene.Widgets) != 1 || !seen[scene.Kind]) {
+	if (scene.Kind == "weather" || scene.Kind == "ambient" || scene.Kind == "generative" || scene.Kind == "astronomy" || scene.Kind == "museum" || scene.Kind == "custom") && (len(scene.Widgets) != 1 || !seen[scene.Kind]) {
 		return errors.New("office page must contain only its matching widget")
 	}
 	if scene.Kind == "weather" {
@@ -240,6 +241,9 @@ func ValidateScene(scene Scene) error {
 		}
 	} else if scene.MuseumWork != "" || scene.MuseumCaption {
 		return errors.New("museum settings require a museum page")
+	}
+	if e := validateCustom(scene); e != nil {
+		return e
 	}
 	if e := validateSky(scene); e != nil {
 		return e

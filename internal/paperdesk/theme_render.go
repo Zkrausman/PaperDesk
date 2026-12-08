@@ -307,6 +307,11 @@ func ThemePreview(t Theme, sample string) ([]byte, string, error) {
 		s.Title = "The daily edition"
 		s.Template = "mirror"
 		svg, e = RenderSVG(s)
+	case "custom":
+		s = CustomSampleScene()
+		high, low := 12.0, 4.0
+		w := WeatherSnapshot{Version: 1, Synthetic: true, Place: "Illustration Coast", Zone: "UTC", IssuedAt: now, Days: []WeatherDay{{Date: now.Format("2006-01-02"), HighC: &high, LowC: &low}}}
+		svg, e = RenderCustom(s, CustomData{Forecast: &w, Weather: w.Status(now), Now: now})
 	case "weather":
 		s = DefaultConfig().Scenes[0]
 		s.Title = "The week ahead"

@@ -252,3 +252,19 @@ button:disabled, select:disabled { opacity:.5; cursor:not-allowed; }
 .virtual-log li{display:flex;gap:12px;align-items:baseline;border-bottom:1px solid var(--line);padding:5px 0;font-size:11px}
 .virtual-log li time{flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
 @media(max-width:650px){.virtual-grid{grid-template-columns:1fr}.virtual-lab-head{flex-direction:column}.virtual-lab-head h3{font-size:22px}}
+
+/* M16 native card grid (explicit geometry avoids inline styles/CSP exceptions). */
+.custom-studio{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.custom-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,58px);gap:4px;margin:9px 0}
+.custom-grid button{min-width:0;border:1px dashed var(--line);background:var(--paper);color:var(--muted);font:inherit;cursor:pointer;border-radius:5px;overflow:hidden}
+.custom-grid .custom-card{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;text-align:left;padding:4px;border:1px solid var(--line);color:var(--ink);background:var(--panel)}
+.custom-card[aria-pressed=true]{border:2px solid var(--blue);color:var(--ink)}
+.custom-card small{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.custom-card strong{font-size:10px;line-height:1.15;overflow:hidden;overflow-wrap:anywhere}
+.custom-grid [data-x="0"]{grid-column-start:1}.custom-grid [data-x="1"]{grid-column-start:2}.custom-grid [data-x="2"]{grid-column-start:3}.custom-grid [data-x="3"]{grid-column-start:4}
+.custom-grid [data-y="0"]{grid-row-start:1}.custom-grid [data-y="1"]{grid-row-start:2}
+.custom-grid [data-w="2"]{grid-column-end:span 2}.custom-grid [data-w="3"]{grid-column-end:span 3}.custom-grid [data-w="4"]{grid-column-end:span 4}.custom-grid [data-h="2"]{grid-row-end:span 2}
+.custom-positions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:10px}
+.custom-positions label{font-size:10px;color:var(--muted)}
+.custom-positions input{padding:5px;min-width:0;width:100%}
+#custom-body{resize:vertical}

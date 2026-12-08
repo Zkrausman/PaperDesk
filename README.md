@@ -362,3 +362,16 @@ Open **Setup**, validate the selected page, then **Offer current page** in the V
 Policy constants mirror the portable C++ core: 5-minute boot hold and completed-refresh spacing, exponential 1–15-minute retry, one in-flight immutable frame, duplicate suppression, latest validated pending content, no partial refresh, 180-second BUSY deadline and 24-hour maintenance. The 30-second nominal duration is an illustration, not a guaranteed panel duration. Virtual fetch is instantaneous at poll; no RF transport or real battery consumption is simulated. Charge is an intentionally arbitrary relative model, not mAh, expected battery life or a physical low-power claim. The wake control is a virtual user action, not a mapped or tested hardware GPIO button. Reboot is a simulation-only recovery and not guidance to reset a busy physical panel. The model has no ability to flash or command a device; no frames or simulator state are persisted or transmitted outside the local editor.
 
 Deterministic JS tests exercise the cooldown edge, latest-frame coalescing, offline retry/reconnect, duplicate suppression, maintenance/no additional cache write, fault and modeled battery behavior. Firmware C++ host tests remain authoritative for actual firmware policy; the browser model is not a replacement for them. Browser click-through and hardware acceptance remain outstanding.
+
+## M16 — Custom Widget Studio
+
+**+ Widget studio** creates a custom 4-column × 2-row native composition. Up to eight nonoverlapping cards can be selected, dragged into free cells, resized/repositioned with keyboard-accessible numeric controls, and given editorial serif, modern sans or monospace text. Supported cards are editable text and personal metrics, an original geometric study, today's verified local forecast (Fahrenheit; never fabricated, with timestamp and stale/unknown label), and an explicitly added optional local agenda. Import forecasts/calendars through their respective pages as before; no live account or new network source is contacted. The initial Focus preset has **no calendar**, and the Minimal note preset is an alternative. Long content is wrapped/truncated to fit the native card; the saved text is preserved.
+
+Use Duplicate page or export/import a bounded 8 KiB version-one layout JSON to reuse compositions. Layout files contain only widget definitions and typed text, not any cached weather/calendar values, but user-entered text may itself be private. Imported layout replacement requires confirmation. Workspace version 6 migrates version 5 without changing old scenes, themes, or rotation. Custom positions are validated independently by the Go server (bounds and overlap, card count, type, safe text, fixed typography). Theme Studio has a custom-composition specimen; real 800×480 palette-quantized previews are in `samples/m16/` (synthetic forecast only).
+
+```sh
+go run ./cmd/export-widget-samples
+python3 tools/rasterize_samples.py samples/m16/*.svg
+```
+
+Native specs, migration/reopen and embedded handler tests plus JS composition validation; physical device and desktop/mobile browser interaction still unverified.

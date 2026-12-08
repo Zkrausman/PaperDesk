@@ -30,7 +30,7 @@
           <section class="pages-section" aria-labelledby="pages-label">
             <div class="section-label" id="pages-label">PAGES <span id="page-count">02</span></div>
             <div class="page-list" id="page-list"></div>
-            <div class="m2-actions"><button class="quiet-button" id="new-weather">+ Weather</button><button class="quiet-button" id="new-ambient">+ Ambient art</button><button class="quiet-button" id="new-generative">+ Daily art</button><button class="quiet-button" id="new-astronomy">+ Astronomy</button><button class="quiet-button" id="new-museum">+ Personal museum</button><button class="quiet-button" id="new-gallery">+ Photo gallery</button><button class="quiet-button" id="new-agenda">+ Optional agenda</button></div>
+            <div class="m2-actions"><button class="quiet-button" id="new-weather">+ Weather</button><button class="quiet-button" id="new-ambient">+ Ambient art</button><button class="quiet-button" id="new-generative">+ Daily art</button><button class="quiet-button" id="new-astronomy">+ Astronomy</button><button class="quiet-button" id="new-museum">+ Personal museum</button><button class="quiet-button" id="new-gallery">+ Photo gallery</button><button class="quiet-button" id="new-agenda">+ Optional agenda</button><button class="quiet-button" id="new-custom">+ Widget studio</button></div>
           </section>
 
           <section class="edit-section" aria-labelledby="edit-label">
@@ -51,7 +51,23 @@
             <label class="field-label interval-label" for="template">Layout template</label>
             <select class="select-input" id="template"><option value="">Original positions</option><option value="classic">Feature left</option><option value="mirror">Feature right</option><option value="columns">Equal columns</option></select>
             <div class="field-label interval-label">Widget placement · drag or move</div><div id="layout-slots" class="layout-slots"></div>
-            <div class="m2-actions"><button class="quiet-button" id="delete-page">Remove page</button></div>
+            <section id="widget-studio" class="custom-studio" hidden>
+              <div class="section-label">WIDGET STUDIO <span>4 × 2</span></div>
+              <p class="rotation-note">Select a card, drag to an empty cell, or use accessible position and span controls. All cards use physical palette roles.</p>
+              <div id="custom-grid" class="custom-grid" aria-label="Four columns by two rows"></div>
+              <div class="m2-actions"><select id="custom-add-kind" class="select-input" aria-label="New widget type"><option value="text">Text</option><option value="metric">Personal metric</option><option value="art">Geometric art</option><option value="weather">Local weather</option><option value="calendar">Optional local agenda</option></select><button id="custom-add" class="quiet-button">+ Card</button></div>
+              <div id="custom-properties">
+                <label class="field-label interval-label" for="custom-title">Card heading</label><input class="text-input" id="custom-title" maxlength="36">
+                <label class="field-label interval-label" id="custom-body-label" for="custom-body">Text or value</label><textarea class="text-input" id="custom-body" maxlength="120" rows="3"></textarea>
+                <label class="field-label interval-label" for="custom-font">Typography</label><select id="custom-font" class="select-input"><option value="serif">Editorial serif</option><option value="sans">Modern sans</option><option value="mono">Monospace</option></select>
+                <div class="custom-positions"><label>Column<input type="number" min="1" max="4" id="custom-x" class="select-input"></label><label>Row<input type="number" min="1" max="2" id="custom-y" class="select-input"></label><label>Width<input type="number" min="1" max="4" id="custom-w" class="select-input"></label><label>Height<input type="number" min="1" max="2" id="custom-h" class="select-input"></label></div>
+                <div class="m2-actions"><button class="quiet-button" id="custom-position">Apply position</button><button class="quiet-button" id="custom-remove">Delete card</button></div>
+              </div>
+              <div class="section-label interval-label">REUSABLE COMPOSITIONS</div>
+              <select class="select-input" id="custom-preset"><option value="focus">Focus edition</option><option value="minimal">Minimal note</option></select>
+              <div class="m2-actions"><button class="quiet-button" id="custom-apply-preset">Replace with preset</button><button class="quiet-button" id="custom-duplicate">Duplicate page</button><button class="quiet-button" id="custom-export">Export layout</button><label class="quiet-button theme-file-label">Import layout<input type="file" accept=".json,application/json" id="custom-import"></label></div>
+              <p class="rotation-note" id="custom-status" role="status">Layouts are saved with the workspace. Data widgets have no external URLs.</p>
+            </section><div class="m2-actions"><button class="quiet-button" id="delete-page">Remove page</button></div>
           </section>
 
           <section class="rotation-card" aria-labelledby="import-label">
@@ -254,7 +270,7 @@
             <p class="rotation-note">4 KiB max · imports create a new custom draft, never replace an existing theme.</p>
           </aside>
           <section class="theme-preview-panel" aria-label="Native theme preview">
-            <div class="theme-preview-header"><div><div class="eyebrow">NATIVE 800 × 480</div><h2 id="theme-preview-title">Design specimen</h2></div><label class="field-label">Preview widget<select class="select-input" id="theme-sample"><option value="dashboard">Agenda + widgets</option><option value="weather">Seven-day forecast</option><option value="ambient">Ambient artwork</option><option value="sky">Tonight’s Sky</option><option value="museum">Personal museum</option></select></label></div>
+            <div class="theme-preview-header"><div><div class="eyebrow">NATIVE 800 × 480</div><h2 id="theme-preview-title">Design specimen</h2></div><label class="field-label">Preview widget<select class="select-input" id="theme-sample"><option value="dashboard">Agenda + widgets</option><option value="custom">Custom composition</option><option value="weather">Seven-day forecast</option><option value="ambient">Ambient artwork</option><option value="sky">Tonight’s Sky</option><option value="museum">Personal museum</option></select></label></div>
             <div class="theme-preview-frame"><img id="theme-preview" alt="Native six-ink sample frame"></div>
             <p class="rotation-note" id="theme-preview-status" role="status">Edit the roles to preview the native rendering.</p>
             <div class="theme-info"><strong>Six inks, not browser colors.</strong><p>Artwork and sky-map data retain their colors. The display theme changes the surrounding paper, typography, accent, and secondary role. Text is automatically assigned legible contrast. Editor light/dark preference does not change any exported frame.</p></div>
@@ -262,7 +278,7 @@
         </section>
       </main>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
-      <footer class="app-footer"><span>PAPERDESK <b>·</b> M15 STUDIO</span><span>LOCAL ONLY <b>·</b> OPTIONAL PUBLIC FORECAST & SKY · NO ACCOUNTS</span></footer>
+      <footer class="app-footer"><span>PAPERDESK <b>·</b> M16 STUDIO</span><span>LOCAL ONLY <b>·</b> OPTIONAL PUBLIC FORECAST & SKY · NO ACCOUNTS</span></footer>
     </div>
   </body>
 </html>
