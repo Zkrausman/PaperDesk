@@ -129,7 +129,7 @@ func handleSetupSimulation(w http.ResponseWriter, r *http.Request, content *Loca
 		Steps: []string{
 			"Local E1002 profile selected: 800 × 480, six-color palette.",
 			"Scene validated; the local renderer supports a downloadable preview frame.",
-			"Refresh policy checked: full-frame only; device refreshes are serialized.",
+			"Frame contract: export an exact 800 × 480 PNG, then pack it with the local pack-frame command. Device policy uses full refreshes only.",
 			"Physical flashing skipped: no device or USB connection is present in this simulator.",
 		},
 		PhysicalFlashAttempted: false,

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480">
+  <title>PaperDesk E1002 panel acceptance — six inks and orientation</title>
+  <rect width="800" height="480" fill="#F7F5EF"/>
+  <rect x="0" y="0" width="800" height="70" fill="#20201E"/>
+  <path d="M20 20H43V43H20Z" fill="#F0C84B"/><circle cx="31" cy="31" r="5" fill="#D85045"/>
+  <text x="59" y="33" font-family="Arial,sans-serif" font-size="18" font-weight="700" fill="#F7F5EF">TOP LEFT • PAPERDESK E1002</text>
+  <text x="59" y="53" font-family="Arial,sans-serif" font-size="11" fill="#F7F5EF">PDK1 · 800 × 480 · ROW MAJOR · SIX INKS</text>
+  <path d="M755 20H780V45H755Z" fill="#39769B"/><circle cx="767" cy="32" r="5" fill="#F7F5EF"/>
+  <g font-family="Arial,sans-serif" font-size="21" font-weight="700">
+    <rect x="18" y="88" width="240" height="160" rx="9" fill="#20201E"/>
+    <text x="38" y="121" fill="#F7F5EF">0 · BLACK</text><path d="M43 210l42-66 42 66Z" fill="#F7F5EF"/>
+    <rect x="280" y="88" width="240" height="160" rx="9" fill="#F7F5EF" stroke="#20201E" stroke-width="2"/>
+    <text x="300" y="121" fill="#20201E">1 · WHITE</text><path d="M305 210l42-66 42 66Z" fill="#20201E"/>
+    <rect x="542" y="88" width="240" height="160" rx="9" fill="#D85045"/>
+    <text x="562" y="121" fill="#F7F5EF">2 · RED</text><path d="M567 210l42-66 42 66Z" fill="#F7F5EF"/>
+    <rect x="18" y="266" width="240" height="160" rx="9" fill="#F0C84B"/>
+    <text x="38" y="299" fill="#20201E">3 · YELLOW</text><path d="M43 388l42-66 42 66Z" fill="#20201E"/>
+    <rect x="280" y="266" width="240" height="160" rx="9" fill="#588469"/>
+    <text x="300" y="299" fill="#F7F5EF">4 · GREEN</text><path d="M305 388l42-66 42 66Z" fill="#F7F5EF"/>
+    <rect x="542" y="266" width="240" height="160" rx="9" fill="#39769B"/>
+    <text x="562" y="299" fill="#F7F5EF">5 · BLUE</text><path d="M567 388l42-66 42 66Z" fill="#F7F5EF"/>
+  </g>
+  <path d="M18 449H782" stroke="#20201E" stroke-width="2"/>
+  <g fill="#20201E" font-family="Arial,sans-serif" font-size="11" font-weight="700"><text x="18" y="468">BOTTOM LEFT · A</text><text x="400" y="468" text-anchor="middle">FULL REFRESH ONLY</text><text x="782" y="468" text-anchor="end">BOTTOM RIGHT · B</text></g>
+</svg>

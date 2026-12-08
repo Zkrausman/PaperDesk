@@ -1,0 +1,124 @@
+# PaperDesk M4 — E1002 device candidate
+
+This is a compiled ESP32-S3 firmware candidate plus portable firmware core and native host simulation. No device was connected, flashed, or measured. The browser preview remains local; the separate device feed exposes only validated frames.
+
+## Verified hardware target
+
+Seeed's [E1002 hardware guide](https://wiki.seeedstudio.com/getting_started_with_reterminal_e1002/) specifies ESP32-S3, 8 MB PSRAM, 32 MB flash and a 7.3-inch 800×480 Spectra 6 panel. The [Arduino display cookbook](https://wiki.seeedstudio.com/reterminal_e10xx_with_arduino/) identifies the GDEP073E01/ED2208 six-color panel and gives the HSPI connection (`SCK=7`, `MOSI=9`, `CS=10`, `DC=11`, `RST=12`, `BUSY=13`), 2 MHz SPI, rotation zero, paged buffer and full-window drawing sequence. PaperDesk uses these settings and the official Seeed GxEPD2 fork with the `GxEPD2_730c_GDEP073E01` panel class. The Seeed_GFX alternative also exists (board combo 521), but is not mixed with this adapter.
+
+The pinned [vendor panel source](https://github.com/Seeed-Projects/Seeed_GxEPD2/blob/1100ea37c16b910fd79152f4250c13d802b9c20b/src/epd7c/GxEPD2_730c_GDEP073E01.cpp) uses an active-low busy signal and a 45-second wait; the [base driver](https://github.com/Seeed-Projects/Seeed_GxEPD2/blob/1100ea37c16b910fd79152f4250c13d802b9c20b/src/GxEPD2_EPD.cpp) reports a timeout without a failure return. PaperDesk's callback therefore waits cooperatively while BUSY is low and marks a prolonged wait as failed. The core has its own 180-second supervision deadline. Actual BUSY timing, board pin behavior, stable colors, and panel hibernation still require a physical acceptance run. A cold refresh can be slower than normal; a conservative fault on prolonged BUSY is preferable to repeatedly driving an uncertain panel.
+
+## Compile and simulate locally
+
+From the repository root:
+
+```sh
+firmware/tools/prepare-toolchain.sh
+firmware/tools/build-esp32.sh
+firmware/tools/host-tests.sh
+firmware/tools/host-tests.sh --sanitize
+```
+
+The first script explicitly downloads the pinned official toolchain (Linux x86-64), checks the Arduino CLI archive SHA-256, and uses local package indexes and pinned library commits. The Arduino package manager verifies its indexed archive checksums. Everything is in ignored `.paperdesk/toolchain/`, including Arduino paths, downloads and build cache. Metrics are disabled. The install occupies about 7.1 GiB on this machine because the official core includes cross-toolchains and SDK libraries for several ESP32 families. No global install is required. The build script verifies pins and compiles only; it refuses to overwrite the unconfigured proof while a private configuration exists. `--configured` builds elsewhere and suppresses compiler diagnostics that might quote private literals.
+
+| Component | Pin used |
+|---|---|
+| Arduino CLI | 1.6.0, archive SHA-256 `321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250` |
+| Espressif Arduino core | `esp32:esp32@3.3.10` (ESP-IDF 5.5.4, Xtensa toolchain esp-x32@2601 / GCC 14.2.0) |
+| Seeed_GxEPD2 | `1100ea37c16b910fd79152f4250c13d802b9c20b` |
+| Adafruit GFX | tag 1.12.4, `e4df4cc64f6542744fbc95aa0aa909aa1b94de16` |
+| Adafruit BusIO | tag 1.17.4, `3b8364267c3ee6e16bad91bc2101aefbd5b5915f` |
+| Host compiler | g++ 15.2.0, C++17 |
+
+The build uses Espressif's generic ESP32S3 Dev Module target with the device's verified memory dimensions and explicit panel pins:
+
+```text
+esp32:esp32:esp32s3:FlashSize=32M,FlashMode=qio,PSRAM=opi,PartitionScheme=app5M_little24M_32MB,CDCOnBoot=cdc,UploadSpeed=115200,DebugLevel=none
+```
+
+The named 32 MB layout provides the 4.5 MiB application partition and a LittleFS-capable data partition (`spiffs` label). This is the candidate's layout and may differ from the factory firmware. The unconfigured artifacts are under `.paperdesk/firmware-build/artifacts/`; see [verification.md](verification.md) for actual output, checksums and validation scope. The host simulator uses `firmware/e1002/src/core.cpp` directly, builds actual PDK1 fixtures using the Go pack command, and supplies in-memory transport, panel and interrupted-cache adapters. It uses simulated monotonic time, never a physical panel or real Wi-Fi.
+
+## Frame and cache contracts
+
+The transport format is exactly **192,020 bytes** (20-byte header, 192,000 bytes of packed pixels). Multibyte fields are unsigned and big-endian.
+
+| Offset | Bytes | Meaning |
+|---:|---:|---|
+| 0 | 4 | ASCII `PDK1` |
+| 4 | 1 | version `1` |
+| 5 | 1 | encoding `1`: packed four-bit palette indices |
+| 6 | 2 | width `800` |
+| 8 | 2 | height `480` |
+| 10 | 2 | reserved, both zero |
+| 12 | 4 | payload length `192000` |
+| 16 | 4 | CRC-32/IEEE of the payload (standard check value `cbf43926` for `123456789`) |
+| 20 | 192000 | two pixels per byte, first pixel high nibble, top-to-bottom row-major |
+
+Palette indices: 0 black (`#20201E`), 1 white (`#F7F5EF`), 2 red (`#D85045`), 3 yellow (`#F0C84B`), 4 green (`#588469`), 5 blue (`#39769B`). Anything 6–15 is invalid. The adapter maps these indices to the vendor library's named color constants (the wire order is intentionally independent of panel-native nibble codes). Both Go and C++ validate exact dimensions, length, version, flags/reserved fields, CRC and every nibble before a frame can be used. CRC detects accidental corruption, not malicious tampering or authenticity.
+
+The cache uses two alternating fixed-size LittleFS records (`paperdesk-a.pdc` and `paperdesk-b.pdc`). Each is 192,040 bytes: `PDC1`, 64-bit generation, CRC-32 of the entire PDK1 frame, CRC-32 of the preceding 16 header bytes, then the full frame. On boot it chooses the highest valid generation, ignoring invalid/truncated slots. Only a completed, accepted full refresh is eligible for cache commit. An inactive-slot write is independently read back, validated, and byte-compared. Interrupted writes preserve the other valid slot. If a later identical fetch arrives after a cache failure, it retries saving without refreshing the panel again. The simulation exercises torn writes and newly corrupted slots. Physical filesystem power-loss behavior on actual flash is an acceptance item.
+
+### Runtime policy
+
+| Situation | Behavior |
+|---|---|
+| Boot | Recover valid cache, wait at least 5 minutes before driving the display; fetch can run immediately. This avoids assuming when a previously interrupted panel refresh occurred. |
+| Valid fetched frame | Latest frame replaces the single pending candidate. Exact-byte identical frames are suppressed, including when already in flight. |
+| Refresh | One immutable full-frame operation at a time; after accepted completion, wait at least another 5 minutes. Never request partial refresh. |
+| Invalid or unreachable feed | Preserve confirmed cache and latest valid pending frame; exponentially retry after 1, 2, 4, 8 and 15 minutes, capped at 15. Success resets backoff; normal poll interval is 5 minutes. |
+| Fetch timeout | 30-second core deadline; adapter uses finite connect/read waits and cooperative cancellation. The buffer is retained until the worker exits; a late result is ignored. No overlap or forced task kill. |
+| BUSY / panel timeout | A vendor wait ≥45 seconds is flagged without resetting or forcing power-off while BUSY is asserted. Overall supervision faults after 180 seconds. No further panel operations are scheduled, no late completion is cached, and no forced reset or sleep is initiated; a deliberate reboot is required. No physical success is inferred merely from a return value: the adapter checks BUSY idle and a plausible busy interval. |
+| Idle | The radio is powered down after the fetch worker finishes. The panel is hibernated after an accepted driver sequence; the application requests timed light sleep only when neither worker is active and no fault is latched. The monotonic timer retains elapsed scheduling; no NTP or clock widget is used. |
+
+Five 192,020-byte frame buffers (960,100 bytes total) are allocated in PSRAM: receive, pending, in-flight, confirmed, and journal scratch. A separate 16 KB vendor page buffer avoids a large internal-RAM framebuffer. If PSRAM allocation or setup fails, no frame is driven. Static compile memory does not represent measured runtime heap usage, sleep current, battery life, radio availability or panel quality. An unresponsive panel intentionally prevents sleep; this fail-closed behavior can consume more power and requires physical investigation. The cache mounts without automatic formatting by default: if not mounted, online display operation is possible, but persistence is unavailable and reported. Initializing a blank/unmountable filesystem is an explicit optional choice in private config, only after accepting the consequences.
+
+## Setup walkthrough (once the hardware arrives)
+
+1. Run the normal editor (`go run .`) on loopback and export an exact 800×480 PNG using its Download PNG action, or start with the synthetic [panel orientation chart](../samples/m4/panel-check.png). The browser interaction was not verified in this session; the checked-in PNGs are real offline outputs.
+2. Pack a PNG locally. The packer rejects unquantized, transparent, incorrectly sized or oversized input. It does not change the PNG. `-replace` explicitly replaces an existing validated feed file atomically.
+
+```sh
+go run ./cmd/pack-frame -in samples/m4/panel-check.png
+# Later, explicitly publish a different frame:
+go run ./cmd/pack-frame -in samples/m3/local-agenda.png -replace
+```
+
+3. Choose the computer's actual private IPv4 LAN address and an unused port, e.g. 8081. Create a private bearer token file; do not print or paste the value into chat, shell arguments or a commit. The token is required on LAN. Run the read-only device feed on that explicit address. It has no admin, file-browser, upload, account, or code execution route; only `GET /frame`. Replace the placeholder IP with the computer's actual address.
+
+```sh
+mkdir -p .paperdesk/device
+(umask 077; openssl rand -hex 32 > .paperdesk/device/feed-token)
+go run ./cmd/device-feed -addr 192.168.1.10:8081 -token-file .paperdesk/device/feed-token
+```
+
+The default command without `-addr` listens on loopback for local checks. A repeated `-frame` argument selects a local playlist of up to 32 pre-packed frames, with `-interval 5` through `-interval 1440` minutes; default dwell is 30 minutes. Feed rotation uses elapsed host time, resets on feed restart, and can skip pages when the device is offline or cooling down. This is a local pre-rendered playlist, separate from the M2 browser schedule: live editor/calendar changes are exported and republished explicitly. The LAN feed is plain HTTP with bearer-token access, not encrypted: use a trusted LAN, no port forwarding, no public bind or proxy, and avoid publishing sensitive agenda frames where other network participants can observe them. Firmware accepts only a literal RFC1918 IPv4 feed address and follows no redirects or DNS lookups.
+
+4. On your own computer, copy `firmware/e1002/private_config.example.h` to ignored `firmware/e1002/private_config.h` using private permissions. Edit this file locally with your 2.4 GHz Wi-Fi SSID, WPA password, the feed IP/port and bearer token. Do not commit or share it. Compiled configured binaries contain these values, so do not share the private artifacts. No user credentials were used in the verification build. For initial cache setup, leave format disabled until you have backed up the device and explicitly accept initializing its LittleFS partition; then, if needed, set the cache-format opt-in true for initialization and return it to false afterward.
+
+```sh
+(umask 077; cp firmware/e1002/private_config.example.h firmware/e1002/private_config.h)
+firmware/tools/build-esp32.sh --configured
+```
+
+5. **Physical action, not executed here:** identify the E1002 through the official device guide and verify its flash/PSRAM configuration and USB connection. Back up factory firmware/settings and any data first using the vendor-supported recovery path. Flashing a new partition table/application can replace that layout and its data even without a full-flash erase. Only after the owner explicitly decides to install this candidate, use the isolated Arduino CLI with the same FQBN and configured artifacts. Select the actual serial port on the machine; do not use the placeholder blindly. No `EraseFlash=all` or full-chip erase is requested.
+
+```sh
+.paperdesk/toolchain/bin/arduino-cli --config-file .paperdesk/toolchain/arduino-cli.yaml upload \
+  --fqbn 'esp32:esp32:esp32s3:FlashSize=32M,FlashMode=qio,PSRAM=opi,PartitionScheme=app5M_little24M_32MB,CDCOnBoot=cdc,UploadSpeed=115200,DebugLevel=none' \
+  --port /dev/ttyACM0 --input-dir .paperdesk/firmware-build/private-artifacts --verify firmware/e1002
+```
+
+6. After boot, wait through the five-minute hold. Look for the generic serial status messages and the actual displayed orientation test. No display clock is shown. If the panel remains busy or fails qualification, stop before attempting another refresh. Do not repeatedly reset or power-cycle while the panel is busy.
+
+## Physical acceptance checklist (all pending)
+
+- [ ] Confirm this is the E1002 (not E1001/E1003/E1004), actual 32 MB flash, 8 MB OPI PSRAM and matching panel wiring; recoverable stock firmware/settings backup exists before flashing.
+- [ ] Confirm boot logs only generic status and never emit credentials, token, or rendered event text; unconfigured candidate leaves the radio off.
+- [ ] Confirm the configured feed supplies only the intended local frame and rejects an incorrect token; no external lookups/redirects.
+- [ ] Display `panel-check.png`: 800×480 landscape without mirrored or swapped rows, distinct top-left/right markers and all six labeled inks in proper order. Judge physical pigments versus preview rather than treating preview RGB as calibrated ink.
+- [ ] Measure wall time of normal and cold full refresh, BUSY behavior, apparent image quality and hibernate completion. Confirm no partial refresh or overlap and wait ≥5 minutes measured from accepted completion. Investigate any timeout once the physical BUSY line is safely idle.
+- [ ] Publish a new frame and compare visible change; identical fetches should produce no full refresh. Cycle a playlist and verify that cooldown/polling safely coalesce or skip missed slots.
+- [ ] After accepted cache commit, disconnect Wi-Fi or stop the feed. Confirm the visible image is retained, retries back off, and reconnect offers latest valid frame. Try invalid/truncated feed and confirm it cannot alter the current visible/cached frame.
+- [ ] With approval, test a controlled cache write interruption or recovery after device shutdown **while panel is idle**, recover the valid earlier slot, and verify no unexpected data loss. Do not deliberately interrupt a physical waveform; the host simulation already covers interrupted logical refresh.
+- [ ] Verify mount/format behavior on the actual partition and battery/power-switch behavior. Measure idle current, radio-on duration, light-sleep wake, panel hibernation, and battery life with external instrumentation before making any power claims.
+- [ ] Verify serial/USB recovery and rollback to stock on the actual board. Retain source, configured binary and token privately.

@@ -1,1 +1,3 @@
 /.paperdesk/
+/firmware/e1002/private_config.h
+/firmware/e1002/src/private_config.h

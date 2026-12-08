@@ -1,6 +1,6 @@
 # PaperDesk
 
-PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. It makes no cloud requests and M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files.
+PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. It makes no cloud requests and M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files. M4 adds a checksummed device frame format, an isolated read-only LAN feed, and compiled ESP32-S3 firmware with host-tested cache, retry and refresh policy.
 
 ## Run locally
 
@@ -25,8 +25,8 @@ The app listens on loopback by default. `go run . -addr 127.0.0.1:8081` selects 
 - The SVG frame is generated locally, then PNG export rasterizes it to exactly 800×480 and maps every output pixel to one of six palette colors. The palette values are preview inks; physical pigment calibration still needs hardware.
 - The default agenda, calendar, and postcards are synthetic. Imported local files are optional; PaperDesk never reads a live calendar or account.
 - `Next page` advances the rotation manually. Enable rotation preview to advance automatically in the open browser, using elapsed monotonic time. It starts from the selected page and skips missed slots; manual selection resets the interval. A five-minute minimum and 24-hour maximum apply. There is no clock widget, background server scheduler or device timer.
-- The setup simulator validates a local profile and scene, then explicitly skips USB communication and firmware flashing. There is no physical device connection in M1.
-- The refresh model is full-screen only. A single refresh runs at a time; requests received while it is busy coalesce to one latest-frame request. The physical refresh code is not implemented or exercised yet.
+- The setup simulator validates a local profile and scene, then explicitly skips USB communication and firmware flashing. There is no physical device connection in M1–M4 verification.
+- The refresh model is full-screen only. A single refresh runs at a time; requests received while it is busy coalesce to one latest-frame request. M4 includes a firmware adapter and host-simulated refresh policy; actual panel behavior remains unverified.
 
 ## M2 workspace and editor
 
@@ -71,9 +71,9 @@ Useful official references:
 
 - **M2 — editor and rotation (implemented; browser acceptance pending):** template-based slot placement, local persistence, page ordering, and an opt-in timed browser preview.
 - **M3 — local gallery and calendar (implemented; browser acceptance pending):** local JPEG/PNG photo imports and read-only ICS snapshots, with bounded supported recurrence and stale status. Live account sync requires separate explicit authorization.
-- **M4 — firmware:** build and host-simulate ESP32-S3 firmware around a full-frame display adapter, cached frames, offline/retry behavior, serialized refreshes, and a physical acceptance checklist. No hardware flashing or device access is part of M1–M3.
+- **M4 — firmware (compiled; physical acceptance pending):** deterministic PDK1 frames; local read-only LAN feed and playlist; portable host simulation; ESP32-S3 adapter with dual-slot cache, retry/backoff, full-refresh spacing and safe fault behavior. No hardware flashed.
 
-The current firmware interface plan is to keep the browser frame contract fixed at 800×480 and six colors, then implement a separate ESP32-S3 adapter using Seeed's documented Seeed_GFX E1002 profile (`BOARD_SCREEN_COMBO 521`, UC8179C) with OPI PSRAM enabled. M4 must verify the exact transfer and full-refresh behavior against the Seeed sample and on the device before treating it as production-ready.
+M4 uses the official Seeed GxEPD2 fork and verified GDEP073E01 E1002 wiring, OPI PSRAM, and a 32 MB flash target. See the [firmware walkthrough and checklist](firmware/README.md), [actual build and test evidence](firmware/verification.md), and [panel orientation test frame](samples/m4/panel-check.png). The editor's PNG export can be packed with `go run ./cmd/pack-frame`, then served with `go run ./cmd/device-feed`; the editor remains loopback-only by default. The candidate needs physical testing before production use.
 
 To save the exact vector preview frames emitted by the renderer:
 

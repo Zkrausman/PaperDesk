@@ -1,0 +1,187 @@
+package paperdesk
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"hash/crc32"
+	"image/color"
+	"image/png"
+	"net"
+	"net/http"
+	"net/netip"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const FrameHeaderSize = 20
+const FramePayloadSize = CanvasWidth * CanvasHeight / 2
+const FrameWireSize = FrameHeaderSize + FramePayloadSize
+const MaxFramePNGBytes = 2 << 20
+const FrameContentType = "application/vnd.paperdesk.frame"
+
+// PDK1 uses two palette indices per byte, high nibble first, in row-major order.
+// All multi-byte fields are big-endian. CRC-32/IEEE detects accidental corruption.
+func PackFramePNG(data []byte) ([]byte, error) {
+	if len(data) == 0 || len(data) > MaxFramePNGBytes {
+		return nil, errors.New("frame PNG must be nonempty and at most 2 MiB")
+	}
+	cfg, e := png.DecodeConfig(bytes.NewReader(data))
+	if e != nil || cfg.Width != CanvasWidth || cfg.Height != CanvasHeight {
+		return nil, errors.New("frame must be an 800×480 PNG")
+	}
+	img, e := png.Decode(bytes.NewReader(data))
+	if e != nil {
+		return nil, e
+	}
+	out := make([]byte, FrameWireSize)
+	copy(out, "PDK1")
+	out[4] = 1
+	out[5] = 1
+	binary.BigEndian.PutUint16(out[6:8], CanvasWidth)
+	binary.BigEndian.PutUint16(out[8:10], CanvasHeight)
+	binary.BigEndian.PutUint32(out[12:16], FramePayloadSize)
+	table := make(map[color.NRGBA]uint8, len(photoPalette))
+	for i, c := range photoPalette {
+		table[color.NRGBAModel.Convert(c).(color.NRGBA)] = uint8(i)
+	}
+	for y := 0; y < CanvasHeight; y++ {
+		for x := 0; x < CanvasWidth; x++ {
+			c := color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA)
+			idx, ok := table[c]
+			if !ok {
+				return nil, fmt.Errorf("non-palette or transparent pixel at (%d,%d)", x, y)
+			}
+			pos := y*CanvasWidth + x
+			if pos%2 == 0 {
+				out[FrameHeaderSize+pos/2] = idx << 4
+			} else {
+				out[FrameHeaderSize+pos/2] |= idx
+			}
+		}
+	}
+	binary.BigEndian.PutUint32(out[16:20], crc32.ChecksumIEEE(out[FrameHeaderSize:]))
+	return out, nil
+}
+func ValidateFrame(data []byte) error {
+	if len(data) != FrameWireSize {
+		return fmt.Errorf("frame must be exactly %d bytes", FrameWireSize)
+	}
+	if string(data[:4]) != "PDK1" || data[4] != 1 || data[5] != 1 || binary.BigEndian.Uint16(data[6:8]) != CanvasWidth || binary.BigEndian.Uint16(data[8:10]) != CanvasHeight || data[10] != 0 || data[11] != 0 || binary.BigEndian.Uint32(data[12:16]) != FramePayloadSize {
+		return errors.New("invalid PDK1 header")
+	}
+	if binary.BigEndian.Uint32(data[16:20]) != crc32.ChecksumIEEE(data[FrameHeaderSize:]) {
+		return errors.New("frame checksum mismatch")
+	}
+	for _, b := range data[FrameHeaderSize:] {
+		if b>>4 > 5 || b&15 > 5 {
+			return errors.New("frame contains an invalid palette index")
+		}
+	}
+	return nil
+}
+func LoadFrame(path string) ([]byte, error) {
+	data, e := readBounded(path, FrameWireSize)
+	if e != nil {
+		return nil, e
+	}
+	return data, ValidateFrame(data)
+}
+func PublishFrame(path string, data []byte) error {
+	if e := ValidateFrame(data); e != nil {
+		return e
+	}
+	return atomicData(path, data)
+}
+func ParseDeviceAddress(value string) (netip.Addr, error) {
+	host, port, e := net.SplitHostPort(value)
+	if e != nil {
+		return netip.Addr{}, errors.New("use an explicit private IPv4 bind address and port")
+	}
+	addr, e := netip.ParseAddr(host)
+	if e != nil || !addr.Is4() || !addr.IsPrivate() && !addr.IsLoopback() {
+		return netip.Addr{}, errors.New("device feed must bind an explicit RFC1918 or loopback IPv4 address")
+	}
+	num, e := strconv.Atoi(port)
+	if e != nil || num < 1 || num > 65535 {
+		return netip.Addr{}, errors.New("invalid TCP port")
+	}
+	return addr, nil
+}
+func ValidateDeviceToken(token string) error {
+	if len(token) < 32 || len(token) > 128 {
+		return errors.New("device token must contain 32–128 ASCII letters, digits, underscores or hyphens")
+	}
+	for _, c := range token {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-') {
+			return errors.New("invalid token character")
+		}
+	}
+	return nil
+}
+func SelectFeedFrame(paths []string, intervalMinutes int, elapsed time.Duration) (string, error) {
+	if len(paths) < 1 || len(paths) > 32 || intervalMinutes < 5 || intervalMinutes > 1440 || elapsed < 0 {
+		return "", errors.New("feed needs 1–32 frames and a 5–1440 minute interval")
+	}
+	for _, path := range paths {
+		if path == "" {
+			return "", errors.New("empty frame path")
+		}
+	}
+	slot := int64(elapsed/(time.Duration(intervalMinutes)*time.Minute)) % int64(len(paths))
+	return paths[slot], nil
+}
+func NewDeviceFeed(paths []string, intervalMinutes int, token string, elapsed func() time.Duration) (http.Handler, error) {
+	if _, e := SelectFeedFrame(paths, intervalMinutes, 0); e != nil {
+		return nil, e
+	}
+	if token != "" {
+		if e := ValidateDeviceToken(token); e != nil {
+			return nil, e
+		}
+	}
+	if elapsed == nil {
+		return nil, errors.New("elapsed time source required")
+	}
+	paths = append([]string(nil), paths...)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if r.URL.Path != "/frame" || r.URL.RawQuery != "" {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", "GET")
+			http.Error(w, "method not allowed", 405)
+			return
+		}
+		if token != "" {
+			provided, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+			if !ok || subtle.ConstantTimeCompare([]byte(provided), []byte(token)) != 1 {
+				w.Header().Set("WWW-Authenticate", "Bearer")
+				http.Error(w, "unauthorized", 401)
+				return
+			}
+		}
+		path, e := SelectFeedFrame(paths, intervalMinutes, elapsed())
+		if e != nil {
+			http.Error(w, "frame unavailable", 503)
+			return
+		}
+		data, e := LoadFrame(path)
+		if e != nil {
+			http.Error(w, "frame unavailable", 503)
+			return
+		}
+		w.Header().Set("Content-Type", FrameContentType)
+		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+		w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(data)))
+		w.WriteHeader(200)
+		_, _ = w.Write(data)
+	}), nil
+}
