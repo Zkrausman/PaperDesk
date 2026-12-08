@@ -48,6 +48,10 @@ type Scene struct {
 	WeatherUnit          string   `json:"weatherUnit,omitempty"`
 	ArtDate              string   `json:"artDate,omitempty"`
 	ArtStyle             string   `json:"artStyle,omitempty"`
+	SkyLatitude          *float64 `json:"skyLatitude,omitempty"`
+	SkyLongitude         *float64 `json:"skyLongitude,omitempty"`
+	SkyZone              string   `json:"skyZone,omitempty"`
+	SkyDate              string   `json:"skyDate,omitempty"`
 }
 
 type DeviceProfile struct {
@@ -129,8 +133,9 @@ func DefaultConfig() Config {
 		{ID: "weather", Kind: "weather", Title: "The week ahead", Accent: blue, Widgets: []string{"weather"}, WeatherUnit: "C"},
 		{ID: "ambient", Kind: "ambient", Title: "Quiet horizon", Accent: green, Widgets: []string{"ambient"}, ArtStyle: "horizon"},
 		{ID: "generative", Kind: "generative", Title: "Edition of the day", Accent: red, Widgets: []string{"generative"}, ArtStyle: "geometry"},
+		{ID: "astronomy", Kind: "astronomy", Title: "Sun and moon", Accent: blue, Widgets: []string{"astronomy"}},
 	}
-	c.Rotation.PageIDs = []string{"weather", "ambient", "generative"}
+	c.Rotation.PageIDs = []string{"weather", "ambient", "generative", "astronomy"}
 	c.Rotation.IntervalMinutes = 60
 	return c
 }
@@ -144,10 +149,10 @@ func ValidateScene(scene Scene) error {
 			return errors.New("page id must use lowercase letters, numbers or hyphens")
 		}
 	}
-	if scene.Kind != "agenda" && scene.Kind != "gallery" && scene.Kind != "weather" && scene.Kind != "ambient" && scene.Kind != "generative" {
+	if scene.Kind != "agenda" && scene.Kind != "gallery" && scene.Kind != "weather" && scene.Kind != "ambient" && scene.Kind != "generative" && scene.Kind != "astronomy" {
 		return errors.New("unsupported page kind")
 	}
-	if (scene.ID == "agenda" || scene.ID == "gallery" || scene.ID == "weather" || scene.ID == "ambient" || scene.ID == "generative") && scene.Kind != scene.ID {
+	if (scene.ID == "agenda" || scene.ID == "gallery" || scene.ID == "weather" || scene.ID == "ambient" || scene.ID == "generative" || scene.ID == "astronomy") && scene.Kind != scene.ID {
 		return errors.New("kind must match the selected page id")
 	}
 	if scene.Template != "" {
@@ -182,7 +187,7 @@ func ValidateScene(scene Scene) error {
 	}
 	seen := make(map[string]bool, len(scene.Widgets))
 	for _, widget := range scene.Widgets {
-		if widget != "agenda" && widget != "calendar" && widget != "gallery" && !(scene.Kind == "weather" && widget == "weather") && !(scene.Kind == "ambient" && widget == "ambient") && !(scene.Kind == "generative" && widget == "generative") {
+		if widget != "agenda" && widget != "calendar" && widget != "gallery" && !(scene.Kind == "weather" && widget == "weather") && !(scene.Kind == "ambient" && widget == "ambient") && !(scene.Kind == "generative" && widget == "generative") && !(scene.Kind == "astronomy" && widget == "astronomy") {
 			return fmt.Errorf("unsupported widget %q", widget)
 		}
 		if seen[widget] {
@@ -193,7 +198,7 @@ func ValidateScene(scene Scene) error {
 	if scene.Kind == "gallery" && (len(scene.Widgets) != 1 || !seen["gallery"]) {
 		return errors.New("gallery page must contain only the gallery widget")
 	}
-	if (scene.Kind == "weather" || scene.Kind == "ambient" || scene.Kind == "generative") && (len(scene.Widgets) != 1 || !seen[scene.Kind]) {
+	if (scene.Kind == "weather" || scene.Kind == "ambient" || scene.Kind == "generative" || scene.Kind == "astronomy") && (len(scene.Widgets) != 1 || !seen[scene.Kind]) {
 		return errors.New("office page must contain only its matching widget")
 	}
 	if scene.Kind == "weather" {
@@ -219,6 +224,9 @@ func ValidateScene(scene Scene) error {
 		if scene.Kind != "generative" || e != nil || d.Year() < 1970 || d.Year() > 2100 {
 			return errors.New("art edition date must be YYYY-MM-DD in 1970–2100 on a generative page")
 		}
+	}
+	if e := validateSky(scene); e != nil {
+		return e
 	}
 	if len(scene.PhotoIDs) > MaxPhotos {
 		return errors.New("gallery supports up to 32 photos")

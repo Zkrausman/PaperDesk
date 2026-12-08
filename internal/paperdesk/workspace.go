@@ -125,6 +125,14 @@ func cloneWorkspace(w Workspace) Workspace {
 	for i := range w.Scenes {
 		w.Scenes[i].Widgets = append([]string(nil), w.Scenes[i].Widgets...)
 		w.Scenes[i].PhotoIDs = append([]string(nil), w.Scenes[i].PhotoIDs...)
+		if w.Scenes[i].SkyLatitude != nil {
+			v := *w.Scenes[i].SkyLatitude
+			w.Scenes[i].SkyLatitude = &v
+		}
+		if w.Scenes[i].SkyLongitude != nil {
+			v := *w.Scenes[i].SkyLongitude
+			w.Scenes[i].SkyLongitude = &v
+		}
 	}
 	w.Rotation.PageIDs = append([]string(nil), w.Rotation.PageIDs...)
 	return w

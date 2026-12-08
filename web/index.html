@@ -30,7 +30,7 @@
           <section class="pages-section" aria-labelledby="pages-label">
             <div class="section-label" id="pages-label">PAGES <span id="page-count">02</span></div>
             <div class="page-list" id="page-list"></div>
-            <div class="m2-actions"><button class="quiet-button" id="new-weather">+ Weather</button><button class="quiet-button" id="new-ambient">+ Ambient art</button><button class="quiet-button" id="new-generative">+ Daily art</button><button class="quiet-button" id="new-gallery">+ Photo gallery</button><button class="quiet-button" id="new-agenda">+ Optional agenda</button></div>
+            <div class="m2-actions"><button class="quiet-button" id="new-weather">+ Weather</button><button class="quiet-button" id="new-ambient">+ Ambient art</button><button class="quiet-button" id="new-generative">+ Daily art</button><button class="quiet-button" id="new-astronomy">+ Astronomy</button><button class="quiet-button" id="new-gallery">+ Photo gallery</button><button class="quiet-button" id="new-agenda">+ Optional agenda</button></div>
           </section>
 
           <section class="edit-section" aria-labelledby="edit-label">
@@ -85,6 +85,18 @@
               <label class="field-label interval-label" for="edition-date">Edition date (empty = current UTC day)</label>
               <input class="select-input" id="edition-date" type="date" min="1970-01-01" max="2100-12-31">
               <p class="rotation-note">Original deterministic artwork, changes once per UTC day when date is blank.</p>
+            </div>
+            <div id="astronomy-controls" hidden>
+              <label class="field-label interval-label" for="sky-latitude">Latitude (north +, south −)</label>
+              <input class="select-input" type="number" step="any" min="-90" max="90" id="sky-latitude" placeholder="Explicit latitude">
+              <label class="field-label interval-label" for="sky-longitude">Longitude (east +, west −)</label>
+              <input class="select-input" type="number" step="any" min="-180" max="180" id="sky-longitude" placeholder="Explicit longitude">
+              <label class="field-label interval-label" for="sky-zone">IANA timezone</label>
+              <input class="text-input" id="sky-zone" autocomplete="off" placeholder="e.g. Europe/London" maxlength="80">
+              <div class="m2-actions"><button class="quiet-button" id="sky-apply">Apply location</button><button class="quiet-button" id="sky-clear">Clear location</button></div>
+              <label class="field-label interval-label" for="sky-date">Sky date (empty = local day)</label>
+              <input class="select-input" id="sky-date" type="date" min="1970-01-01" max="2100-12-31">
+              <p class="rotation-note">Approximate sun and lunar phase calculations, no network. Sky artwork is illustrative, not a star map.</p>
             </div>
             <div id="calendar-controls" hidden>
               <div id="calendar-manual">

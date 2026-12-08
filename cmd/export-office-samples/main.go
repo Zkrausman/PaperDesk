@@ -14,9 +14,12 @@ import (
 func main() {
 	out := flag.String("out", "samples/m7", "output directory")
 	edition := flag.Bool("daily", false, "export daily art only")
+	sky := flag.Bool("sky", false, "export astronomy examples")
 	flag.Parse()
 	var e error
-	if *edition {
+	if *sky {
+		e = runSky(*out)
+	} else if *edition {
 		e = runDaily(*out)
 	} else {
 		e = run(*out)
@@ -110,6 +113,39 @@ func runDaily(out string) error {
 			if e = write(filepath.Join(out, style+"-"+date+".svg"), svg); e != nil {
 				return e
 			}
+		}
+	}
+	return nil
+}
+
+func runSky(out string) error {
+	if e := os.MkdirAll(out, 0755); e != nil {
+		return e
+	}
+	s := paperdesk.DefaultConfig().Scenes[3]
+	s.SkyDate = "2026-12-08"
+	for _, mode := range []string{"unconfigured", "greenwich-example", "summer-polar-example"} {
+		if mode == "greenwich-example" {
+			lat, lon := 51.48, 0.0
+			s.SkyLatitude = &lat
+			s.SkyLongitude = &lon
+			s.SkyZone = "Europe/London"
+			s.Title = "Greenwich · example"
+		}
+		if mode == "summer-polar-example" {
+			lat, lon := 89.0, 0.0
+			s.SkyLatitude = &lat
+			s.SkyLongitude = &lon
+			s.SkyZone = "UTC"
+			s.SkyDate = "2026-06-21"
+			s.Title = "Polar day · example"
+		}
+		svg, e := paperdesk.RenderAstronomy(s, time.Time{})
+		if e != nil {
+			return e
+		}
+		if e = write(filepath.Join(out, mode+".svg"), svg); e != nil {
+			return e
 		}
 	}
 	return nil

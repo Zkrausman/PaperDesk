@@ -132,7 +132,7 @@ func TestOfficeDefaultsAndLegacyMigration(t *testing.T) {
 	if e := ValidateWorkspace(w); e != nil {
 		t.Fatal(e)
 	}
-	if len(w.Scenes) != 3 || w.Scenes[0].Kind != "weather" || w.Scenes[1].Kind != "ambient" || w.Rotation.IntervalMinutes != 60 || w.Rotation.Enabled {
+	if len(w.Scenes) != 4 || w.Scenes[0].Kind != "weather" || w.Scenes[1].Kind != "ambient" || w.Rotation.IntervalMinutes != 60 || w.Rotation.Enabled {
 		t.Fatal(w)
 	}
 	legacy := legacyWorkspace()

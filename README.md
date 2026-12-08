@@ -172,3 +172,16 @@ New office workspaces also include **Edition of the day**. Add a Daily art page 
 go run ./cmd/export-office-samples -daily -out samples/m8
 python3 tools/rasterize_samples.py samples/m8/*.svg
 ```
+
+## M9 astronomy
+
+**Sun and moon** is a local, once-per-civil-day astronomy page. Set your own explicit latitude, longitude and IANA timezone, Apply location, then Save. No location is inferred, no geolocation request is made, and coordinates are stored only in the local workspace (not displayed on the rendered frame). The optional date pins a preview; otherwise the configured zone determines the day. Without location the moon is an approximate UTC-day illustration and rise/set are unknown.
+
+Sunrise and sunset use the [NOAA General Solar Position Calculations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF) approximation at the standard flat-horizon threshold, sampling the local civil day including DST. These estimates ignore terrain, weather and variable refraction; high-latitude grazing crossings may be missed. A mean 29.530588853-day lunar cycle referenced to the January 2000 new moon estimates phase and illumination, not a precise ephemeris (actual phase can differ). The sky, stars, horizon and lunar orientation are stylized, not an actual sky map. For precise reference use the [US Naval Observatory data service](https://aa.usno.navy.mil/data/MoonPhases); PaperDesk makes no such request. Not for navigation.
+
+Examples (not the owner's location): [Greenwich](samples/m9/greenwich-example.png), [unconfigured](samples/m9/unconfigured.png), [polar day](samples/m9/summer-polar-example.png).
+
+```sh
+go run ./cmd/export-office-samples -sky -out samples/m9
+python3 tools/rasterize_samples.py samples/m9/*.svg
+```
