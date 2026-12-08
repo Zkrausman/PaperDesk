@@ -21,14 +21,19 @@ var webFiles embed.FS
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "local address to serve PaperDesk on")
+	workspacePath := flag.String("workspace", ".paperdesk/workspace.json", "local workspace JSON file")
 	flag.Parse()
+	store, err := paperdesk.OpenWorkspace(*workspacePath)
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	listener, err := net.Listen("tcp", *addr)
 	if err != nil {
 		log.Fatalf("listen on %s: %v", *addr, err)
 	}
 	server := &http.Server{
-		Handler:           paperdesk.NewHandler(webFiles),
+		Handler:           paperdesk.NewHandler(webFiles, store),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

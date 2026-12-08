@@ -33,11 +33,12 @@ var inks = []Ink{
 }
 
 type Scene struct {
-	ID      string   `json:"id"`
-	Kind    string   `json:"kind"`
-	Title   string   `json:"title"`
-	Accent  string   `json:"accent"`
-	Widgets []string `json:"widgets"`
+	ID       string   `json:"id"`
+	Kind     string   `json:"kind"`
+	Title    string   `json:"title"`
+	Accent   string   `json:"accent"`
+	Widgets  []string `json:"widgets"`
+	Template string   `json:"template,omitempty"`
 }
 
 type DeviceProfile struct {
@@ -56,6 +57,7 @@ type DeviceProfile struct {
 }
 
 type RotationModel struct {
+	Enabled                bool     `json:"enabled"`
 	PageIDs                []string `json:"pageIds"`
 	IntervalMinutes        int      `json:"intervalMinutes"`
 	MinimumIntervalMinutes int      `json:"minimumIntervalMinutes"`
@@ -106,17 +108,33 @@ func DefaultConfig() Config {
 			MinimumIntervalMinutes: MinPageIntervalMinutes,
 			FullRefreshOnly:        true,
 			PhysicalUpdatesEnabled: false,
-			Advancement:            "manual preview; no wall clock or device timer",
+			Advancement:            "browser-only timed preview when enabled; no clock widget or device timer",
 		},
 	}
 }
 
 func ValidateScene(scene Scene) error {
-	if scene.ID != "agenda" && scene.ID != "gallery" {
-		return errors.New("id must be agenda or gallery")
+	if scene.ID == "" || len(scene.ID) > 48 {
+		return errors.New("page id must contain 1–48 characters")
 	}
-	if scene.Kind != scene.ID {
+	for _, c := range scene.ID {
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+			return errors.New("page id must use lowercase letters, numbers or hyphens")
+		}
+	}
+	if scene.Kind != "agenda" && scene.Kind != "gallery" {
+		return errors.New("kind must be agenda or gallery")
+	}
+	if (scene.ID == "agenda" || scene.ID == "gallery") && scene.Kind != scene.ID {
 		return errors.New("kind must match the selected page id")
+	}
+	if scene.Template != "" {
+		if scene.Kind != "agenda" {
+			return errors.New("widget templates require an agenda page")
+		}
+		if _, err := LayoutSlots(scene.Template, len(scene.Widgets)); err != nil {
+			return err
+		}
 	}
 	if !utf8.ValidString(scene.Title) {
 		return errors.New("title must be valid UTF-8")
@@ -125,12 +143,12 @@ func ValidateScene(scene Scene) error {
 	if title == "" {
 		return errors.New("title cannot be empty")
 	}
-	for _, char := range title {
+	for _, char := range scene.Title {
 		if unicode.IsControl(char) {
 			return errors.New("title cannot contain control characters")
 		}
 	}
-	if utf8.RuneCountInString(title) > MaxTitleRunes {
+	if utf8.RuneCountInString(scene.Title) > MaxTitleRunes {
 		return fmt.Errorf("title must be %d characters or fewer", MaxTitleRunes)
 	}
 	accent := strings.ToUpper(scene.Accent)

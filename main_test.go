@@ -1,0 +1,29 @@
+package main
+
+import (
+	"net/http/httptest"
+	"paperdesk/internal/paperdesk"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Exercise the production embedded assets and same handler constructed by main,
+// without binding a socket or running a browser.
+func TestEmbeddedEditorEntryPoint(t *testing.T) {
+	store, err := paperdesk.OpenWorkspace(filepath.Join(t.TempDir(), "workspace.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := paperdesk.NewHandler(webFiles, store)
+	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/app.js", "/api/workspace"}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":2"}} {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest("GET", route.path, nil))
+		if w.Code != 200 || !strings.Contains(w.Body.String(), route.fragment) {
+			t.Errorf("%s: status %d, missing %q", route.path, w.Code, route.fragment)
+		}
+		if strings.HasSuffix(route.path, ".mjs") && !strings.Contains(w.Header().Get("Content-Type"), "javascript") {
+			t.Errorf("%s has unexpected MIME type %s", route.path, w.Header().Get("Content-Type"))
+		}
+	}
+}

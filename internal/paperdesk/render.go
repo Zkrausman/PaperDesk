@@ -40,6 +40,10 @@ func renderAgenda(b *strings.Builder, scene Scene) {
 	fmt.Fprintf(b, `<text x="35" y="79" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.8" fill="%s">MONDAY · 23 NOVEMBER</text>`, scene.Accent)
 	fmt.Fprintf(b, `<text x="33" y="122" font-family="Georgia,serif" font-size="%d" font-weight="700" fill="%s">%s</text>`, titleFontSize(scene.Title), black, html.EscapeString(scene.Title))
 	b.WriteString(`<text x="35" y="145" font-family="Arial,sans-serif" font-size="12" fill="#20201E" opacity=".75">A small daily dashboard, drawn for slow color e-paper.</text>`)
+	if scene.Template != "" {
+		renderTemplate(b, scene)
+		return
+	}
 	widgets := make(map[string]bool, len(scene.Widgets))
 	for _, widget := range scene.Widgets {
 		widgets[widget] = true

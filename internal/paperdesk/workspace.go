@@ -1,0 +1,180 @@
+package paperdesk
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sync"
+)
+
+const WorkspaceVersion = 2
+const MaxWorkspaceBytes = 64 << 10
+
+// Workspace is the editable part of the E1002 profile. The hardware profile
+// remains server-owned and never comes from an editable document.
+type Workspace struct {
+	Version  int           `json:"version"`
+	Revision uint64        `json:"revision"`
+	Scenes   []Scene       `json:"scenes"`
+	Rotation RotationModel `json:"rotation"`
+}
+
+func DefaultWorkspace() Workspace {
+	c := DefaultConfig()
+	return Workspace{WorkspaceVersion, 0, c.Scenes, c.Rotation}
+}
+
+func ValidateWorkspace(w Workspace) error {
+	if w.Version != WorkspaceVersion {
+		return fmt.Errorf("unsupported workspace version %d", w.Version)
+	}
+	if len(w.Scenes) < 1 || len(w.Scenes) > 8 {
+		return errors.New("workspace needs 1–8 pages")
+	}
+	ids := map[string]bool{}
+	for _, scene := range w.Scenes {
+		if err := ValidateScene(scene); err != nil {
+			return fmt.Errorf("page %q: %w", scene.ID, err)
+		}
+		if ids[scene.ID] {
+			return fmt.Errorf("duplicate page %q", scene.ID)
+		}
+		ids[scene.ID] = true
+	}
+	if len(w.Rotation.PageIDs) != len(w.Scenes) {
+		return errors.New("rotation must include every page exactly once")
+	}
+	return ValidateRotation(w.Rotation, w.Scenes)
+}
+
+// DecodeWorkspace explicitly migrates the pre-template document format; newer
+// versions are rejected rather than silently overwritten.
+func DecodeWorkspace(r io.Reader) (Workspace, error) {
+	var w Workspace
+	data, err := io.ReadAll(io.LimitReader(r, MaxWorkspaceBytes+1))
+	if err != nil {
+		return w, err
+	}
+	if len(data) > MaxWorkspaceBytes {
+		return w, errors.New("workspace exceeds 64 KiB")
+	}
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&w); err != nil {
+		return w, err
+	}
+	var extra any
+	if d.Decode(&extra) != io.EOF {
+		return w, errors.New("workspace must contain one JSON value")
+	}
+	if w.Version == 1 {
+		w.Version = WorkspaceVersion
+		for i := range w.Scenes {
+			w.Scenes[i].Template = ""
+		}
+		w.Rotation.Enabled = false
+	}
+	return w, ValidateWorkspace(w)
+}
+
+var ErrRevisionConflict = errors.New("workspace changed; reload the saved workspace before saving")
+
+type WorkspaceStore struct {
+	mu      sync.Mutex
+	path    string
+	current Workspace
+}
+
+func OpenWorkspace(path string) (*WorkspaceStore, error) {
+	if path == "" {
+		return nil, errors.New("workspace path is required")
+	}
+	s := &WorkspaceStore{path: path, current: DefaultWorkspace()}
+	f, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return s, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	s.current, err = DecodeWorkspace(f)
+	if err != nil {
+		return nil, fmt.Errorf("load %s: %w", path, err)
+	}
+	return s, nil
+}
+
+func (s *WorkspaceStore) Get() Workspace {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return cloneWorkspace(s.current)
+}
+func cloneWorkspace(w Workspace) Workspace {
+	w.Scenes = append([]Scene(nil), w.Scenes...)
+	for i := range w.Scenes {
+		w.Scenes[i].Widgets = append([]string(nil), w.Scenes[i].Widgets...)
+	}
+	w.Rotation.PageIDs = append([]string(nil), w.Rotation.PageIDs...)
+	return w
+}
+
+func (s *WorkspaceStore) Save(w Workspace) (Workspace, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := ValidateWorkspace(w); err != nil {
+		return Workspace{}, err
+	}
+	if w.Revision != s.current.Revision {
+		return Workspace{}, ErrRevisionConflict
+	}
+	if w.Revision == ^uint64(0) {
+		return Workspace{}, errors.New("workspace revision exhausted")
+	}
+	w.Revision++
+	data, err := json.MarshalIndent(w, "", "  ")
+	if err != nil {
+		return Workspace{}, err
+	}
+	data = append(data, '\n')
+	if len(data) > MaxWorkspaceBytes {
+		return Workspace{}, errors.New("workspace exceeds 64 KiB")
+	}
+	dir := filepath.Dir(s.path)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return Workspace{}, err
+	}
+	f, err := os.CreateTemp(dir, ".workspace-*")
+	if err != nil {
+		return Workspace{}, err
+	}
+	defer os.Remove(f.Name())
+	defer f.Close()
+	if _, err = f.Write(data); err != nil {
+		return Workspace{}, err
+	}
+	if err = f.Sync(); err != nil {
+		return Workspace{}, err
+	}
+	if err = f.Close(); err != nil {
+		return Workspace{}, err
+	}
+	if err = os.Rename(f.Name(), s.path); err != nil {
+		return Workspace{}, err
+	}
+	// Rename is the commit point. Keep memory consistent even if directory sync fails.
+	s.current = cloneWorkspace(w)
+	folder, err := os.Open(dir)
+	if err == nil {
+		err = folder.Sync()
+		_ = folder.Close()
+	}
+	if err != nil {
+		return Workspace{}, fmt.Errorf("workspace renamed but directory sync failed: %w", err)
+	}
+	return cloneWorkspace(w), nil
+}

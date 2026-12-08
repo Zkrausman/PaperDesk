@@ -11,11 +11,36 @@ import (
 
 const maxJSONBody = 64 << 10
 
-func NewHandler(embedded fs.FS) http.Handler {
+func NewHandler(embedded fs.FS, stores ...*WorkspaceStore) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/config", handleConfig)
 	mux.HandleFunc("POST /api/render", handleRender)
 	mux.HandleFunc("POST /api/setup-simulation", handleSetupSimulation)
+	if len(stores) > 0 && stores[0] != nil {
+		store := stores[0]
+		mux.HandleFunc("GET /api/workspace", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, store.Get()) })
+		mux.HandleFunc("PUT /api/workspace", func(w http.ResponseWriter, r *http.Request) {
+			var doc Workspace
+			if err := decodeJSON(w, r, &doc); err != nil {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			if err := ValidateWorkspace(doc); err != nil {
+				writeError(w, http.StatusUnprocessableEntity, err.Error())
+				return
+			}
+			saved, err := store.Save(doc)
+			if errors.Is(err, ErrRevisionConflict) {
+				writeError(w, http.StatusConflict, err.Error())
+				return
+			}
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, "workspace could not be saved: "+err.Error())
+				return
+			}
+			writeJSON(w, http.StatusOK, saved)
+		})
+	}
 	web, err := fs.Sub(embedded, "web")
 	if err != nil {
 		panic(err)
@@ -57,6 +82,7 @@ func handleRender(w http.ResponseWriter, r *http.Request) {
 func handleSetupSimulation(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		SceneID string `json:"sceneId"`
+		Scene   *Scene `json:"scene,omitempty"`
 	}
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -70,8 +96,15 @@ func handleSetupSimulation(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
+	if req.Scene != nil {
+		found = req.Scene.ID == req.SceneID
+		if found {
+			_, err := RenderSVG(*req.Scene)
+			found = err == nil
+		}
+	}
 	if !found {
-		writeError(w, http.StatusUnprocessableEntity, "unknown page for setup simulation")
+		writeError(w, http.StatusUnprocessableEntity, "invalid page for setup simulation")
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {
@@ -80,7 +113,7 @@ func handleSetupSimulation(w http.ResponseWriter, r *http.Request) {
 	}{
 		Steps: []string{
 			"Local E1002 profile selected: 800 × 480, six-color palette.",
-			"Scene validated and rendered to a downloadable preview frame.",
+			"Scene validated; the local renderer supports a downloadable preview frame.",
 			"Refresh policy checked: full-frame only; device refreshes are serialized.",
 			"Physical flashing skipped: no device or USB connection is present in this simulator.",
 		},

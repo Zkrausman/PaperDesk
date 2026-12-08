@@ -1,4 +1,6 @@
-import { HEIGHT, PALETTE, WIDTH, quantizeRGBA } from "/quantize.mjs";
+import { HEIGHT, WIDTH, quantizeRGBA } from "/quantize.mjs";
+
+import { pageAtElapsed } from "/rotation.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const titleInput = $("#page-title");
@@ -15,6 +17,82 @@ let activeId = "agenda";
 let renderVersion = 0;
 let imageURL = "";
 let toastTimer;
+let workspace;
+let dirty = false;
+let saving = false;
+let rotationTimer;
+let anchor = 0;
+let anchorIndex = 0;
+let frameReady = false;
+function changed() { dirty = true; frameReady = false; $("#save-status").textContent = "Unsaved changes"; }
+function markSettingsChanged() { dirty = true; $("#save-status").textContent = "Unsaved changes"; }
+function setRotationRunning(running) {
+  clearInterval(rotationTimer); rotationTimer = undefined;
+  $("#rotation-toggle").textContent = running ? "Pause" : "Start";
+  $("#rotation-toggle").disabled = !config.rotation.enabled;
+  if (!running || !config.rotation.enabled) return;
+  anchor = performance.now(); anchorIndex = config.rotation.pageIds.indexOf(activeId);
+  rotationTimer = setInterval(() => {
+    const id = pageAtElapsed(config.rotation, Math.max(0, performance.now()-anchor), anchorIndex);
+    if (id !== activeId) selectPage(id, false);
+  }, 1000);
+}
+function restartRotation() { if (rotationTimer !== undefined) setRotationRunning(true); }
+function paintLayout(scene) {
+  const slots = $("#layout-slots"); slots.replaceChildren();
+  $("#template").value = scene.template || "";
+  $("#template").disabled = scene.kind !== "agenda";
+  slots.dataset.layout = scene.template || "original"; slots.dataset.count = String(scene.widgets.length);
+  if (scene.kind !== "agenda") { slots.textContent = "Full-page postcards"; return; }
+  const names = {agenda:"Agenda", calendar:"Calendar", gallery:"Gallery"};
+  function move(from,to) {
+    if (from === to || from < 0 || to < 0 || from >= scene.widgets.length || to >= scene.widgets.length) return;
+    const [widget] = scene.widgets.splice(from,1); scene.widgets.splice(to,0,widget);
+    if (!scene.template) scene.template = "classic";
+    changed(); paintLayout(scene); requestRender();
+  }
+  scene.widgets.forEach((widget,index) => {
+    const row = document.createElement("div"); row.className="layout-slot"; row.draggable=true;
+    row.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",String(index));});
+    row.addEventListener("dragover",e=>e.preventDefault());
+    row.addEventListener("drop",e=>{e.preventDefault(); const raw=e.dataTransfer.getData("text/plain"); if (/^[0-2]$/.test(raw)) move(Number(raw),index);});
+    const label=document.createElement("span"); label.textContent=`${index+1}. ${names[widget]}`; row.append(label);
+    const controls=document.createElement("span");
+    for (const [direction,glyph] of [[-1,"↑"],[1,"↓"]]) {const button=document.createElement("button"); button.type="button"; button.textContent=glyph; button.disabled=index+direction<0 || index+direction>=scene.widgets.length; button.setAttribute("aria-label",`Move ${names[widget]} ${direction<0?"earlier":"later"}`); button.addEventListener("click",()=>move(index,index+direction)); controls.append(button);}
+    row.append(controls);slots.append(row);
+  });
+}
+async function saveWorkspace() {
+  if (saving || !workspace) return;
+  const doc={...workspace,scenes:structuredClone(scenes),rotation:structuredClone(config.rotation)};
+  saving=true; $("#save-workspace").disabled=true;
+  try {
+    const response=await fetch("/api/workspace",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(doc)});
+    const result=await response.json(); if (!response.ok) throw new Error(result.error);
+    workspace=result;
+    dirty=JSON.stringify(scenes)!==JSON.stringify(doc.scenes)||JSON.stringify(config.rotation)!==JSON.stringify(doc.rotation);
+    $("#save-status").textContent=dirty?"Unsaved changes":"Saved locally";
+  } catch(error) { $("#save-status").textContent="Save failed"; announce(error.message); }
+  finally {saving=false;$("#save-workspace").disabled=false;}
+}
+function addPage(kind) {
+  if (scenes.length>=8) { announce("A workspace supports up to eight pages."); return; }
+  let n=1; while(scenes.some(s=>s.id===`${kind}-${n}`)) n++;
+  const id=`${kind}-${n}`; const page={id,kind,title:kind==="agenda"?"New dashboard":"New gallery",accent:"#39769B",widgets:kind==="agenda"?["agenda","calendar","gallery"]:["gallery"]};
+  if (kind==="agenda") page.template="classic";
+  scenes.push(page); config.rotation.pageIds.push(id); changed(); selectPage(id); paintPages();
+}
+function removePage() {
+  if (scenes.length<=1) {announce("Keep at least one page.");return;}
+  scenes=scenes.filter(s=>s.id!==activeId); config.rotation.pageIds=config.rotation.pageIds.filter(id=>id!==activeId); changed(); selectPage(config.rotation.pageIds[0]);
+}
+function movePage(direction) {
+  const ids=config.rotation.pageIds; const index=ids.indexOf(activeId), next=index+direction;
+  if(next<0||next>=ids.length)return;
+  [ids[index],ids[next]]=[ids[next],ids[index]]; markSettingsChanged(); paintPages(); restartRotation();
+}
+window.addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();event.returnValue="";}});
+
 
 function announce(message) {
   toast.textContent = message;
@@ -29,7 +107,9 @@ function activeScene() {
 
 function paintPages() {
   pageList.replaceChildren();
-  for (const scene of scenes) {
+  $("#page-count").textContent = String(scenes.length).padStart(2,"0");
+  for (const id of config.rotation.pageIds) {
+    const scene=scenes.find(s=>s.id===id);
     const button = document.createElement("button");
     button.type = "button";
     button.className = "page-card";
@@ -70,6 +150,7 @@ function paintSwatches(scene) {
     button.addEventListener("click", () => {
       const current = activeScene();
       current.accent = ink.hex;
+      changed();
       paintSwatches(current);
       paintPages();
       requestRender();
@@ -91,7 +172,7 @@ function paintWidgets(scene) {
     const input = document.createElement("input");
     input.type = "checkbox";
     input.checked = scene.widgets.includes(id);
-    input.disabled = scene.kind === "gallery" && id !== "gallery";
+    input.disabled = scene.kind === "gallery";
     if (input.disabled) wrapper.classList.add("disabled");
     input.setAttribute("aria-label", `${label} widget`);
     input.addEventListener("change", () => {
@@ -100,11 +181,12 @@ function paintWidgets(scene) {
       if (input.checked) next.add(id);
       else next.delete(id);
       if (next.size === 0) {
-        input.checked = false;
+        input.checked = true;
         announce("Keep at least one widget on the page.");
         return;
       }
-      selected.widgets = labels.map(([key]) => key).filter((key) => next.has(key));
+      selected.widgets = [...next];
+      changed(); paintLayout(selected);
       paintPages();
       requestRender();
     });
@@ -115,12 +197,13 @@ function paintWidgets(scene) {
   }
 }
 
-function selectPage(id) {
+function selectPage(id, reset = true) {
   if (!scenes.some((scene) => scene.id === id)) return;
   activeId = id;
   syncEditor();
   requestRender();
   simPanel.hidden = true;
+  if(reset) restartRotation();
 }
 
 function syncEditor() {
@@ -131,10 +214,12 @@ function syncEditor() {
   paintPages();
   paintSwatches(scene);
   paintWidgets(scene);
+  paintLayout(scene);
 }
 
 async function requestRender() {
   const version = ++renderVersion;
+  frameReady=false;
   const scene = structuredClone(activeScene());
   if (!scene || scene.title.trim() === "") {
     announce("Add a page title to render this frame.");
@@ -157,6 +242,7 @@ async function requestRender() {
     imageURL = nextURL;
     frame.onload = () => {
       if (previousURL) URL.revokeObjectURL(previousURL);
+      if(version===renderVersion) frameReady=true;
     };
     frame.onerror = () => announce("The preview image could not be opened.");
     frame.src = nextURL;
@@ -178,11 +264,12 @@ function quantizerPalette() {
 }
 
 async function downloadFrame() {
-  if (!imageURL || !frame.complete) {
+  if (!imageURL || !frameReady || !frame.complete) {
     announce("Wait for the preview frame to finish rendering.");
     return;
   }
   try {
+    const pageId=activeId;
     const source = new Image();
     source.src = imageURL;
     await source.decode();
@@ -198,7 +285,7 @@ async function downloadFrame() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `paperdesk-${activeScene().id}-800x480.png`;
+    link.download = `paperdesk-${pageId}-800x480.png`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
     announce("Downloaded an exact-size, six-color PNG.");
@@ -208,11 +295,12 @@ async function downloadFrame() {
 }
 
 async function runSetupSimulator() {
+  if (!workspace) return;
   try {
     const response = await fetch("/api/setup-simulation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sceneId: activeId }),
+      body: JSON.stringify({ sceneId: activeId, scene: activeScene() }),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Setup simulation failed.");
@@ -239,8 +327,16 @@ function setActiveIndex(index) {
 async function start() {
   try {
     const response = await fetch("/api/config", { cache: "no-store" });
+    if (!response.ok) throw new Error("Device profile unavailable");
     config = await response.json();
-    scenes = structuredClone(config.scenes);
+    const saved=await fetch("/api/workspace",{cache:"no-store"});
+    if(!saved.ok) throw new Error("Workspace unavailable");
+    workspace=await saved.json();
+    scenes=structuredClone(workspace.scenes); config.rotation=structuredClone(workspace.rotation);
+    activeId=config.rotation.pageIds[0];
+    $("#save-status").textContent=workspace.revision?"Saved locally":"Default workspace · save to keep";
+    $("#rotation-enabled").checked=config.rotation.enabled;
+    setRotationRunning(config.rotation.enabled);
     $("#page-count").textContent = String(scenes.length).padStart(2, "0");
     $("#interval").value = String(config.rotation.intervalMinutes);
     const strip = $("#palette-strip");
@@ -260,7 +356,10 @@ async function start() {
 
 titleInput.addEventListener("input", () => {
   const scene = activeScene();
+  if (!scene) return;
   scene.title = titleInput.value;
+  changed();
+  ++renderVersion;
   paintPages();
   clearTimeout(titleInput.renderTimer);
   titleInput.renderTimer = setTimeout(requestRender, 180);
@@ -270,18 +369,30 @@ $("#download").addEventListener("click", downloadFrame);
 $("#setup-open").addEventListener("click", runSetupSimulator);
 $("#sim-close").addEventListener("click", () => { simPanel.hidden = true; });
 $("#advance").addEventListener("click", () => {
+  if (!workspace) return;
   const ids = config.rotation.pageIds;
   setActiveIndex((ids.indexOf(activeId) + 1) % ids.length);
 });
 $("#interval").addEventListener("change", (event) => {
   const interval = Number(event.target.value);
-  if (interval < config.rotation.minimumIntervalMinutes) {
+  if (!workspace) return;
+  if (!Number.isInteger(interval) || interval < config.rotation.minimumIntervalMinutes || interval > 1440) {
     event.target.value = String(config.rotation.intervalMinutes);
-    announce(`Page rotation cannot be faster than ${config.rotation.minimumIntervalMinutes} minutes.`);
+    announce(`Choose a whole number of minutes from ${config.rotation.minimumIntervalMinutes} through 1440.`);
     return;
   }
   config.rotation.intervalMinutes = interval;
-  announce(`Rotation model set to every ${interval} minutes. Preview advances manually.`);
+  markSettingsChanged(); restartRotation();
+  announce(`Rotation model set to every ${interval} minutes. Preview follows the rotation setting.`);
 });
 
+$("#save-workspace").addEventListener("click",saveWorkspace);
+$("#new-agenda").addEventListener("click",()=>{if(workspace)addPage("agenda");});
+$("#new-gallery").addEventListener("click",()=>{if(workspace)addPage("gallery");});
+$("#delete-page").addEventListener("click",()=>{if(workspace)removePage();});
+$("#move-page-up").addEventListener("click",()=>{if(workspace)movePage(-1);});
+$("#move-page-down").addEventListener("click",()=>{if(workspace)movePage(1);});
+$("#template").addEventListener("change",e=>{if(!workspace)return; const scene=activeScene(); scene.template=e.target.value; changed(); paintLayout(scene); requestRender();});
+$("#rotation-enabled").addEventListener("change",e=>{if(!workspace)return; config.rotation.enabled=e.target.checked; markSettingsChanged(); setRotationRunning(config.rotation.enabled);});
+$("#rotation-toggle").addEventListener("click",()=>{if(workspace)setRotationRunning(rotationTimer===undefined);});
 start();

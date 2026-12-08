@@ -30,6 +30,7 @@
           <section class="pages-section" aria-labelledby="pages-label">
             <div class="section-label" id="pages-label">PAGES <span id="page-count">02</span></div>
             <div class="page-list" id="page-list"></div>
+            <div class="m2-actions"><button class="quiet-button" id="new-agenda">+ Dashboard</button><button class="quiet-button" id="new-gallery">+ Gallery</button></div>
           </section>
 
           <section class="edit-section" aria-labelledby="edit-label">
@@ -42,6 +43,10 @@
 
             <div class="field-row widget-heading"><span class="field-label">Widgets</span><span class="subtle-label">SYNTHETIC DATA</span></div>
             <div class="widget-list" id="widget-list"></div>
+            <label class="field-label interval-label" for="template">Layout template</label>
+            <select class="select-input" id="template"><option value="">Original positions</option><option value="classic">Feature left</option><option value="mirror">Feature right</option><option value="columns">Equal columns</option></select>
+            <div class="field-label interval-label">Widget placement · drag or move</div><div id="layout-slots" class="layout-slots"></div>
+            <div class="m2-actions"><button class="quiet-button" id="delete-page">Remove page</button></div>
           </section>
 
           <section class="rotation-card" aria-labelledby="rotation-label">
@@ -49,16 +54,14 @@
               <div><div class="section-label" id="rotation-label">PAGE ROTATION</div><div class="rotation-note">A schedule model, with no clock.</div></div>
               <span class="rotation-icon" aria-hidden="true">↻</span>
             </div>
-            <label for="interval" class="field-label interval-label">Preview interval</label>
-            <select id="interval" class="select-input">
-              <option value="15">Every 15 minutes</option>
-              <option value="30" selected>Every 30 minutes</option>
-              <option value="60">Every hour</option>
-            </select>
+            <label for="interval" class="field-label interval-label">Preview interval (minutes)</label>
+            <input id="interval" class="select-input" type="number" min="5" max="1440" step="1" value="30" aria-label="Rotation interval in minutes">
+            <div class="m2-actions"><button class="quiet-button" id="move-page-up">↑ Earlier</button><button class="quiet-button" id="move-page-down">↓ Later</button></div>
+            <div class="m2-actions"><label><input type="checkbox" id="rotation-enabled"> Enable rotation preview</label><button class="quiet-button" id="rotation-toggle">Start</button></div>
             <div class="rotation-foot"><span class="safe-mark">✓</span> Full refresh only · ≥5 min floor</div>
           </section>
 
-          <div class="sidebar-footer"><span class="footer-lock" aria-hidden="true">▣</span> Saved in this browser session <span class="not-yet">· persistence in M2</span></div>
+          <div class="sidebar-footer"><span class="footer-lock" aria-hidden="true">▣</span> <span id="save-status">Loading workspace…</span> <button class="quiet-button" id="save-workspace">Save</button></div>
         </aside>
 
         <section class="preview-area" aria-label="Display preview">
@@ -103,7 +106,7 @@
           <div class="toast" id="toast" role="status" aria-live="polite"></div>
         </section>
       </main>
-      <footer class="app-footer"><span>PAPERDESK <b>·</b> M1 PROTOTYPE</span><span>LOCAL ONLY <b>·</b> NO CALENDAR OR ACCOUNT DATA</span></footer>
+      <footer class="app-footer"><span>PAPERDESK <b>·</b> M2 STUDIO</span><span>LOCAL ONLY <b>·</b> NO CALENDAR OR ACCOUNT DATA</span></footer>
     </div>
   </body>
 </html>
