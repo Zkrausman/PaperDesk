@@ -1,4 +1,4 @@
-//go:build !linux
+//go:build !linux && !windows
 
 package paperdesk
 
@@ -14,3 +14,6 @@ const safeRegularSubscriptionSupported = false
 func readRegularBounded(_ *os.Root, _ string, _ int) ([]byte, error) {
 	return nil, errors.New("safe local file reading is unavailable on this platform")
 }
+
+func validateSubscriptionPath(_ string) error   { return nil }
+func validateSubscriptionRoot(_ *os.Root) error { return nil }

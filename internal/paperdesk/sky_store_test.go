@@ -71,7 +71,7 @@ func TestSkySettingsDSTAndCacheSeparation(t *testing.T) {
 	}
 	for _, f := range []string{"sky-settings.json", "sky-ephemeris.json"} {
 		i, e := os.Stat(filepath.Join(root, f))
-		if e != nil || i.Mode().Perm() != 0600 {
+		if e != nil || !privateTestMode(i) {
 			t.Fatal(i, e)
 		}
 	}

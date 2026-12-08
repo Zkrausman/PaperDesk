@@ -1,0 +1,43 @@
+name: PaperDesk host acceptance
+# Manual dispatch avoids surprise private-repository Actions usage. No release
+# upload, secrets, network-provider requests, or hardware flashing.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      GOTOOLCHAIN: local
+      GOPROXY: 'off'
+      GOSUMDB: 'off'
+      CGO_ENABLED: '0'
+      GOAMD64: v1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: '1.26.8'
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24.21.0'
+          package-manager-cache: false
+      - run: go test -count=1 ./...
+      - run: go vet ./...
+      - run: go build -mod=readonly -trimpath -buildvcs=false ./...
+      - run: node --test
+      - run: node --check web/app.js
+      - name: Linux race tests
+        if: runner.os == 'Linux'
+        env:
+          CGO_ENABLED: '1'
+        run: go test -race -count=1 ./...

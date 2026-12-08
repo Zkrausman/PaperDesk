@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"sync"
 )
 
@@ -173,37 +172,16 @@ func (s *WorkspaceStore) Save(w Workspace) (Workspace, error) {
 	if len(data) > MaxWorkspaceBytes {
 		return Workspace{}, errors.New("workspace exceeds 64 KiB")
 	}
-	dir := filepath.Dir(s.path)
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return Workspace{}, err
-	}
-	f, err := os.CreateTemp(dir, ".workspace-*")
-	if err != nil {
-		return Workspace{}, err
-	}
-	defer os.Remove(f.Name())
-	defer f.Close()
-	if _, err = f.Write(data); err != nil {
-		return Workspace{}, err
-	}
-	if err = f.Sync(); err != nil {
-		return Workspace{}, err
-	}
-	if err = f.Close(); err != nil {
-		return Workspace{}, err
-	}
-	if err = os.Rename(f.Name(), s.path); err != nil {
-		return Workspace{}, err
-	}
-	// Rename is the commit point. Keep memory consistent even if directory sync fails.
-	s.current = cloneWorkspace(w)
-	folder, err := os.Open(dir)
-	if err == nil {
-		err = folder.Sync()
-		_ = folder.Close()
+	committed, err := atomicWrite(s.path, data, ".workspace-*")
+	if committed {
+		s.current = cloneWorkspace(w)
 	}
 	if err != nil {
-		return Workspace{}, fmt.Errorf("workspace renamed but directory sync failed: %w", err)
+		if committed {
+			return Workspace{}, fmt.Errorf("workspace replaced but directory sync failed: %w", err)
+		}
+		return Workspace{}, err
 	}
+
 	return cloneWorkspace(w), nil
 }

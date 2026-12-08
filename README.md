@@ -1,6 +1,6 @@
 # PaperDesk
 
-PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. The original editor is offline; M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files. M4 adds a checksummed device frame format, an isolated read-only LAN feed, and compiled ESP32-S3 firmware with host-tested cache, retry and refresh policy. M5 adds conservative daily maintenance refresh and an explicit all-white storage-clear workflow. M6 adds a periodically verified, read-only subscription to one explicitly selected local ICS file. M7 changes fresh workspaces to office-first weather and ambient art; the calendar is optional. M8 adds daily procedural art, M9 adds local approximate astronomy, and M10 adds a curated offline personal museum. M11 adds a shared private office location and an opt-in public NWS forecast. M12 adds the real location/time-specific Tonight’s Sky chart. M13 adds a dedicated six-ink Theme Studio.
+PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. The original editor is offline; M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files. M4 adds a checksummed device frame format, an isolated read-only LAN feed, and compiled ESP32-S3 firmware with host-tested cache, retry and refresh policy. M5 adds conservative daily maintenance refresh and an explicit all-white storage-clear workflow. M6 adds a periodically verified, read-only subscription to one explicitly selected local ICS file. M7 changes fresh workspaces to office-first weather and ambient art; the calendar is optional. M8 adds daily procedural art, M9 adds local approximate astronomy, and M10 adds a curated offline personal museum. M11 adds a shared private office location and an opt-in public NWS forecast. M12 adds the real location/time-specific Tonight’s Sky chart. M13 adds a dedicated six-ink Theme Studio. M14 prepares reproducible Linux and Windows x64 host packages.
 
 ## Run locally
 
@@ -26,7 +26,7 @@ The editor listens only on loopback; private profile and data must not be expose
 - The SVG frame is generated locally, then PNG export rasterizes it to exactly 800×480 and maps every output pixel to one of six palette colors. The palette values are preview inks; physical pigment calibration still needs hardware.
 - Fresh office workspaces contain weather (initially unavailable), ambient art, daily art, astronomy (initially unconfigured), and the personal museum. Optional agenda, calendar, and postcard examples are synthetic. Imported local files are optional; PaperDesk never reads a live calendar or account.
 - `Next page` advances the rotation manually. Enable rotation preview to advance automatically in the open browser, using elapsed monotonic time. It starts from the selected page and skips missed slots; manual selection resets the interval. A five-minute minimum and 24-hour maximum apply. There is no clock widget or background page scheduler; device refresh scheduling is separate.
-- The setup simulator validates a local profile and scene, then explicitly skips USB communication and firmware flashing. There is no physical device connection in M1–M11 verification.
+- The setup simulator validates a local profile and scene, then explicitly skips USB communication and firmware flashing. There is no physical device connection in M1–M14 verification.
 - The refresh model is full-screen only. A single refresh runs at a time; requests received while it is busy coalesce to one latest-frame request. M4 includes a firmware adapter and host-simulated refresh policy. M5 refreshes the last verified frame at a 24-hour elapsed maintenance boundary, even offline, while respecting cooldown and fault handling. Actual panel behavior remains unverified.
 
 ## M2 workspace and editor
@@ -34,7 +34,7 @@ The editor listens only on loopback; private profile and data must not be expose
 - Add or remove up to eight dashboard/gallery pages. The page list is the rotation order; move the selected page earlier or later. Keep at least one page.
 - The original M1 layout preserves its fixed widget positions. Feature left, Feature right and Equal columns assign visible widgets to non-overlapping positions. Drag the widget slots or use their move buttons to change order; focus and side slots adapt card content for readability. Galleries retain the full-page postcard template until photos are selected.
 - Click **Save** to write the current document. Unsaved edits stay in memory, and leaving with unsaved changes prompts a browser confirmation. Rotation enablement, interval, ordering, titles, colors and placement persist on save.
-- Local workspace path defaults to `.paperdesk/workspace.json` (ignored by Git). To choose another file: `go run . -workspace /path/to/workspace.json`. Run one server per workspace file. The document has a version and revision; obsolete version 1 documents migrate through version 2 to version 3 on load, preserving original layouts and defaulting timed rotation to disabled. Version 2 documents migrate to version 3 with local content disabled until explicitly selected. Version 3 migrates to version 4 without changing saved pages, settings, or rotation; version 4 migrates to version 5 with original display colors and no custom themes, preserving the existing pages. Invalid or unknown versions fail startup without overwriting the file. Existing valid files are replaced atomically using a same-directory temporary file, file sync, rename and directory sync. Stale browser saves in the same server instance return a conflict rather than overwriting a newer edit; reload before saving again. No account, network services, or imported personal data are required.
+- Local workspace defaults to `PaperDesk/workspace.json` inside Go’s per-user configuration directory (Linux XDG configuration or Windows AppData). If a legacy cwd-relative `.paperdesk/workspace.json` exists and the newer path does not, it is used in place without automatic moving or overwriting. To choose another file: `go run . -workspace /path/to/workspace.json`. Run one server per workspace file. The document has a version and revision; obsolete version 1 documents migrate through version 2 to version 3 on load, preserving original layouts and defaulting timed rotation to disabled. Version 2 documents migrate to version 3 with local content disabled until explicitly selected. Version 3 migrates to version 4 without changing saved pages, settings, or rotation; version 4 migrates to version 5 with original display colors and no custom themes, preserving the existing pages. Invalid or unknown versions fail startup without overwriting the file. Existing valid files are replaced using a flushed same-directory temporary file, then Linux rename + directory sync or Windows write-through replacement; see M14 for platform limits. Stale browser saves in the same server instance return a conflict rather than overwriting a newer edit; reload before saving again. No account, network services, or imported personal data are required.
 - Setup opens the simulator against the active editable scene, including unsaved local templates. Flashing remains skipped.
 
 ## M3 local content
@@ -55,9 +55,9 @@ The editor listens only on loopback; private profile and data must not be expose
 
 ### Local storage
 
-Imported files are stored separately from the Git repository, under `PaperDesk/imports` in Go's user configuration directory (Linux typically `~/.config/PaperDesk/imports`). Use `go run . -data /path/to/private/imports` for a different directory. Files are created only on explicit import or an explicitly configured subscription, with private directory/file permissions and atomic writes. The original bytes are retained locally (including existing image metadata and ICS fields that the UI does not display). The workspace contains only selected photo digests and display settings, not imported file contents. There is one manual snapshot and at most one saved subscription per data directory; pages use the active mode. Unselect photos to remove them from a page; bulk deletion of originals is not implemented. Use a single server per data directory. Do not bind PaperDesk to a public network: it has no authentication.
+Imported files are stored separately from the Git repository, under `PaperDesk/imports` in Go's user configuration directory (Linux typically `~/.config/PaperDesk/imports`). Use `go run . -data /path/to/private/imports` for a different directory. Files are created only on explicit import or an explicitly configured subscription, with private directory/file permissions and atomic writes (Unix modes; Windows relies on the inherited ACL of your private per-user configuration directory). The original bytes are retained locally (including existing image metadata and ICS fields that the UI does not display). The workspace contains only selected photo digests and display settings, not imported file contents. There is one manual snapshot and at most one saved subscription per data directory; pages use the active mode. Unselect photos to remove them from a page; bulk deletion of originals is not implemented. Use a single server per data directory. Do not bind PaperDesk to a public network: it has no authentication.
 
-## M6 local calendar subscription (Linux)
+## M6 local calendar subscription (Linux and Windows as of M14)
 
 Select the source yourself at startup; the browser cannot supply or change a filesystem path. Run with an existing parent directory and a local file ending in `.ics`:
 
@@ -65,14 +65,14 @@ Select the source yourself at startup; the browser cannot supply or change a fil
 go run . -calendar-ics /path/to/selected.ics -calendar-zone America/New_York -calendar-refresh 5m
 ```
 
-- An explicit IANA display zone is required. The first check is immediate; subsequent checks run while the server is running (default 5 minutes; allowed 1 minute–1 hour). The source is never changed. The Linux reader pins the selected parent directory, opens only a bounded regular file without following terminal symlinks, and rejects FIFOs, directories, files over 1 MiB and observed changes during reading. For reliable updates, have the file producer write a complete temporary file then rename it into the same directory. Restart PaperDesk to select a different path or to follow a replaced parent directory.
+- An explicit IANA display zone is required. The first check is immediate; subsequent checks run while the server is running (default 5 minutes; allowed 1 minute–1 hour). The source is never changed. The reader pins the selected parent directory, opens only a bounded regular file without following terminal links, and rejects nonregular entries, files over 1 MiB and observed changes during reading. Linux specifically rejects FIFOs; Windows opens a single relative file handle with reparse processing disabled and rejects terminal reparse points, device names, alternate data streams, and network/UNC sources. For reliable updates, have the file producer write a complete temporary file then rename it into the same directory. Restart PaperDesk to select a different path or to follow a replaced parent directory.
 - A successful changed file replaces the **entire** prior snapshot atomically, so deleted events do not linger. Supported recurrence follows M3. A move can be represented by an EXDATE on the original series and a standalone event with a distinct UID at the new time. Detached RECURRENCE-ID exceptions, RDATE, EXRULE, and unsupported RRULE fields are rejected, not silently merged. Subscription validation also requires VERSION:2.0 and rejects duplicate nonempty VEVENT UIDs or repeated UID properties. An empty valid calendar clears the agenda. This is a bounded ICS subset, not a full RFC 5545 implementation.
 - A missing, malformed or unreadable update marks the calendar stale immediately while retaining the last verified snapshot. A failed save likewise retains the previously published in-memory snapshot. If no successful check has occurred or no snapshot exists, the editor says so. Staleness also occurs when the last successful check is at least two configured intervals old or wall time moves backwards.
 - Unchanged bytes renew successful-check freshness in memory without writing to disk or bumping the content revision. The editor checks status every minute and invalidates calendar preview frames on a content revision, stale-state change or local calendar-day change, not on an unchanged verification timestamp. The last successful check appears in editor metadata, not on a clock widget.
 - The private `calendar-subscription.json` cache stores the original ICS bytes (including any private fields), zone, content revision, last changed snapshot save time and a source identity digest. It is independent of the manual `calendar.json` snapshot. After restart, the matching source/zone's cache is loaded and immediately rechecked; if unavailable, the last saved verification time is shown explicitly rather than inventing a more recent check. A different path or zone does not inherit the old cache. The active subscription disables manual imports for that session; restart without the subscription flags to restore manual-import mode and its saved snapshot.
 - Only generic error codes and calendar metadata are sent through the status endpoint; no source path, source key, raw file or error detail is logged or exposed there. Agenda/render endpoints expose intended event titles/times on loopback, as before. Keep one server per data directory, and protect both the source file and its cache. No external provider, URL fetching, credentials or account access are involved. Automatic provider sync requires your choice of calendar provider and separate explicit authorization.
 
-The subscription does not publish to the device feed or refresh a physical panel automatically. The existing manual frame export/feed workflow remains unchanged. Other operating systems retain manual imports; the bounded subscription reader is presently Linux-only.
+The subscription does not publish to the device feed or refresh a physical panel automatically. The existing manual frame export/feed workflow remains unchanged. Linux and Windows have bounded subscription readers; the Windows implementation is cross-compiled with native execution pending. Other operating systems retain manual imports.
 
 ## M7 office-first weather and ambient art
 
@@ -105,6 +105,8 @@ Useful official references:
 - [Seeed official E-Series firmware hub (recovery and self-test reference)](https://seeed-projects.github.io/OSHW-reTerminal-Series-E-D/)
 
 ## Roadmap
+
+- **M14 — portable host release (Linux native tested; Windows cross-built):** platform paths, safe replacement/readers, reproducible x64 host archives and manual OS-matrix CI. Native Windows runtime remains unverified.
 
 - **M13 — Theme Studio (offline-tested):** six presets plus named custom roles, per-page/default inheritance, independent editor appearance, native previews and bounded theme import/export.
 
@@ -316,3 +318,39 @@ python3 tools/rasterize_samples.py samples/m13/*.svg
 ```
 
 Actual offline tests cover all native renderers with the presets; SVG dimensions/palette and protected-art ink sequence, photo/museum pixel invariance, migrated/saved theme references and revision conflicts, bounds and invalid contrast, local preview/import routes, and JavaScript selection/deletion/export/preferences. All twelve sample PNGs were independently checked at 800×480 with the six allowed preview inks. No browser click-through or native panel acceptance is claimed (permission unchanged; no physical flash).
+
+
+## M14 portable host release
+
+See [Linux and Windows host setup](docs/host-setup.md) for packaged-binary, source-build, per-user path, calendar subscription, pack and device-feed instructions. The host editor and separate feed/pack/preview helpers are pure Go, no installed Node/Go runtime needed for the prebuilt binaries. Web, museum, sky datasets and timezone data are embedded; release archives carry their source/license notices. Firmware compilation scripts remain Linux x86-64 only; they are not needed for host use.
+
+### Platform storage and subscription decisions (2026-12-08)
+
+New workspaces and private imports use Linux Go user configuration directory (XDG or `~/.config/PaperDesk`) or Windows `%APPDATA%\PaperDesk`. Existing cwd-relative workspace remains selectable in place and is chosen automatically only when the new per-user workspace is absent. Explicit `-workspace` / `-data` flags work with quoted paths and spaces/Unicode. Keep these directories private. Linux sets Unix 0600/0700 modes for new files/directories; Windows uses normal inherited per-user ACL, which Unix-style mode bits cannot confirm.
+
+A shared write helper creates and flushes the same-directory temporary file, closes it, then replaces; Linux additionally syncs the containing directory. Windows uses [MoveFileExW REPLACE_EXISTING | WRITE_THROUGH](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexw) without cross-volume copy. A locked/denied target fails rather than trying a destructive delete/recreate fallback. No claim about power-loss atomicity on every filesystem or measured Windows durability. The workspace retains its previous validated state through pre-commit failures and updates memory at the replace commit point.
+
+Windows local ICS source uses [NtCreateFile](https://learn.microsoft.com/en-us/windows/win32/api/winternl/nf-winternl-ntcreatefile) relative to the pinned parent handle, open existing / read-only / non-directory / open-reparse-point, no terminal reparse traversal; verifies a disk/regular file and identity, size and mtime before/after a bounded read. It rejects [reserved device/stream/invalid names](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file), UNC/mapped network drives, and a resolved non-local parent. Windows symlink tests require native privilege/developer-mode; other regular-file, bounds, replacement and persistence tests compile for Windows. The subscription cache and stale behavior are unchanged. Linux no-follow/nonblocking reader remains unchanged.
+
+### Reproducible host artifacts and verification
+
+Build from a clean source checkout with the already installed Go 1.26.8 toolchain (no dependencies fetched by the script):
+
+```sh
+python3 tools/build_host_release.py --verify
+```
+
+This builds Linux amd64 and Windows amd64 with `CGO_ENABLED=0`, `GOAMD64=v1`, `-trimpath -buildvcs=false -ldflags=-buildid=`, repeats builds and compares bytes, makes deterministically dated ZIPs and records SHA-256/size for every executable/archive in `.paperdesk/releases/m14/manifest.json`. The output is private/ignored, not a public release. No user-specific config or actual forecasts are included. The archives contain the host editor and frame packer, read-only device feed, office and sky preview helpers, setup instructions, attribution data and Go runtime license. No firmware binary or flash operation.
+
+Host verification commands:
+```sh
+go test -race -count=1 ./...
+go vet ./...
+go build ./...
+node --test
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go test -c -o .paperdesk/paperdesk.test.exe .
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go test -c -o .paperdesk/paperdesk-internal.test.exe ./internal/paperdesk
+```
+
+Linux native tests and executable startup/shutdown are exercised locally. Windows executable and test-binary cross-compilation are not Windows test execution. A manual GitHub Actions OS matrix (`.github/workflows/host-ci.yml`, pinned official checkout/setup actions, exact Go/Node toolchains; no upload or deployment) is ready to run when owner authorizes a private runner or CI budget. Native Windows acceptance remains pending; no real display or browser click-through is claimed, and previously declined browser permission was not retried.

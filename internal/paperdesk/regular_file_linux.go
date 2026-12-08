@@ -78,3 +78,6 @@ func readRegularBounded(root *os.Root, name string, max int) ([]byte, error) {
 	}
 	return data, nil
 }
+
+func validateSubscriptionPath(_ string) error   { return nil }
+func validateSubscriptionRoot(_ *os.Root) error { return nil }

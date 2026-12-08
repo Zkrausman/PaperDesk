@@ -58,9 +58,16 @@ func (s *CalendarStore) ConfigureSubscription(path, zone string, interval time.D
 	if e != nil {
 		return errors.New("cannot resolve selected calendar path")
 	}
+	if e := validateSubscriptionPath(absolute); e != nil {
+		return e
+	}
 	root, e := os.OpenRoot(filepath.Dir(absolute))
 	if e != nil {
 		return errors.New("cannot open selected calendar's parent directory")
+	}
+	if e := validateSubscriptionRoot(root); e != nil {
+		_ = root.Close()
+		return e
 	}
 	key := fmt.Sprintf("%x", sha256.Sum256([]byte(absolute+"\x00"+zone)))
 	sub := &localCalendarSubscription{root: root, name: filepath.Base(absolute), sourceKey: key, zone: zone, diskPath: filepath.Join(filepath.Dir(s.path), "calendar-subscription.json"), interval: interval}

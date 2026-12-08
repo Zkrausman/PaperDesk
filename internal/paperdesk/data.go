@@ -23,32 +23,35 @@ func readBounded(path string, max int) ([]byte, error) {
 	return data, nil
 }
 func atomicData(path string, data []byte) error {
+	_, e := atomicWrite(path, data, ".import-*")
+	return e
+}
+
+// atomicWrite creates and flushes a same-directory temporary file, closes
+// it, then replaces the destination. The bool reports the commit point so
+// callers can keep memory consistent even if a post-replace sync fails.
+func atomicWrite(path string, data []byte, pattern string) (bool, error) {
 	dir := filepath.Dir(path)
 	if e := os.MkdirAll(dir, 0700); e != nil {
-		return e
+		return false, e
 	}
-	f, e := os.CreateTemp(dir, ".import-*")
+	f, e := os.CreateTemp(dir, pattern)
 	if e != nil {
-		return e
+		return false, e
 	}
 	defer os.Remove(f.Name())
 	defer f.Close()
 	if _, e = f.Write(data); e != nil {
-		return e
+		return false, e
 	}
 	if e = f.Sync(); e != nil {
-		return e
+		return false, e
 	}
 	if e = f.Close(); e != nil {
-		return e
+		return false, e
 	}
-	if e = os.Rename(f.Name(), path); e != nil {
-		return e
+	if e = replacePersistedFile(f.Name(), path); e != nil {
+		return false, e
 	}
-	d, e := os.Open(dir)
-	if e != nil {
-		return e
-	}
-	defer d.Close()
-	return d.Sync()
+	return true, syncPersistedDirectory(dir)
 }

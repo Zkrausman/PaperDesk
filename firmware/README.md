@@ -14,7 +14,9 @@ Seeed's [E1002 screen life warning](https://wiki.seeedstudio.com/getting_started
 
 The [official reTerminal E-Series Firmware Hub](https://seeed-projects.github.io/OSHW-reTerminal-Series-E-D/) is the vendor reference for compatible demo/self-test and recovery workflows. Verify the selected model, availability, and recovery prerequisites before using it on a device. Seeed describes a five-second green-button clear on the factory firmware; PaperDesk does not implement that factory button action.
 
-## Compile and simulate locally
+## Compile and simulate locally (Linux x86-64 only)
+
+The pinned Arduino/ESP32 shell tooling and current compiled proof are Linux x86-64. The M14 Windows x64 **host** editor, packer and device feed are separate native programs; they do not compile or flash firmware. Windows-native USB, flashing and toolchain acceptance are not verified. See the host setup guide in the source repository.
 
 From the repository root:
 

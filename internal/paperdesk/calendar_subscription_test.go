@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || windows
 
 package paperdesk
 
@@ -11,9 +11,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -44,7 +44,7 @@ func replaceICS(t *testing.T, path string, data []byte) {
 	if e = f.Close(); e != nil {
 		t.Fatal(e)
 	}
-	if e = os.Rename(f.Name(), path); e != nil {
+	if e = replacePersistedFile(f.Name(), path); e != nil {
 		t.Fatal(e)
 	}
 }
@@ -117,7 +117,7 @@ func TestSubscriptionReplaceAndNoUnchangedWrites(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if initialInfo.Mode().Perm() != 0600 {
+	if !privateTestMode(initialInfo) {
 		t.Fatal("snapshot not private", initialInfo.Mode())
 	}
 	sourceInfo, e := os.Stat(source)
@@ -218,18 +218,21 @@ func TestSubscriptionFailuresRecoveryAndRestart(t *testing.T) {
 	other := filepath.Join(root, "different-local.ics")
 	replaceICS(t, other, before)
 	if e := os.Symlink(other, source); e != nil {
-		t.Fatal(e)
+		if runtime.GOOS != "windows" {
+			t.Fatal(e)
+		}
+		t.Log("terminal symlink test unavailable without Windows developer-mode/privilege")
+	} else {
+		verifyFailure("source-not-regular", check.Add(40*time.Minute))
+		if e = os.Remove(source); e != nil {
+			t.Fatal(e)
+		}
 	}
-	verifyFailure("source-not-regular", check.Add(40*time.Minute))
-	if e := os.Remove(source); e != nil {
-		t.Fatal(e)
-	}
-	if e := syscall.Mkfifo(source, 0600); e != nil {
-		t.Fatal(e)
-	}
-	verifyFailure("source-not-regular", check.Add(45*time.Minute))
-	if e := os.Remove(source); e != nil {
-		t.Fatal(e)
+	if makeSubscriptionFIFO(t, source) {
+		verifyFailure("source-not-regular", check.Add(45*time.Minute))
+		if e := os.Remove(source); e != nil {
+			t.Fatal(e)
+		}
 	}
 	if e := os.Mkdir(source, 0700); e != nil {
 		t.Fatal(e)
@@ -476,7 +479,16 @@ func TestSubscriptionPinsSelectedParent(t *testing.T) {
 	}
 	defer s.CloseSubscription()
 	if e := os.Rename(parent, filepath.Join(root, "old-parent")); e != nil {
-		t.Fatal(e)
+		if runtime.GOOS != "windows" {
+			t.Fatal(e)
+		}
+		// Filesystems may reject moving a live directory handle; this prevents
+		// redirection rather than weakening the pinned-root contract.
+		if st := subRefresh(t, s, subTime.Add(5*time.Minute)); st.Revision != 1 || st.Stale {
+			t.Fatal(st)
+		}
+		t.Log("Windows filesystem refused rename of pinned parent; no redirection occurred")
+		return
 	}
 	if e := os.Mkdir(parent, 0700); e != nil {
 		t.Fatal(e)

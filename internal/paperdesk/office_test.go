@@ -40,7 +40,7 @@ func TestOfficeProfileValidationPersistenceAndSharedSky(t *testing.T) {
 	}
 	path := filepath.Join(root, "office-location.json")
 	info, e := os.Stat(path)
-	if e != nil || info.Mode().Perm() != 0600 {
+	if e != nil || !privateTestMode(info) {
 		t.Fatal(info, e)
 	}
 	reopened := NewOfficeStore(root)
@@ -92,7 +92,7 @@ func TestOfficeRefreshBackoffCacheAndModeSeparation(t *testing.T) {
 	}
 	path := filepath.Join(root, "weather-nws.json")
 	before, e := os.Stat(path)
-	if e != nil || before.Mode().Perm() != 0600 {
+	if e != nil || !privateTestMode(before) {
 		t.Fatal(before, e)
 	}
 	s.Refresh(context.Background(), nwsTestTime.Add(59*time.Minute))

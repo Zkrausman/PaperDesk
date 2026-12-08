@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 	"time"
 
@@ -22,16 +21,16 @@ var webFiles embed.FS
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "local address to serve PaperDesk on")
-	workspacePath := flag.String("workspace", ".paperdesk/workspace.json", "local workspace JSON file")
-	defaultData := ""
-	if dir, err := os.UserConfigDir(); err == nil {
-		defaultData = filepath.Join(dir, "PaperDesk", "imports")
-	}
-	dataPath := flag.String("data", defaultData, "private local imports and office profile directory")
-	calendarFile := flag.String("calendar-ics", "", "explicit local .ics subscription file (Linux)")
+	defaults, _ := paperdesk.DefaultHostPaths()
+	workspacePath := flag.String("workspace", defaults.Workspace, "local workspace JSON file")
+	dataPath := flag.String("data", defaults.Data, "private local imports and office profile directory")
+	calendarFile := flag.String("calendar-ics", "", "explicit local .ics subscription file (Linux/Windows)")
 	calendarZone := flag.String("calendar-zone", "", "explicit IANA timezone for local ICS subscription")
 	calendarRefresh := flag.Duration("calendar-refresh", paperdesk.DefaultCalendarRefresh, "local ICS check interval (1m–1h)")
 	flag.Parse()
+	if *workspacePath == "" {
+		log.Fatal("no user workspace directory available; specify -workspace")
+	}
 	if *dataPath == "" {
 		log.Fatal("no user data directory available; specify -data")
 	}
