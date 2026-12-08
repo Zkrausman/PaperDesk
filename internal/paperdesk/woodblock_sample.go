@@ -25,7 +25,7 @@ func WoodblockContactSheetSVG() string {
 	var b strings.Builder
 	officeStart(&b, Scene{Title: "Weather in Woodblock"}, "Five Met Open Access prints rendered through the six-ink compositor; a thematic contact sheet.")
 	rect(&b, 0, 0, 800, 7, blue)
-	label(&b, 24, 29, blue, "start", "PAPERDESK  /  THE COLLECTION")
+	label(&b, 24, 29, blue, "start", "THE COLLECTION")
 	officeText(&b, 24, 54, 28, black, "start", "Georgia,serif", "Weather in Woodblock")
 	label(&b, 776, 30, black, "end", "FIVE THEMATICS · EDO JAPAN")
 	for i, w := range woodblockSamples {
@@ -50,7 +50,6 @@ func WoodblockContactSheetSVG() string {
 	}
 	line(&b, 24, 455, 776, 455, 1, black)
 	label(&b, 24, 473, black, "start", "THE MET · OPEN ACCESS · PUBLIC DOMAIN")
-	label(&b, 776, 473, black, "end", "800 × 480 / SIX INKS")
 	b.WriteString("</svg>")
 	return b.String()
 }

@@ -53,9 +53,11 @@ func renderWeather(s Scene, w *WeatherSnapshot, now time.Time, ws WeatherStatus)
 	}
 	var b strings.Builder
 	officeStart(&b, s, "Seven-day forecast from an explicitly selected local file. Unknown values are shown as dashes.")
-	rect(&b, 0, 0, 800, 9, s.Accent)
-	label(&b, 32, 38, s.Accent, "start", "PAPERDESK   /   WEATHER")
-	label(&b, 768, 38, black, "end", "SEVEN-DAY OUTLOOK")
+	if s.ShowHeader {
+		rect(&b, 0, 0, 800, 9, s.Accent)
+		label(&b, 32, 38, s.Accent, "start", "WEATHER")
+		label(&b, 768, 38, black, "end", "SEVEN-DAY OUTLOOK")
+	}
 	officeText(&b, 32, 93, titleFontSize(s.Title), black, "start", "Georgia,serif", s.Title)
 	status := "NO FORECAST · Select a local JSON snapshot"
 	footer := "No weather location or provider configured"
@@ -132,7 +134,9 @@ func renderWeather(s Scene, w *WeatherSnapshot, now time.Time, ws WeatherStatus)
 		}
 		label(&b, cx, 411, black, "middle", rainLabel)
 	}
-	line(&b, 32, 432, 768, 432, 2, black)
+	if s.ShowFooter {
+		line(&b, 32, 432, 768, 432, 2, black)
+	}
 	label(&b, 34, 454, black, "start", footer)
 	label(&b, 768, 454, black, "end", "°"+s.WeatherUnit+"   /   — UNKNOWN")
 	b.WriteString("</svg>")
@@ -187,9 +191,13 @@ func renderAmbient(s Scene) (string, error) {
 		}
 	}
 	b.WriteString("</g>")
-	rect(&b, 24, 428, 6, 33, s.Accent)
-	officeText(&b, 44, 450, 23, black, "start", "Georgia,serif", s.Title)
-	label(&b, 776, 447, black, "end", "ORIGINAL PAPERDESK ART  /  SIX INKS")
+	if s.ShowHeader {
+		officeText(&b, 24, 16, 10, black, "start", "Arial,sans-serif", "AMBIENT ART")
+	}
+	if s.ShowFooter {
+		rect(&b, 24, 428, 6, 33, s.Accent)
+		officeText(&b, 44, 450, 23, black, "start", "Georgia,serif", s.Title)
+	}
 	b.WriteString("</svg>")
 	return b.String(), nil
 }

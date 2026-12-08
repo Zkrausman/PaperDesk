@@ -57,8 +57,19 @@ func RenderSVGWithAgenda(scene Scene, agenda *AgendaView) (string, error) {
 	} else {
 		fmt.Fprintf(&b, `<title id="frame-title">%s</title><desc id="frame-description">Local imported agenda preview.</desc>`, html.EscapeString(scene.Title))
 	}
-	fmt.Fprintf(&b, `<rect width="800" height="480" fill="%s"/><rect x="0" y="0" width="800" height="7" fill="%s"/>`, white, scene.Accent)
-	b.WriteString(`<circle cx="37" cy="34" r="12" fill="#20201E"/><path d="M31 34h12M37 28v12" stroke="#F7F5EF" stroke-width="2"/><text x="59" y="39" font-family="Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="1.2" fill="#20201E">PAPERDESK</text><text x="174" y="39" font-family="Arial,sans-serif" font-size="11" letter-spacing="1.5" fill="#588469">LOCAL PREVIEW</text><rect x="648" y="20" width="116" height="28" rx="14" fill="#20201E"/><circle cx="665" cy="34" r="4" fill="#F0C84B"/><text x="677" y="38" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1" fill="#F7F5EF">E1002 · E6</text>`)
+	fmt.Fprintf(&b, `<rect width="800" height="480" fill="%s"/>`, white)
+	if scene.ShowHeader {
+		rect(&b, 0, 0, 800, 7, scene.Accent)
+		category := "DAILY AGENDA"
+		if scene.Kind == "gallery" {
+			category = "GALLERY"
+		}
+		label(&b, 34, 39, scene.Accent, "start", category)
+	}
+	// Sample provenance is essential, independent of decorative chrome.
+	if agenda == nil && scene.Kind == "agenda" {
+		label(&b, 768, 79, black, "end", "SYNTHETIC DEMO")
+	}
 
 	if scene.Kind == "gallery" {
 		renderGallery(&b, scene)
@@ -67,22 +78,23 @@ func RenderSVGWithAgenda(scene Scene, agenda *AgendaView) (string, error) {
 	} else {
 		renderAgenda(&b, scene)
 	}
-	footer := `<path d="M32 455H768" stroke="#20201E" stroke-opacity=".25"/><text x="34" y="471" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2" fill="#20201E">PAPERDESK · SYNTHETIC DEMO</text><text x="766" y="471" text-anchor="end" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2" fill="#20201E">800 × 480 · FULL COLOR</text></svg>`
-	if agenda != nil {
-		sourceLabel := "LOCAL ICS SNAPSHOT"
-		if agenda.Source == "subscription" {
-			sourceLabel = "LOCAL ICS SUBSCRIPTION"
+	if scene.ShowFooter {
+		line(&b, 32, 455, 768, 455, 1, black)
+		labelText := "DAILY AGENDA"
+		if scene.Kind == "gallery" {
+			labelText = "GALLERY"
 		}
-		footer = strings.Replace(footer, "SYNTHETIC DEMO", sourceLabel, 1)
+		label(&b, 34, 471, black, "start", labelText)
 	}
-	b.WriteString(footer)
+	b.WriteString("</svg>")
+
 	return b.String(), nil
 }
 
 func renderAgenda(b *strings.Builder, scene Scene) {
 	fmt.Fprintf(b, `<text x="35" y="79" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.8" fill="%s">MONDAY · 23 NOVEMBER</text>`, scene.Accent)
 	fmt.Fprintf(b, `<text x="33" y="122" font-family="Georgia,serif" font-size="%d" font-weight="700" fill="%s">%s</text>`, titleFontSize(scene.Title), black, html.EscapeString(scene.Title))
-	b.WriteString(`<text x="35" y="145" font-family="Arial,sans-serif" font-size="12" fill="#20201E" opacity=".75">A small daily dashboard, drawn for slow color e-paper.</text>`)
+	b.WriteString(`<text x="35" y="145" font-family="Arial,sans-serif" font-size="12" fill="#20201E" opacity=".75">A quiet plan for the day.</text>`)
 	if scene.Template != "" {
 		renderTemplate(b, scene)
 		return
@@ -155,7 +167,7 @@ func renderMiniGallery(b *strings.Builder, accent string, x, y, w, h int) {
 func renderGallery(b *strings.Builder, scene Scene) {
 	fmt.Fprintf(b, `<text x="35" y="79" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.8" fill="%s">LOCAL GALLERY · SAMPLE ART</text>`, scene.Accent)
 	fmt.Fprintf(b, `<text x="33" y="122" font-family="Georgia,serif" font-size="%d" font-weight="700" fill="%s">%s</text>`, titleFontSize(scene.Title), black, html.EscapeString(scene.Title))
-	b.WriteString(`<text x="35" y="145" font-family="Arial,sans-serif" font-size="12" fill="#20201E" opacity=".75">Three vector postcards show the six-color preview palette.</text>`)
+	b.WriteString(`<text x="35" y="145" font-family="Arial,sans-serif" font-size="12" fill="#20201E" opacity=".75">Three original landscape postcards.</text>`)
 	cards := []struct {
 		title, caption string
 		sky, sun, land string

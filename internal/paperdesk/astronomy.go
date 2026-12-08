@@ -207,14 +207,16 @@ func renderAstronomy(s Scene, now time.Time, city string) (string, error) {
 	}
 	var b strings.Builder
 	officeStart(&b, s, "Illustrative sky with approximate lunar phase and estimated local sunrise or sunset. Not an actual sky map.")
-	rect(&b, 0, 0, 800, 9, s.Accent)
-	label(&b, 32, 39, s.Accent, "start", "PAPERDESK   /   ASTRONOMY")
+	if s.ShowHeader {
+		rect(&b, 0, 0, 800, 9, s.Accent)
+		label(&b, 32, 39, s.Accent, "start", "ASTRONOMY")
+	}
 	label(&b, 768, 39, black, "end", day.Format("02 Jan 2006")+"  ·  "+zone)
 
 	officeText(&b, 32, 94, titleFontSize(s.Title), black, "start", "Georgia,serif", s.Title)
 	line(&b, 32, 112, 768, 112, 2, black)
 	if s.themeActive {
-		b.WriteString(`<g data-paperdesk-art="true">`)
+		b.WriteString(`<g data-art="true">`)
 	}
 	rect(&b, 32, 131, 400, 282, blue)
 	// Stylized abstract scene. Star positions and disk orientation are not
@@ -271,7 +273,9 @@ func renderAstronomy(s Scene, now time.Time, city string) (string, error) {
 	if s.SkyLatitude == nil {
 		officeText(&b, 458, 365, 13, black, "start", "Arial,sans-serif", "Set location + zone in the editor.")
 	}
-	line(&b, 32, 432, 768, 432, 2, black)
+	if s.ShowFooter {
+		line(&b, 32, 432, 768, 432, 2, black)
+	}
 	label(&b, 34, 454, black, "start", "MEAN LUNAR CYCLE  /  FLAT-HORIZON SOLAR ESTIMATES")
 	label(&b, 768, 454, black, "end", "NOT FOR NAVIGATION")
 	b.WriteString("</svg>")

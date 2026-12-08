@@ -104,9 +104,14 @@ func RenderGenerative(s Scene, now time.Time) (string, error) {
 		}
 	}
 	b.WriteString("</g>")
-	rect(&b, 24, 428, 6, 33, s.Accent)
-	officeText(&b, 44, 450, 23, black, "start", "Georgia,serif", s.Title)
-	label(&b, 776, 447, black, "end", "DAILY EDITION  /  "+date+" UTC")
+	if s.ShowHeader {
+		officeText(&b, 24, 16, 10, black, "start", "Arial,sans-serif", "DAILY ART")
+	}
+	if s.ShowFooter {
+		rect(&b, 24, 428, 6, 33, s.Accent)
+		officeText(&b, 44, 450, 23, black, "start", "Georgia,serif", s.Title)
+		label(&b, 776, 447, black, "end", "DAILY EDITION  /  "+date+" UTC")
+	}
 	b.WriteString("</svg>")
 	return b.String(), nil
 }

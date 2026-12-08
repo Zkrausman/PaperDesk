@@ -235,7 +235,21 @@ func solidInkRect(out *image.Paletted, r image.Rectangle, c uint8) {
 		}
 	}
 }
-func themePhoto(p *PhotoLibrary, s Scene, index int, t Theme) ([]byte, error) {
+
+// Optional unlabeled rules in the surrounding mat, not over the image.
+func displayMatChrome(out *image.Paletted, s Scene, t *Theme) {
+	accent := inkIndex(s.Accent)
+	if t != nil {
+		accent = inkIndex(t.Accent)
+	}
+	if s.ShowHeader {
+		solidInkRect(out, image.Rect(16, 8, 784, 13), accent)
+	}
+	if s.ShowFooter {
+		solidInkRect(out, image.Rect(16, 467, 784, 472), accent)
+	}
+}
+func mattedPhoto(p *PhotoLibrary, s Scene, index int, t *Theme) ([]byte, error) {
 	if index < 0 || index >= len(s.PhotoIDs) {
 		return nil, errors.New("photo index out of range")
 	}
@@ -249,8 +263,12 @@ func themePhoto(p *PhotoLibrary, s Scene, index int, t Theme) ([]byte, error) {
 		return nil, e
 	}
 	out := image.NewPaletted(image.Rect(0, 0, 800, 480), photoPalette)
-	fillPaletted(out, inkIndex(t.Background))
-	solidInkRect(out, image.Rect(16, 8, 784, 13), inkIndex(t.Accent))
+	bg := uint8(1)
+	if t != nil {
+		bg = inkIndex(t.Background)
+	}
+	fillPaletted(out, bg)
+	displayMatChrome(out, s, t)
 	draw.Draw(out, image.Rect(16, 16, 784, 464), art, art.Bounds().Min, draw.Src)
 	var b bytes.Buffer
 	e = png.Encode(&b, out)
@@ -269,7 +287,7 @@ func (c *LocalContent) RenderWithTheme(s Scene, photoIndex int, t *Theme) ([]byt
 	n := normalizedTheme(*t)
 	t = &n
 	if len(s.PhotoIDs) > 0 {
-		b, e := themePhoto(c.Photos, s, photoIndex, *t)
+		b, e := mattedPhoto(c.Photos, s, photoIndex, t)
 		return b, "image/png", e
 	}
 	if photoIndex != 0 {

@@ -22,7 +22,7 @@ func TestEmbeddedEditorEntryPoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(t.TempDir()))
-	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/", "id=\"weather-import\""}, {"/", "id=\"office-save\""}, {"/", "id=\"sky-settings-save\""}, {"/", "id=\"theme-studio\""}, {"/api/themes", "\"id\":\"midnight\""}, {"/theme-studio.mjs", "contrastRatio"}, {"/sky-status.mjs", "skyFrameKey"}, {"/api/sky/settings", "\"contactSaved\":false"}, {"/api/office", "\"weatherProvider\":\"manual\""}, {"/", "id=\"sky-apply\""}, {"/", "id=\"museum-caption\""}, {"/daily-frame.mjs", "dailyFrameKey"}, {"/weather-status.mjs", "weatherFrameKey"}, {"/app.js", "/api/workspace"}, {"/api/museum", "\"fallback\":false"}, {"/", "id=\"museum-context\""}, {"/photo-curation.mjs", "collectionIDs"}, {"/", "id=\"photo-collection-filter\""}, {"/adaptive-scenes.mjs", "canSelectAdaptive"}, {"/", "id=\"adaptive-enabled\""}, {"/widget-studio.mjs", "validComposition"}, {"/", "id=\"custom-grid\""}, {"/virtual-device.mjs", "VirtualDevice"}, {"/", "id=\"virtual-offer\""}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":9"}, {"/api/content", "\"available\":false"}} {
+	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/", "id=\"weather-import\""}, {"/", "id=\"office-save\""}, {"/", "id=\"sky-settings-save\""}, {"/", "id=\"theme-studio\""}, {"/api/themes", "\"id\":\"midnight\""}, {"/theme-studio.mjs", "contrastRatio"}, {"/sky-status.mjs", "skyFrameKey"}, {"/api/sky/settings", "\"contactSaved\":false"}, {"/api/office", "\"weatherProvider\":\"manual\""}, {"/", "id=\"sky-apply\""}, {"/", "id=\"museum-caption\""}, {"/daily-frame.mjs", "dailyFrameKey"}, {"/weather-status.mjs", "weatherFrameKey"}, {"/app.js", "/api/workspace"}, {"/api/museum", "\"fallback\":false"}, {"/", "id=\"museum-context\""}, {"/photo-curation.mjs", "collectionIDs"}, {"/", "id=\"photo-collection-filter\""}, {"/adaptive-scenes.mjs", "canSelectAdaptive"}, {"/", "id=\"adaptive-enabled\""}, {"/widget-studio.mjs", "validComposition"}, {"/", "id=\"custom-grid\""}, {"/virtual-device.mjs", "VirtualDevice"}, {"/", "id=\"virtual-offer\""}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":10"}, {"/api/content", "\"available\":false"}} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest("GET", route.path, nil))
 		if w.Code != 200 || !strings.Contains(w.Body.String(), route.fragment) {
@@ -53,7 +53,7 @@ func TestCustomWidgetEntryPoint(t *testing.T) {
 		return w
 	}
 	w := send("POST", "/api/render-content", map[string]any{"scene": scene, "photoIndex": 0})
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "WIDGET STUDIO") {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "A deliberate day") {
 		t.Fatalf("custom render %d: %s", w.Code, w.Body)
 	}
 	doc := store.Get()
@@ -227,5 +227,62 @@ func TestWoodblockEditorEntryPoint(t *testing.T) {
 	pinned.MuseumWork = result.Selected.ID
 	if !bytes.Equal(render(s, nil), render(pinned, nil)) {
 		t.Fatal("stale metadata and fallback render disagree")
+	}
+}
+
+func TestDisplayChromeEditorEntryPoint(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "workspace.json")
+	store, err := paperdesk.OpenWorkspace(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(t.TempDir()))
+	doc := store.Get()
+	for i := 0; i < 4; i++ {
+		doc.Scenes[i].ShowHeader = i&1 != 0
+		doc.Scenes[i].ShowFooter = i&2 != 0
+	}
+	send := func(method, path string, value any) *httptest.ResponseRecorder {
+		var body []byte
+		if value != nil {
+			body, _ = json.Marshal(value)
+		}
+		req := httptest.NewRequest(method, path, bytes.NewReader(body))
+		if value != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w
+	}
+	w := send("PUT", "/api/workspace", doc)
+	if w.Code != 200 {
+		t.Fatalf("save %d %s", w.Code, w.Body)
+	}
+	w = send("GET", "/api/workspace", nil)
+	var saved paperdesk.Workspace
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &saved) != nil {
+		t.Fatal("couldn't read saved workspace")
+	}
+	for i := 0; i < 4; i++ {
+		if saved.Scenes[i].ShowHeader != (i&1 != 0) || saved.Scenes[i].ShowFooter != (i&2 != 0) {
+			t.Fatal("toggle not persisted")
+		}
+	}
+	scene := saved.Scenes[0]
+	seen := map[string]bool{}
+	for mode := 0; mode < 4; mode++ {
+		scene.ShowHeader = mode&1 != 0
+		scene.ShowFooter = mode&2 != 0
+		w = send("POST", "/api/render-content", map[string]any{"scene": scene, "photoIndex": 0})
+		text := w.Body.String()
+		if w.Code != 200 || strings.Contains(strings.ToLower(text), "paperdesk") || !strings.Contains(text, "NO FORECAST") || seen[text] {
+			t.Fatalf("render %d: %d", mode, w.Code)
+		}
+		seen[text] = true
+	}
+	w = send("GET", "/", nil)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "id=\"show-header\"") || !strings.Contains(w.Body.String(), "id=\"show-footer\"") || !strings.Contains(w.Body.String(), "PaperDesk") {
+		t.Fatal("editor controls/branding missing")
 	}
 }

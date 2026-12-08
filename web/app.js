@@ -722,6 +722,7 @@ function syncEditor() {
   const scene = activeScene();
   if (!scene) return;
   titleInput.value = scene.title;
+ $("#show-header").checked=!!scene.showHeader;$("#show-footer").checked=!!scene.showFooter;
   $("#preview-title").textContent = scene.title;
   paintPages();
   paintSwatches(scene);
@@ -927,6 +928,9 @@ async function start() {
   }
 }
 
+for(const [id,key] of [["show-header","showHeader"],["show-footer","showFooter"]]){
+ $("#"+id).addEventListener("change",e=>{if(!workspace)return;const s=activeScene();if(!s)return;if(e.target.checked)s[key]=true;else delete s[key];changed();requestRender();});
+}
 titleInput.addEventListener("input", () => {
   const scene = activeScene();
   if (!scene) return;

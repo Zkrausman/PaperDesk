@@ -19,5 +19,5 @@ export function dailyFrameKey(scene,now,office) {
 // Only visual identity changes require a fresh preview. A changed explanatory
 // weather reason alone is metadata, not another display frame.
 export function museumSelectionKey(scene,result){
- return JSON.stringify([scene.id,scene.museumWork,scene.museumCollection||"all",!!scene.museumContext,!!scene.museumCaption,result.selected?.id||null,!!result.fallback]);
+ return JSON.stringify([scene.id,scene.museumWork,scene.museumCollection||"all",!!scene.museumContext,!!scene.museumCaption,!!scene.showHeader,!!scene.showFooter,result.selected?.id||null,!!result.fallback]);
 }

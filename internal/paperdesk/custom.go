@@ -146,9 +146,10 @@ func RenderCustom(s Scene, d CustomData) (string, error) {
 	}
 	var b strings.Builder
 	officeStart(&b, s, "Custom composition, four by two widget grid, six device inks.")
-	rect(&b, 0, 0, 800, 9, s.Accent)
-	label(&b, 32, 36, s.Accent, "start", "PAPERDESK   /   WIDGET STUDIO")
-	label(&b, 768, 36, black, "end", "CUSTOM COMPOSITION")
+	if s.ShowHeader {
+		rect(&b, 0, 0, 800, 9, s.Accent)
+		label(&b, 32, 36, s.Accent, "start", "CUSTOM COMPOSITION")
+	}
 	officeText(&b, 32, 92, titleFontSize(s.Title), black, "start", "Georgia,serif", s.Title)
 	for _, w := range s.Composition {
 		x, y := 32+w.X*187, 116+w.Y*169
@@ -244,9 +245,10 @@ func RenderCustom(s Scene, d CustomData) (string, error) {
 			}
 		}
 	}
-	line(&b, 32, 458, 768, 458, 1, black)
-	label(&b, 32, 474, black, "start", "PAPERDESK · LOCAL COMPOSITION")
-	label(&b, 768, 474, black, "end", "800 × 480 / SIX INKS")
+	if s.ShowFooter {
+		line(&b, 32, 458, 768, 458, 1, black)
+		label(&b, 32, 474, black, "start", "LOCAL COMPOSITION")
+	}
 	b.WriteString("</svg>")
 	return b.String(), nil
 }

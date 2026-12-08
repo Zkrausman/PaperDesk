@@ -22,6 +22,8 @@ When the console prints “PaperDesk is ready,” open http://127.0.0.1:8080 in 
 
 A new workspace has weather, ambient art, daily art, Tonight's Sky and personal museum; optional dashboard/photo/calendar pages remain available. Save the workspace after editing. Theme Studio provides six physical palette presets and custom themes; editor dark mode is independent of the display. In M15–M19 use Setup for the virtual device lab, Widget Studio for reusable native compositions, Adaptive scenes for opt-in local time/daylight scheduling, Photo gallery for private albums and favorites, and Personal museum for curated public-domain art with an optional context card.
 
+Page Details includes independent **Show header** and **Show footer** checkboxes (default off). Save per-page preferences after previewing; native images omit product branding and technical diagnostic labels. Essential source/status and museum attribution remain visible.
+
 ## Local data and paths
 
 - Linux defaults to `$XDG_CONFIG_HOME/PaperDesk/` (or `~/.config/PaperDesk/`).

@@ -114,7 +114,7 @@ func skyDash(s string) string {
 func renderSkyChart(b *strings.Builder, s Scene, q SkyQuery, snap *SkySnapshot, cat skyCatalog) {
 	const cx, cy, R = 205., 273., 153.
 	if s.themeActive {
-		b.WriteString(`<g data-paperdesk-art="true">`)
+		b.WriteString(`<g data-art="true">`)
 	}
 	circle(b, int(cx), int(cy), int(R), black)
 	// Zenith-distance 30° and 60° rings, cardinal directions north up,
@@ -264,8 +264,10 @@ func RenderTonightSky(s Scene, q SkyQuery, snap *SkySnapshot, st SkyStatus) (str
 	}
 	var b strings.Builder
 	officeStart(&b, s, "Location and observation-time sky chart. Bright stars from HYG, IAU boundaries from Roman 1987, solar-system ephemerides from NASA JPL Horizons and daily sun/moon data from USNO. Geometric horizon, not guaranteed visibility.")
-	rect(&b, 0, 0, 800, 9, s.Accent)
-	label(&b, 32, 36, s.Accent, "start", "PAPERDESK / TONIGHT'S SKY")
+	if s.ShowHeader {
+		rect(&b, 0, 0, 800, 9, s.Accent)
+		label(&b, 32, 36, s.Accent, "start", "TONIGHT'S SKY")
+	}
 	dateLabel := "LOCATION NOT SET"
 	if st.Configured {
 		dateLabel = q.Date + "  ·  " + q.LocalTime + "  ·  " + q.Zone
@@ -287,7 +289,7 @@ func RenderTonightSky(s Scene, q SkyQuery, snap *SkySnapshot, st SkyStatus) (str
 		renderSkyChart(&b, s, q, snap, cat)
 	} else {
 		if s.themeActive {
-			b.WriteString(`<g data-paperdesk-art="true">`)
+			b.WriteString(`<g data-art="true">`)
 		}
 		circle(&b, 205, 273, 153, black)
 		officeText(&b, 205, 270, 19, white, "middle", "Georgia,serif", "Location / time needed")
@@ -341,7 +343,9 @@ func RenderTonightSky(s Scene, q SkyQuery, snap *SkySnapshot, st SkyStatus) (str
 	}
 	label(&b, 410, 428, black, "start", "*Possible ≠ visible. Terrain, glare, clouds")
 	label(&b, 410, 442, black, "start", "and light pollution may obscure objects.")
-	line(&b, 32, 451, 768, 451, 1, black)
+	if s.ShowFooter {
+		line(&b, 32, 451, 768, 451, 1, black)
+	}
 	label(&b, 32, 468, black, "start", "HYG / ROMAN-IAU · DASHED BOUNDARIES · GOLD GUIDES")
 	label(&b, 768, 468, black, "end", "USNO / NASA JPL  ·  STAR DATA CC BY-SA")
 	b.WriteString("</svg>")

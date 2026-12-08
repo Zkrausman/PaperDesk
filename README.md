@@ -462,3 +462,17 @@ go run ./cmd/export-woodblock-samples
 ```
 
 Focused Go tests (including embedded editor entry point, fresh/stale selection, native renderer, NWS classification, source and palette validation) and JavaScript tests cover the new behavior. Browser click-through, native Windows runtime, broader race tests and rebuilt portable archives are deferred; existing M19 packages retain their exact previous commit and checksums. No firmware changes or physical device work.
+
+## Brand-free display and optional chrome
+
+The desktop configuration tool keeps its PaperDesk branding. Generated display frames do not: product name, logo, hardware badge, dimensions, palette-count and other renderer diagnostic labels are removed. Per-page **Show header** and **Show footer** in Page Details independently enable neutral decorative headings, captions or rules; both are off for fresh pages and existing migrated pages without explicit settings. The preview updates using the normal native render route and Save persists both choices (workspace v10). Neither toggle hides meaningful weather issue times, uncertainty, synthetic/stale status, observation dates, source credits or unavailable/error states. Museum attribution and its caption/curator-card options remain independent. Photographs use the original full-frame renderer when both controls are off; optional mat rules surround rather than overlay the artwork. Themed photo/museum art colors are not changed.
+
+The no-art museum fallback has neutral status text. The firmware does not generate branded idle/error artwork; it retains its existing last-good/untouched-panel behavior, with diagnostic strings confined to serial logs. Existing user-exported files and historical portable releases are not rewritten automatically; use a new export when replacing a cached display frame. User-supplied titles, text and photographs are preserved rather than censored.
+
+All tracked sample and museum plates were regenerated from the native exporters; the four [header/footer specimens](samples/display-chrome/) illustrate all settings with the same underlying artwork:
+
+```sh
+go run ./cmd/export-display-chrome
+```
+
+The updated [Woodblock contact sheet](samples/woodblock/contact-sheet.png) and display orientation chart also omit branding and dimension/palette diagnostic labels. The old firmware evidence is historical; its former chart hashes are preserved in the verification receipt. Lightweight regression coverage checks all SVG render kinds (including themed outputs), four independent toggle states, museum/photo mat region invariance, preserved essential status/attribution, workspace save/reopen and the real embedded editor/render-content handler. All 64 tracked SVG frame/plate sources were checked for visible label regressions and all 87 native PNGs for exact size and supported inks. Browser click-through, full race suite, new portable builds, and physical device verification remain deferred.

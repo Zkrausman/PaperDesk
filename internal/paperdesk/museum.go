@@ -144,7 +144,7 @@ func MuseumCaptionSVG(id string) (string, error) {
 	officeText(&b, 44, 437, 22, black, "start", "Georgia,serif", work.ShortTitle)
 	label(&b, 44, 458, black, "start", rec.Artist+"  ·  "+rec.Date)
 	label(&b, 768, 436, green, "end", "THE MET  /  OPEN ACCESS")
-	label(&b, 768, 458, black, "end", "PUBLIC DOMAIN  ·  SIX-INK INTERPRETATION")
+	label(&b, 768, 458, black, "end", "PUBLIC DOMAIN")
 	b.WriteString("</svg>")
 	return b.String(), nil
 }
@@ -248,6 +248,10 @@ func renderMuseumWork(s Scene, work MuseumWork, t *Theme, fallback bool) ([]byte
 			}
 		}
 	}
+	if s.MuseumCaption && !s.ShowFooter {
+		solidInkRect(out, image.Rect(0, 407, 800, 412), bg)
+	}
+	displayMatChrome(out, s, t)
 	draw.Draw(out, image.Rect(x, y, x+width, y+height), art, art.Bounds().Min, draw.Src)
 	var b bytes.Buffer
 	e = png.Encode(&b, out)

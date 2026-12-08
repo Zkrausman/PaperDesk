@@ -31,6 +31,10 @@ func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, erro
 		if photoIndex < 0 || photoIndex >= len(scene.PhotoIDs) {
 			return nil, "", errors.New("photo index out of range")
 		}
+		if scene.ShowHeader || scene.ShowFooter {
+			png, e := mattedPhoto(c.Photos, scene, photoIndex, nil)
+			return png, "image/png", e
+		}
 		png, err := c.Photos.Render(scene.PhotoIDs[photoIndex], scene.PhotoFit, scene.PhotoDither)
 		return png, "image/png", err
 	}

@@ -35,6 +35,8 @@ var inks = []Ink{
 type Scene struct {
 	ID                   string         `json:"id"`
 	Kind                 string         `json:"kind"`
+	ShowHeader           bool           `json:"showHeader,omitempty"`
+	ShowFooter           bool           `json:"showFooter,omitempty"`
 	Title                string         `json:"title"`
 	Accent               string         `json:"accent"`
 	Widgets              []string       `json:"widgets"`

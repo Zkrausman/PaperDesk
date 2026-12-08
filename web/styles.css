@@ -294,3 +294,6 @@ button:disabled, select:disabled { opacity:.5; cursor:not-allowed; }
 .museum-details small{display:block;font-size:9px;line-height:1.4;color:var(--muted)}
 .museum-details a{display:inline-block;margin-top:7px;color:var(--blue);font-size:10px;text-decoration:underline}
 #museum-status{border-top:1px solid var(--line);padding-top:7px;font-weight:600;color:var(--green)}
+
+.display-chrome-controls{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 2px;font-size:11px}
+.display-chrome-controls label{display:flex;align-items:center;gap:4px}

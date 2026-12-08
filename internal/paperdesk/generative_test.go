@@ -9,6 +9,7 @@ import (
 
 func TestDailyEditionDeterministicAndPersistent(t *testing.T) {
 	s := DefaultConfig().Scenes[2]
+	s.ShowFooter = true
 	a := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
 	for _, style := range []string{"geometry", "woodblock"} {
 		s.ArtStyle = style

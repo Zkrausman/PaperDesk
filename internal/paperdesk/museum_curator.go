@@ -118,7 +118,7 @@ func MuseumContextSVG(id string) (string, error) {
 	var b strings.Builder
 	officeStart(&b, Scene{Title: w.ShortTitle}, "A curated museum plate for the native local six-ink compositor.")
 	rect(&b, 0, 0, 800, 8, blue)
-	label(&b, 24, 39, blue, "start", "PAPERDESK   /   THE COLLECTION")
+	label(&b, 24, 39, blue, "start", "THE COLLECTION")
 	label(&b, 776, 39, black, "end", "CURATOR'S CARD")
 	line(&b, 24, 57, 776, 57, 1, black)
 	line(&b, 510, 75, 510, 440, 2, black)
@@ -140,7 +140,7 @@ func MuseumContextSVG(id string) (string, error) {
 	}
 	line(&b, 24, 451, 776, 451, 1, black)
 	label(&b, 24, 473, black, "start", "THE MET · OPEN ACCESS · PUBLIC DOMAIN")
-	label(&b, 776, 473, black, "end", "SIX-INK INTERPRETATION")
+	label(&b, 776, 473, black, "end", "CURATED COLLECTION")
 	b.WriteString("</svg>")
 	return b.String(), nil
 }
@@ -155,7 +155,6 @@ func MuseumFallbackSVG() string {
 	officeText(&b, 400, 205, 35, black, "middle", "Georgia,serif", "Museum cache unavailable")
 	officeText(&b, 400, 253, 19, black, "middle", "Arial,sans-serif", "No verified artwork can be displayed.")
 	officeText(&b, 400, 288, 15, black, "middle", "Arial,sans-serif", "No external request was made.")
-	label(&b, 36, 455, black, "start", "PAPERDESK / LOCAL MUSEUM")
 	b.WriteString("</svg>")
 	return b.String()
 }
@@ -215,6 +214,17 @@ func renderMuseumContext(s Scene, w MuseumWork, source []byte, t *Theme, fallbac
 	plate, e := museumPlate(w.ID+"-context.png", t)
 	if e != nil {
 		return nil, e
+	}
+	bg := uint8(1)
+	if t != nil {
+		bg = inkIndex(t.Background)
+	}
+	if !s.ShowHeader {
+		solidInkRect(plate, image.Rect(0, 0, 800, 59), bg)
+	}
+	if !s.ShowFooter {
+		solidInkRect(plate, image.Rect(0, 449, 800, 454), bg)
+		solidInkRect(plate, image.Rect(500, 454, 800, 480), bg)
 	}
 	artData, e := renderPhotoAt(source, "contain", "ordered", 470, 364)
 	if e != nil {
