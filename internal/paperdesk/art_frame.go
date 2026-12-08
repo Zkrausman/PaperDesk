@@ -19,7 +19,7 @@ type ArtFrame struct {
 }
 
 func artFrameKind(kind string) bool {
-	return kind == "gallery" || kind == "museum" || kind == "ambient" || kind == "generative" || kind == "landscape"
+	return kind == "gallery" || kind == "museum" || kind == "ambient" || kind == "generative" || kind == "seasonal"
 }
 func validateArtFrame(s Scene) error {
 	f := s.ArtFrame
@@ -32,8 +32,8 @@ func validateArtFrame(s Scene) error {
 	if f.Mat < 0 || f.Mat > 64 || f.Border != 0 && f.Border != 2 && f.Border != 6 || !isInk(f.MatInk) || !isInk(f.BorderInk) || f.Fit != "contain" && f.Fit != "cover" {
 		return errors.New("invalid art frame: mat 0–64, border 0/2/6, six inks, contain or cover")
 	}
-	if s.Kind == "museum" && f.Fit != "contain" {
-		return errors.New("museum framing preserves the entire artwork")
+	if (s.Kind == "museum" || s.Kind == "seasonal") && f.Fit != "contain" {
+		return errors.New("museum and seasonal framing preserve the entire artwork")
 	}
 	return nil
 }

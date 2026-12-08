@@ -55,19 +55,18 @@ func main() {
 		put(v.file+".png", b)
 	}
 	for _, v := range []struct {
-		file, fit   string
+		file        string
 		mat, border int
-	}{{"landscape-full", "cover", 0, 0}, {"landscape-framed", "contain", 28, 6}} {
-		s := paperdesk.LivingLandscapeScene()
-		s.ArtFrame = paperdesk.DefaultArtFrame()
+	}{{"seasonal-full", 0, 0}, {"seasonal-framed", 28, 6}} {
+		s := paperdesk.SeasonalArtScene()
 		s.ArtFrame.Mat = v.mat
 		s.ArtFrame.Border = v.border
-		s.ArtFrame.Fit = v.fit
-		b, e := paperdesk.RenderLivingLandscape(s, paperdesk.LandscapeState{Date: "2026-12-08", Season: "winter", Light: "dusk", Weather: "clear"})
+		s.SeasonalMode = "winter"
+		b, e := paperdesk.RenderSeasonalArt(s, paperdesk.SeasonalState{Date: "2026-12-08", Season: "winter"}, nil)
 		if e != nil {
 			panic(e)
 		}
-		put(v.file+".svg", []byte(b))
+		put(v.file+".png", b)
 	}
 	r := paperdesk.RotationModel{PageIDs: []string{"red-fuji-full", "rose-curator-mat", "ursa-major-framed"}, Enabled: true, IntervalMinutes: 60, FullRefreshOnly: true,
 		Adaptive: &paperdesk.AdaptiveSchedule{Zone: "UTC", Fallback: "ursa-major-framed", Rules: []paperdesk.SceneRule{

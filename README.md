@@ -477,13 +477,48 @@ go run ./cmd/export-display-chrome
 
 The updated [Woodblock contact sheet](samples/woodblock/contact-sheet.png) and display orientation chart also omit branding and dimension/palette diagnostic labels. The old firmware evidence is historical; its former chart hashes are preserved in the verification receipt. Lightweight regression coverage checks all SVG render kinds (including themed outputs), four independent toggle states, museum/photo mat region invariance, preserved essential status/attribution, workspace save/reopen and the real embedded editor/render-content handler. All 64 tracked SVG frame/plate sources were checked for visible label regressions and all 87 native PNGs for exact size and supported inks. Browser click-through, full race suite, new portable builds, and physical device verification remain deferred.
 
-## Living Landscapes
+## Seasonal Art — curated historical artworks
 
-Add **+ Living landscapes** for full-bleed original art seeded deterministically by civil date, seasonal category, approximate daylight, fresh daily forecast theme and chosen art accent. Hemisphere seasons use the explicitly saved latitude and local civil zone; within 10° of the equator the seasonal category is tropical (not an inferred wet/dry season). Approximate dawn/dusk use the existing solar horizon calculation, with a 45-minute window either side of crossing, and polar day/night are handled by the same model. There is no claim about actual sunrise views or astronomical positions. Missing location keeps season/daylight unknown.
+Add **+ Seasonal art** for a daily selection of verified public-domain art.
+The four curated collections are independent of the personal museum and
+weather woodblock rotations. Choose Auto or explicitly choose Winter,
+Spring, Summer or Autumn. Auto follows the local civil date of the saved
+office location, using meteorological seasons (December–February is northern
+winter; seasons are reversed in the southern hemisphere). With a tropical
+latitude (within 10° of the equator), missing or invalid location, Auto
+selects from a mixed-season collection instead of guessing a season.
+Without a valid office location the daily date is UTC. No network call is
+made by this renderer. The full original composition is retained, with
+optional six-ink mat/frame, caption, and independently optional header/footer.
+The artwork remains unbranded; the editor includes artist, date, institution,
+credit, rights and the museum record link.
 
-Only the matching existing verified, nonsynthetic, fresh weather snapshot and explicit clear/wind/rain/snow hint affect the artwork. For an unconfigured office, a selected fresh local forecast can supply the civil date and weather theme without inventing coordinates; with a configured office, location name and timezone must match. Missing, failed, stale, synthetic, ambiguous or mismatched data uses the neutral weather art. The explanatory reason is editor metadata; no diagnostic labels are baked into default artwork. Optional brand-free headers/footers remain off by default; themes recolor only their chrome. The app uses the existing cached forecast and solar calculation, never fetches weather per render, and checks the visual state at most once a minute while active. Physical refresh remains governed by the independent device policy; no new clock, network service or publisher is introduced.
+The nine curated works include six newly bundled Met Open Access records,
+and three reused works: *Snowy Evening at Kanbara*, *Wheat Field with
+Cypresses*, and *The Harvesters*. New records were checked on 2026-12-08
+against the official Met API (isPublicDomain=true and a downloadable image)
+and the following source pages. The embedded metadata contains the full
+title, attribution, credit, source URLs and JPEG SHA-256.
 
-See [seven fixed illustrative sample frames](samples/landscape/), including spring clear, summer wind, autumn rain, winter snow, winter dusk, summer night and neutral unknown. All are generated locally from explicit synthetic states, not owner location or live weather. Reproduce using `go run ./cmd/export-landscape-samples` and `python3 tools/rasterize_samples.py samples/landscape/*.svg`. Workspace v11 adds the new page type without replacing any saved pages. Deterministic state, renderer, theme-art protection, embedded local API and JS key tests cover the feature.
+| Season / artwork | Artist | Primary record | Source JPEG SHA-256 |
+|---|---|---|---|
+| Winter · Evening Snow on Mount Hira | Utagawa Hiroshige | [Met 56897](https://www.metmuseum.org/art/collection/search/56897) | `bf6707a4a7809c841b177573196951c270a3d3635c338671006de60669d173ad` |
+| Winter · Zojoji Temple at Shiba in Snow | Utagawa Hiroshige | [Met 56184](https://www.metmuseum.org/art/collection/search/56184) | `4933e09fed7b8cf4d137f5645aef663c5d4d2cd6b5d87d2a3ce29a3acc85e902` |
+| Spring · Cherry Blossoms at Arashiyama, from the series Famous Places of Kyōto | Utagawa Hiroshige | [Met 36515](https://www.metmuseum.org/art/collection/search/36515) | `a6dd10e815317d424af6782b372d6b62b947fc5924a6cf5b8fc62696a9d254fe` |
+| Spring · Cherry Blossoms at Yoshino (Yoshino), from the series Snow, Moon, and Flowers (Setsugekka) | Katsushika Hokusai | [Met 55402](https://www.metmuseum.org/art/collection/search/55402) | `83624460554058f52ceef2481b3d2eeb51a0a7cd8eb1c1abe73f6b5967181c03` |
+| Autumn · Autumn Landscape, Sugar Loaf Mountain, Orange County, New York | Jasper Francis Cropsey | [Met 10578](https://www.metmuseum.org/art/collection/search/10578) | `a6f722bb0b5c7e1fd75256803eda69b226f14c0f39cb2cb00001cdf00df803e0` |
+| Autumn · Autumn Full Moon at Ishiyama Temple (Ishiyama shūgetsu), from the series Eight Views of Ōmi Province (Ōmi hakkei) | Utagawa Hiroshige | [Met 57055](https://www.metmuseum.org/art/collection/search/57055) | `945756b9ae01086e8622fc1bd63b3ab11f254e1ba96f55c66835b53e77dc66e4` |
+
+
+See [native examples for all four seasons](samples/seasonal/) (fixed illustrative
+dates, not a claim about current local conditions). Regenerate with
+`go run ./cmd/export-seasonal-samples`.
+
+Workspace v14 migrates all prior Living Landscapes pages to Seasonal Art,
+preserving IDs and rotation/adaptive references, custom titles, themes,
+mat/border inks, dimensions, and optional header/footer choices. The old
+default title is renamed; cover is changed to contain to protect the original
+artworks. The original separate Daily Art and Ambient Art pages are unchanged.
 
 ## Natural History collection
 
@@ -513,7 +548,7 @@ go run ./cmd/export-museum-samples -natural -curator -out samples/natural-histor
 
 ### Gallery Designer and weekly visual planning
 
-Each art page (Living Landscapes, Daily Art, Ambient Art, Museum, and imported
+Each art page (Seasonal Art, Daily Art, Ambient Art, Museum, and imported
 photos) can optionally override its native surround. In **Page Details → Gallery
 designer**, enable a custom mat, choose 0–64 px and a 0/2/6 px rule, and select
 the surround and border directly from the six hardware inks. Full screen removes
@@ -542,12 +577,11 @@ Reproducible native samples (fixed synthetic dates, no private settings):
 [full Red Fuji](samples/gallery-designer/red-fuji-full.png),
 [framed Ursa Major](samples/gallery-designer/ursa-major-framed.png),
 [matted rose curator view](samples/gallery-designer/rose-curator-mat.png),
-[full landscape](samples/gallery-designer/landscape-full.png),
-[framed landscape](samples/gallery-designer/landscape-framed.png),
+[full seasonal artwork](samples/gallery-designer/seasonal-full.png),
+[framed seasonal artwork](samples/gallery-designer/seasonal-framed.png),
 and [weekly visual specimen](samples/gallery-designer/week-board.png) (desktop
 planner illustration based on the real plan; not a panel scene).
 Offline reproduction: `go run ./cmd/export-gallery-design-samples`,
-`python3 tools/rasterize_samples.py samples/gallery-designer/*.svg`,
 `python3 tools/gallery_week_specimen.py`. The two optional sample scripts use the
 existing local sample-rendering environment, not a new host runtime dependency.
 Browser interaction and physical E1002 behavior have not been accepted; API and

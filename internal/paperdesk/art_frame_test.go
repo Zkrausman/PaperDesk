@@ -11,7 +11,7 @@ import (
 )
 
 func TestArtFrameValidationAndRoundTrip(t *testing.T) {
-	s := LivingLandscapeScene()
+	s := SeasonalArtScene()
 	s.ArtFrame = DefaultArtFrame()
 	for _, edit := range []func(*ArtFrame){func(f *ArtFrame) { f.Mat = 65 }, func(f *ArtFrame) { f.Border = 3 }, func(f *ArtFrame) { f.MatInk = "#123456" }, func(f *ArtFrame) { f.Fit = "stretch" }} {
 		bad := *s.ArtFrame
@@ -77,11 +77,11 @@ func TestArtFrameNativeRender(t *testing.T) {
 			}
 		}
 	}
-	l := LivingLandscapeScene()
+	l := DefaultConfig().Scenes[1]
 	l.ArtFrame = DefaultArtFrame()
 	l.ArtFrame.Mat = 16
 	l.ArtFrame.Fit = "cover"
-	svg, e := RenderLivingLandscape(l, LandscapeState{Date: "2026-12-08", Season: "winter", Light: "dusk", Weather: "snow"})
+	svg, e := RenderSVG(l)
 	if e != nil || !strings.Contains(svg, `x="16" y="16" width="768" height="448"`) || !strings.Contains(svg, "xMidYMid slice") {
 		t.Fatal(e, svg[:min(200, len(svg))])
 	}
@@ -128,9 +128,9 @@ func TestArtFramePhotoAndTheme(t *testing.T) {
 	check(0, 16, inkIndex(yellow))
 	check(20, 36, inkIndex(black))
 	check(400, 240, 2)
-	l := LivingLandscapeScene()
+	l := DefaultConfig().Scenes[1]
 	l.ArtFrame = &ArtFrame{Mat: 20, Border: 6, MatInk: yellow, BorderInk: black, Fit: "contain"}
-	svg, e := RenderLivingLandscape(l, LandscapeState{Date: "2026-12-08", Season: "winter", Light: "dusk", Weather: "snow"})
+	svg, e := RenderSVG(l)
 	if e != nil {
 		t.Fatal(e)
 	}

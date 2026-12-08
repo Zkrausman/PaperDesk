@@ -27,7 +27,7 @@ SKY_FILES = (
     "ATTRIBUTION.md", "HYG-LICENSE.txt", "ASTROPY-LICENSE.txt",
     "stars.csv", "constellation-roman87.dat", "constellation-names.dat",
 )
-MUSEUM_RECORDS = ("36491.json", "436535.json", "56988.json", "437881.json", "10497.json", "435809.json", "55736.json", "36967.json", "36937.json", "45294.json", "762055.json", "697702.json", "918304.json", "918310.json", "2002695502.json", "2011645257.json")
+MUSEUM_RECORDS = ("36491.json", "436535.json", "56988.json", "437881.json", "10497.json", "435809.json", "55736.json", "36967.json", "36937.json", "45294.json", "762055.json", "697702.json", "918304.json", "918310.json", "2002695502.json", "2011645257.json", "56897.json", "56184.json", "36515.json", "55402.json", "10578.json", "57055.json")
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()

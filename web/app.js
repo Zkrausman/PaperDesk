@@ -8,7 +8,7 @@ import { HEIGHT, WIDTH, quantizeRGBA } from "/quantize.mjs";
 import { pageAtElapsed, photoAtElapsed } from "/rotation.mjs";
 import { calendarStatusText, calendarFrameKey } from "/calendar-status.mjs";
 
-import { dailyFrameKey,museumSelectionKey,landscapeFrameKey } from "/daily-frame.mjs";
+import { dailyFrameKey,museumSelectionKey,seasonalFrameKey } from "/daily-frame.mjs";
 import { skyStatusText, skyFrameKey } from "/sky-status.mjs";
 import {roles,originalTheme,maxCustomThemes,validateTheme,contrastRatio,effectiveTheme,deleteThemeReference,editorAppearance,themeFile} from "/theme-studio.mjs";
 import { weatherStatusText, weatherFrameKey } from "/weather-status.mjs";
@@ -144,21 +144,26 @@ async function paintMuseum(scene,refresh=false){
   if(refresh&&previous!==null&&key!==previous)requestRender();
  }catch(error){if(version===museumEpoch&&activeId===scene.id){$("#museum-selected-title").textContent="Local museum unavailable";for(const id of ["museum-selected-artist","museum-selected-context","museum-selected-credit"])$("#"+id).textContent="";$("#museum-source").hidden=true;$("#museum-status").textContent="Could not verify the local cache.";}}
 }
-let landscapeEpoch=0,landscapeKey=null,landscapePolling=false;
-async function paintLandscape(scene,refresh=false){
- const version=++landscapeEpoch;
- try{
-  const response=await fetch("/api/landscape",{cache:"no-store"});if(!response.ok)throw Error("Landscape state unavailable");
-  const state=await response.json();if(version!==landscapeEpoch||scene.id!==activeId)return;
-  $("#landscape-status").textContent=[state.season,state.light,state.weather,state.weatherReason].join(" · ");
-  const key=landscapeFrameKey(scene,state),previous=landscapeKey;landscapeKey=key;
+let seasonalEpoch=0,seasonalKey=null,seasonalPolling=false;
+async function paintSeasonal(scene,refresh=false){
+ const version=++seasonalEpoch;
+ $("#seasonal-mode").value=scene.seasonalMode||"auto";$("#seasonal-caption").checked=!!scene.museumCaption;
+ try {
+  const query=new URLSearchParams({mode:scene.seasonalMode||"auto",caption:String(!!scene.museumCaption)});
+  const response=await fetch("/api/seasonal?"+query,{cache:"no-store"});if(!response.ok)throw Error("Seasonal art unavailable");
+  const state=await response.json();if(version!==seasonalEpoch||scene.id!==activeId)return;
+  $("#seasonal-status").textContent=[state.season==="unknown"?"Mixed seasonal selection":state.season,state.date,state.hemisphere,state.reason,state.fallback?"Verified fallback":""].filter(Boolean).join(" · ");
+  const w=state.selected;$("#seasonal-title").textContent=w?.title||"No verified artwork";
+  $("#seasonal-artist").textContent=w?w.artist+" · "+w.date:"";$("#seasonal-credit").textContent=w?w.credit+" · "+w.institution+" · "+w.rights:"";
+  const link=$("#seasonal-source");link.hidden=!w||!/^https:\/\/www\.metmuseum\.org\/art\/collection\/search\/\d+$/.test(w.source);if(!link.hidden)link.href=w.source;else link.removeAttribute("href");
+  const key=seasonalFrameKey(scene,state),previous=seasonalKey;seasonalKey=key;
   if(refresh&&previous!==null&&previous!==key)requestRender();
- }catch{if(version===landscapeEpoch&&scene.id===activeId)$("#landscape-status").textContent="Local state unavailable · preview may be out of date.";}
+ }catch{if(version===seasonalEpoch&&scene.id===activeId){$("#seasonal-status").textContent="Local artwork unavailable · preview may be out of date.";$("#seasonal-title").textContent="No verified artwork";$("#seasonal-artist").textContent="";$("#seasonal-credit").textContent="";$("#seasonal-source").hidden=true;}}
 }
 function paintContent(scene) {
- const gallery=scene.kind==="gallery";$("#office-controls").hidden=!["weather","astronomy","landscape"].includes(scene.kind);if(!$("#office-controls").hidden)paintOffice();$("#photo-controls").hidden=!gallery;$("#calendar-controls").hidden=scene.kind!=="agenda";
+ const gallery=scene.kind==="gallery";$("#office-controls").hidden=!["weather","astronomy","seasonal"].includes(scene.kind);if(!$("#office-controls").hidden)paintOffice();$("#photo-controls").hidden=!gallery;$("#calendar-controls").hidden=scene.kind!=="agenda";
  $("#weather-controls").hidden=scene.kind!=="weather";$("#ambient-controls").hidden=scene.kind!=="ambient";$("#generative-controls").hidden=scene.kind!=="generative";$("#astronomy-controls").hidden=scene.kind!=="astronomy";$("#museum-controls").hidden=scene.kind!=="museum";
- $("#landscape-controls").hidden=scene.kind!=="landscape";if(scene.kind==="landscape")paintLandscape(scene);
+ $("#seasonal-controls").hidden=scene.kind!=="seasonal";if(scene.kind==="seasonal")paintSeasonal(scene);
  if(scene.kind==="museum")paintMuseum(scene);
  if(scene.kind==="astronomy"){paintSkyView(scene);paintSkyLocation(scene); $("#sky-latitude").value=scene.skyLatitude??"";$("#sky-longitude").value=scene.skyLongitude??"";$("#sky-zone").value=scene.skyZone||"";$("#sky-date").value=scene.skyDate||"";}
  if(scene.kind==="generative"){$("#edition-style").value=scene.artStyle;$("#edition-date").value=scene.artDate||"";}
@@ -201,7 +206,7 @@ setInterval(checkCalendarStatus,60000);
 let dailyRefreshKey=null;
 setInterval(async()=>{if(!workspace)return;const scene=activeScene(),key=activeDailyKey(scene);
  if(key!==null&&key!==dailyRefreshKey){if(scene.kind==="museum")paintMuseum(scene);requestRender();}
- else if(scene?.kind==="landscape"&&!landscapePolling){landscapePolling=true;try{await paintLandscape(scene,true);}finally{landscapePolling=false;}}
+ else if(scene?.kind==="seasonal"&&!seasonalPolling){seasonalPolling=true;try{await paintSeasonal(scene,true);}finally{seasonalPolling=false;}}
  else if(scene?.kind==="museum"&&scene.museumWork==="daily"&&scene.museumCollection==="woodblock"&&!museumWeatherPolling){
   museumWeatherPolling=true;try{await paintMuseum(scene,true);}finally{museumWeatherPolling=false;}
  }
@@ -282,7 +287,7 @@ async function saveOffice(clear=false){
   library.office=saved;paintOffice();
   if(activeScene()?.kind==="astronomy"){paintSkyLocation(activeScene());try{library.skyStatus=await fetchSkyStatus();paintSkyProviderStatus();}catch{}}
   try{const st=await fetch("/api/weather/status",{cache:"no-store"});if(st.ok)library.weather=await st.json();else throw new Error("Unavailable");}catch{library.weather={provider:saved.weatherProvider,place:saved.city,available:false};}
-  paintWeatherStatus();if(activeScene()?.kind==="landscape")paintLandscape(activeScene());requestRender();announce(clear?"Office location cleared; live weather off.":"Office location saved.");
+  paintWeatherStatus();if(activeScene()?.kind==="seasonal")paintSeasonal(activeScene());requestRender();announce(clear?"Office location cleared; live weather off.":"Office location saved.");
  }catch(e){announce(e.message);}finally{officeSaving=false;weatherEpoch++;$("#office-save").disabled=false;$("#office-clear").disabled=false;}
 }
 async function importWeather(){
@@ -555,8 +560,8 @@ async function saveWorkspace() {
 function addPage(kind) {
   if (scenes.length>=8) { announce("A workspace supports up to eight pages."); return; }
   let n=1; while(scenes.some(s=>s.id===`${kind}-${n}`)) n++;
-  const id=`${kind}-${n}`; const titles={agenda:"New dashboard",gallery:"New gallery",weather:"The week ahead",ambient:"Quiet horizon",generative:"Edition of the day",landscape:"Living Landscapes",astronomy:"Tonight’s sky",museum:"Personal museum",custom:"A deliberate day"}; const page={id,kind,title:titles[kind],accent:"#39769B",widgets:kind==="agenda"?["agenda","calendar","gallery"]:[kind]};
- if(kind==="custom")page.composition=compositionPreset();if(kind==="weather")page.weatherUnit="F";if(kind==="ambient")page.artStyle="horizon";if(kind==="generative")page.artStyle="geometry";if(kind==="museum"){page.museumWork="daily";page.museumCaption=true;page.museumContext=true;}if(kind==="astronomy")page.skyView="tonight";
+  const id=`${kind}-${n}`; const titles={agenda:"New dashboard",gallery:"New gallery",weather:"The week ahead",ambient:"Quiet horizon",generative:"Edition of the day",seasonal:"Seasonal Art",astronomy:"Tonight’s sky",museum:"Personal museum",custom:"A deliberate day"}; const page={id,kind,title:titles[kind],accent:"#39769B",widgets:kind==="agenda"?["agenda","calendar","gallery"]:[kind]};
+ if(kind==="seasonal"){page.seasonalMode="auto";page.artFrame=defaultArtFrame();}if(kind==="custom")page.composition=compositionPreset();if(kind==="weather")page.weatherUnit="F";if(kind==="ambient")page.artStyle="horizon";if(kind==="generative")page.artStyle="geometry";if(kind==="museum"){page.museumWork="daily";page.museumCaption=true;page.museumContext=true;}if(kind==="astronomy")page.skyView="tonight";
   if (kind==="agenda") page.template="classic";
   scenes.push(page); config.rotation.pageIds.push(id); changed(); selectPage(id); paintPages();
 }
@@ -594,7 +599,7 @@ function paintPages() {
     button.setAttribute("aria-current", scene.id === activeId ? "page" : "false");
     button.setAttribute("aria-label", `Edit ${scene.title}`);
     const thumb = document.createElement("span");
-    thumb.className = `page-thumb ${["gallery","ambient","generative","landscape","museum"].includes(scene.kind) ? "gallery" : ""}`;
+    thumb.className = `page-thumb ${["gallery","ambient","generative","seasonal","museum"].includes(scene.kind) ? "gallery" : ""}`;
     thumb.dataset.ink=(effectiveTheme(scene,workspaceTheme,themePresets,customThemes)?.accent||scene.accent).toUpperCase();
     const copy = document.createElement("span");
     const cardTitle = document.createElement("span");
@@ -602,7 +607,7 @@ function paintPages() {
     cardTitle.textContent = scene.title;
     const cardMeta = document.createElement("span");
     cardMeta.className = "page-card-meta";
-    cardMeta.textContent = ({gallery:"Photo gallery",agenda:"Optional agenda",weather:"Seven-day forecast",ambient:"Ambient art",generative:"Daily art",landscape:"Living landscape",astronomy:"Astronomy",museum:"Personal museum",custom:"Widget composition"})[scene.kind];
+    cardMeta.textContent = ({gallery:"Photo gallery",agenda:"Optional agenda",weather:"Seven-day forecast",ambient:"Ambient art",generative:"Daily art",seasonal:"Seasonal art",astronomy:"Astronomy",museum:"Personal museum",custom:"Widget composition"})[scene.kind];
     copy.append(cardTitle, cardMeta);
     const arrow = document.createElement("span");
     arrow.className = "page-arrow";
@@ -758,8 +763,8 @@ function paintArtFrame(scene){
  for(const [id,key] of [["art-mat-ink","matInk"],["art-border-ink","borderInk"]]){
   const input=$("#"+id);input.replaceChildren();for(const ink of config.device.palette)themeOption(input,ink.hex,ink.name);input.value=frame[key].toUpperCase();
  }
- $("#art-frame-fit").value=frame.fit;$("#art-frame-fit").disabled=["gallery","museum"].includes(scene.kind);
- $("#art-frame-note").textContent=sample?"Import and select photos to frame them; sample postcards retain their original layout.":scene.kind==="museum"?"Museum framing preserves the entire artwork; aspect ratios may leave a mat. Captions remain optional.":scene.kind==="gallery"?"Photo fit and dithering are controlled under gallery settings. Source photo stays unchanged.":"Frame inks stay exact; cover may crop the composition.";
+ $("#art-frame-fit").value=frame.fit;$("#art-frame-fit").disabled=["gallery","museum","seasonal"].includes(scene.kind);
+ $("#art-frame-note").textContent=sample?"Import and select photos to frame them; sample postcards retain their original layout.":["museum","seasonal"].includes(scene.kind)?"Museum framing preserves the entire artwork; aspect ratios may leave a mat. Captions remain optional.":scene.kind==="gallery"?"Photo fit and dithering are controlled under gallery settings. Source photo stays unchanged.":"Frame inks stay exact; cover may crop the composition.";
 }
 let artMatTimer;
 $("#art-frame-enabled").addEventListener("change",e=>{
@@ -771,7 +776,7 @@ $("#art-fullscreen").addEventListener("click",()=>{
  const scene=activeScene();if(!scene||!isArtFrameKind(scene.kind))return;
  scene.artFrame=defaultArtFrame();delete scene.showHeader;delete scene.showFooter;
  if(scene.kind==="gallery"){scene.photoFit="cover";}
- else if(scene.kind==="museum"){scene.museumCaption=false;scene.museumContext=false;}
+ else if(["museum","seasonal"].includes(scene.kind)){scene.museumCaption=false;if(scene.kind==="museum")scene.museumContext=false;}
  else scene.artFrame.fit="cover";
  changed();syncEditor();requestRender();
 });
@@ -1086,7 +1091,9 @@ $("#new-ambient").addEventListener("click",()=>{if(workspace)addPage("ambient");
 $("#weather-import").addEventListener("click",importWeather);
 $("#weather-unit").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="weather"){s.weatherUnit=e.target.value;changed();requestRender();}});
 $("#art-style").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="ambient"){s.artStyle=e.target.value;changed();requestRender();}});
-$("#new-landscape").addEventListener("click",()=>{if(workspace)addPage("landscape");});
+$("#new-seasonal").addEventListener("click",()=>{if(workspace)addPage("seasonal");});
+$("#seasonal-mode").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="seasonal"){s.seasonalMode=e.target.value;changed();paintSeasonal(s);requestRender();}});
+$("#seasonal-caption").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="seasonal"){s.museumCaption=e.target.checked;changed();paintSeasonal(s);requestRender();}});
 $("#new-generative").addEventListener("click",()=>{if(workspace)addPage("generative");});
 $("#edition-style").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="generative"){s.artStyle=e.target.value;changed();requestRender();}});
 $("#edition-date").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="generative"){s.artDate=e.target.value;changed();requestRender();}});

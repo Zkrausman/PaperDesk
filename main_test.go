@@ -22,7 +22,7 @@ func TestEmbeddedEditorEntryPoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(t.TempDir()))
-	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/", "id=\"weather-import\""}, {"/", "id=\"office-save\""}, {"/", "id=\"sky-settings-save\""}, {"/", "id=\"theme-studio\""}, {"/api/themes", "\"id\":\"midnight\""}, {"/theme-studio.mjs", "contrastRatio"}, {"/sky-status.mjs", "skyFrameKey"}, {"/api/sky/settings", "\"contactSaved\":false"}, {"/api/office", "\"weatherProvider\":\"manual\""}, {"/", "id=\"sky-apply\""}, {"/", "id=\"museum-caption\""}, {"/daily-frame.mjs", "dailyFrameKey"}, {"/weather-status.mjs", "weatherFrameKey"}, {"/app.js", "/api/workspace"}, {"/api/museum", "\"fallback\":false"}, {"/", "id=\"museum-context\""}, {"/photo-curation.mjs", "collectionIDs"}, {"/", "id=\"photo-collection-filter\""}, {"/adaptive-scenes.mjs", "canSelectAdaptive"}, {"/", "id=\"adaptive-enabled\""}, {"/widget-studio.mjs", "validComposition"}, {"/", "id=\"custom-grid\""}, {"/virtual-device.mjs", "VirtualDevice"}, {"/", "id=\"virtual-offer\""}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":13"}, {"/api/content", "\"available\":false"}} {
+	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/", "id=\"weather-import\""}, {"/", "id=\"office-save\""}, {"/", "id=\"sky-settings-save\""}, {"/", "id=\"theme-studio\""}, {"/api/themes", "\"id\":\"midnight\""}, {"/theme-studio.mjs", "contrastRatio"}, {"/sky-status.mjs", "skyFrameKey"}, {"/api/sky/settings", "\"contactSaved\":false"}, {"/api/office", "\"weatherProvider\":\"manual\""}, {"/", "id=\"sky-apply\""}, {"/", "id=\"museum-caption\""}, {"/daily-frame.mjs", "dailyFrameKey"}, {"/weather-status.mjs", "weatherFrameKey"}, {"/app.js", "/api/workspace"}, {"/api/museum", "\"fallback\":false"}, {"/", "id=\"museum-context\""}, {"/photo-curation.mjs", "collectionIDs"}, {"/", "id=\"photo-collection-filter\""}, {"/adaptive-scenes.mjs", "canSelectAdaptive"}, {"/", "id=\"adaptive-enabled\""}, {"/widget-studio.mjs", "validComposition"}, {"/", "id=\"custom-grid\""}, {"/virtual-device.mjs", "VirtualDevice"}, {"/", "id=\"virtual-offer\""}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":14"}, {"/api/content", "\"available\":false"}} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest("GET", route.path, nil))
 		if w.Code != 200 || !strings.Contains(w.Body.String(), route.fragment) {
@@ -203,7 +203,7 @@ func TestWoodblockEditorEntryPoint(t *testing.T) {
 	}
 	upload(now)
 	result := selectWork()
-	if len(result.Catalog) != 16 || result.Selected == nil || result.Selected.ID != "kanbara-snow" || !strings.Contains(result.SelectionReason, "snow") {
+	if len(result.Catalog) != 22 || result.Selected == nil || result.Selected.ID != "kanbara-snow" || !strings.Contains(result.SelectionReason, "snow") {
 		t.Fatalf("unexpected fresh result %+v", result)
 	}
 	s := paperdesk.DefaultConfig().Scenes[4]
@@ -287,47 +287,47 @@ func TestDisplayChromeEditorEntryPoint(t *testing.T) {
 	}
 }
 
-func TestLivingLandscapeEditorEntryPoint(t *testing.T) {
+func TestSeasonalEditorEntryPoint(t *testing.T) {
 	store, e := paperdesk.OpenWorkspace(filepath.Join(t.TempDir(), "workspace.json"))
 	if e != nil {
 		t.Fatal(e)
 	}
-	content := paperdesk.NewLocalContent(t.TempDir())
-	h := paperdesk.NewContentHandler(webFiles, store, content)
-	now := time.Now().UTC().Truncate(time.Second)
-	w := paperdesk.WeatherSnapshot{Version: 1, Place: "Example locality", Zone: "UTC", IssuedAt: now, Days: []paperdesk.WeatherDay{{Date: now.Format("2006-01-02"), Theme: "rain"}}}
-	encoded, _ := json.Marshal(w)
-	req := httptest.NewRequest("POST", "/api/weather", bytes.NewReader(encoded))
-	req.Header.Set("Content-Type", "application/octet-stream")
+	h := paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(t.TempDir()))
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, req)
-	if rr.Code != 200 {
-		t.Fatal(rr.Code, rr.Body)
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/", nil))
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "new-seasonal") || strings.Contains(rr.Body.String(), "new-landscape") {
+		t.Fatal(rr.Code)
 	}
 	rr = httptest.NewRecorder()
-	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/landscape", nil))
-	var st paperdesk.LandscapeState
-	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &st) != nil || st.Weather != "rain" || st.Light != "unknown" {
-		t.Fatal(rr.Body)
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/seasonal?mode=winter", nil))
+	var st paperdesk.SeasonalSelection
+	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &st) != nil || st.Season != "winter" || st.Selected == nil || st.Fallback || !strings.Contains(st.Selected.Rights, "CC0") {
+		t.Fatal(rr.Code, rr.Body)
 	}
-	s := paperdesk.LivingLandscapeScene()
-	expected, e := paperdesk.RenderLivingLandscape(s, st)
+	s := paperdesk.SeasonalArtScene()
+	s.SeasonalMode = "winter"
+	expected, e := paperdesk.RenderSeasonalArt(s, st.SeasonalState, nil)
 	if e != nil {
 		t.Fatal(e)
 	}
 	raw, _ := json.Marshal(map[string]any{"scene": s, "photoIndex": 0})
-	req = httptest.NewRequest("POST", "/api/render-content", bytes.NewReader(raw))
+	req := httptest.NewRequest("POST", "/api/render-content", bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
 	rr = httptest.NewRecorder()
 	h.ServeHTTP(rr, req)
-	if rr.Code != 200 || rr.Body.String() != expected {
-		t.Fatal("state and output disagree", rr.Code)
+	if rr.Code != 200 || rr.Header().Get("Content-Type") != "image/png" || !bytes.Equal(rr.Body.Bytes(), expected) {
+		t.Fatal("state/output mismatch", rr.Code)
 	}
 	doc := store.Get()
 	doc.Scenes = append(doc.Scenes, s)
 	doc.Rotation.PageIDs = append(doc.Rotation.PageIDs, s.ID)
 	if _, e = store.Save(doc); e != nil {
 		t.Fatal(e)
+	}
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/seasonal?mode=invalid", nil))
+	if rr.Code != 422 {
+		t.Fatal("invalid season accepted", rr.Code)
 	}
 }
 
@@ -340,7 +340,7 @@ func TestNaturalHistoryEditorEntryPoint(t *testing.T) {
 	rr := httptest.NewRecorder()
 	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/museum?work=ursa-major&collection=natural&context=true", nil))
 	var selection paperdesk.MuseumSelection
-	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &selection) != nil || len(selection.Catalog) != 16 || selection.Selected == nil || selection.Selected.Institution != "Library of Congress" || selection.Fallback {
+	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &selection) != nil || len(selection.Catalog) != 22 || selection.Selected == nil || selection.Selected.Institution != "Library of Congress" || selection.Fallback {
 		t.Fatal(rr.Code, rr.Body)
 	}
 	s := paperdesk.DefaultConfig().Scenes[4]

@@ -22,6 +22,6 @@ export function museumSelectionKey(scene,result){
  return JSON.stringify([scene.id,scene.museumWork,scene.museumCollection||"all",!!scene.museumContext,!!scene.museumCaption,!!scene.showHeader,!!scene.showFooter,scene.artFrame||null,result.selected?.id||null,!!result.fallback]);
 }
 
-export function landscapeFrameKey(scene,state){
- return JSON.stringify([scene.id,scene.accent,!!scene.showHeader,!!scene.showFooter,scene.artFrame||null,state.date,state.season,state.light,state.weather]);
+export function seasonalFrameKey(scene,state){
+ return JSON.stringify([scene.id,scene.seasonalMode||"auto",!!scene.museumCaption,scene.accent,!!scene.showHeader,!!scene.showFooter,scene.artFrame||null,state.selected?.id||null,!!state.fallback]);
 }

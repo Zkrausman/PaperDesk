@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {dailyFrameKey,museumSelectionKey,landscapeFrameKey} from "./daily-frame.mjs";
+import {dailyFrameKey,museumSelectionKey,seasonalFrameKey} from "./daily-frame.mjs";
 test("daily art changes at UTC midnight, pinned art does not",()=>{
  const s={id:"daily",kind:"generative",artStyle:"woodblock",accent:"#588469"};
  const a=new Date("2026-12-08T00:00:00Z"), b=new Date("2026-12-08T23:59:59Z"), c=new Date("2026-12-09T00:00:00Z");
@@ -45,10 +45,10 @@ test("woodblock polling keys only visible artwork and fallback",()=>{
  assert.notEqual(museumSelectionKey(scene,a),museumSelectionKey(scene,{...a,selected:{id:"red-fuji"}}));
 });
 
-test("landscape state key ignores metadata, changes weather or light",()=>{
- const scene={id:"landscape",accent:"#39769B"};
- const state={date:"2026-12-08",season:"winter",light:"day",weather:"clear",weatherReason:"fresh"};
- assert.equal(landscapeFrameKey(scene,state),landscapeFrameKey(scene,{...state,weatherReason:"updated"}));
- assert.notEqual(landscapeFrameKey(scene,state),landscapeFrameKey(scene,{...state,light:"night"}));
- assert.notEqual(landscapeFrameKey(scene,state),landscapeFrameKey(scene,{...state,weather:"unknown"}));
+test("seasonal identity follows verified artwork rather than metadata",()=>{
+ const scene={id:"seasonal",accent:"#39769B",seasonalMode:"auto"};
+ const state={date:"2026-12-08",season:"winter",selected:{id:"hira-snow"},fallback:false};
+ assert.equal(seasonalFrameKey(scene,state),seasonalFrameKey(scene,{...state,date:"2026-12-09",reason:"updated"}));
+ assert.notEqual(seasonalFrameKey(scene,state),seasonalFrameKey(scene,{...state,selected:{id:"kanbara-snow"}}));
+ assert.notEqual(seasonalFrameKey({...scene,museumCaption:true},state),seasonalFrameKey(scene,state));
 });

@@ -1,0 +1,27 @@
+{
+  "objectID": 10578,
+  "title": "Autumn Landscape, Sugar Loaf Mountain, Orange County, New York",
+  "artistDisplayName": "Jasper Francis Cropsey",
+  "objectDate": "ca. 1870–75",
+  "objectURL": "https://www.metmuseum.org/art/collection/search/10578",
+  "accessionNumber": "61.262",
+  "creditLine": "Purchase, The Bertram F. and Susie Brummer Foundation Inc. Gift, 1961",
+  "isPublicDomain": true,
+  "primaryImageSmall": "https://images.metmuseum.org/CRDImages/ad/web-large/ap61.262.jpg",
+  "medium": "Oil on canvas",
+  "culture": "American",
+  "period": "",
+  "constituents": [
+    {
+      "constituentID": 161798,
+      "role": "Artist",
+      "name": "Jasper Francis Cropsey",
+      "constituentULAN_URL": "http://vocab.getty.edu/page/ulan/500012491",
+      "constituentWikidata_URL": "https://www.wikidata.org/wiki/Q1451318",
+      "gender": ""
+    }
+  ],
+  "apiURL": "https://collectionapi.metmuseum.org/public/collection/v1/objects/10578",
+  "sha256": "a6f722bb0b5c7e1fd75256803eda69b226f14c0f39cb2cb00001cdf00df803e0",
+  "retrievedDate": "2026-12-08"
+}

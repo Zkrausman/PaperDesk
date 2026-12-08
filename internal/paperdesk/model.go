@@ -56,6 +56,7 @@ type Scene struct {
 	SkyZone              string         `json:"skyZone,omitempty"`
 	SkyDate              string         `json:"skyDate,omitempty"`
 	SkyView              string         `json:"skyView,omitempty"`
+	SeasonalMode         string         `json:"seasonalMode,omitempty"`
 	MuseumWork           string         `json:"museumWork,omitempty"`
 	MuseumCollection     string         `json:"museumCollection,omitempty"`
 	MuseumContext        bool           `json:"museumContext,omitempty"`
@@ -165,10 +166,10 @@ func ValidateScene(scene Scene) error {
 			return errors.New("page id must use lowercase letters, numbers or hyphens")
 		}
 	}
-	if scene.Kind != "agenda" && scene.Kind != "gallery" && scene.Kind != "weather" && scene.Kind != "ambient" && scene.Kind != "generative" && scene.Kind != "astronomy" && scene.Kind != "museum" && scene.Kind != "custom" && scene.Kind != "landscape" {
+	if scene.Kind != "agenda" && scene.Kind != "gallery" && scene.Kind != "weather" && scene.Kind != "ambient" && scene.Kind != "generative" && scene.Kind != "astronomy" && scene.Kind != "museum" && scene.Kind != "custom" && scene.Kind != "seasonal" {
 		return errors.New("unsupported page kind")
 	}
-	if (scene.ID == "agenda" || scene.ID == "gallery" || scene.ID == "weather" || scene.ID == "ambient" || scene.ID == "generative" || scene.ID == "astronomy" || scene.ID == "museum" || scene.ID == "custom" || scene.ID == "landscape") && scene.Kind != scene.ID {
+	if (scene.ID == "landscape" && scene.Kind != "seasonal") || (scene.ID == "agenda" || scene.ID == "gallery" || scene.ID == "weather" || scene.ID == "ambient" || scene.ID == "generative" || scene.ID == "astronomy" || scene.ID == "museum" || scene.ID == "custom" || scene.ID == "seasonal") && scene.Kind != scene.ID {
 		return errors.New("kind must match the selected page id")
 	}
 	if scene.Template != "" {
@@ -203,7 +204,7 @@ func ValidateScene(scene Scene) error {
 	}
 	seen := make(map[string]bool, len(scene.Widgets))
 	for _, widget := range scene.Widgets {
-		if widget != "agenda" && widget != "calendar" && widget != "gallery" && !(scene.Kind == "weather" && widget == "weather") && !(scene.Kind == "ambient" && widget == "ambient") && !(scene.Kind == "generative" && widget == "generative") && !(scene.Kind == "astronomy" && widget == "astronomy") && !(scene.Kind == "museum" && widget == "museum") && !(scene.Kind == "custom" && widget == "custom") && !(scene.Kind == "landscape" && widget == "landscape") {
+		if widget != "agenda" && widget != "calendar" && widget != "gallery" && !(scene.Kind == "weather" && widget == "weather") && !(scene.Kind == "ambient" && widget == "ambient") && !(scene.Kind == "generative" && widget == "generative") && !(scene.Kind == "astronomy" && widget == "astronomy") && !(scene.Kind == "museum" && widget == "museum") && !(scene.Kind == "custom" && widget == "custom") && !(scene.Kind == "seasonal" && widget == "seasonal") {
 			return fmt.Errorf("unsupported widget %q", widget)
 		}
 		if seen[widget] {
@@ -214,7 +215,7 @@ func ValidateScene(scene Scene) error {
 	if scene.Kind == "gallery" && (len(scene.Widgets) != 1 || !seen["gallery"]) {
 		return errors.New("gallery page must contain only the gallery widget")
 	}
-	if (scene.Kind == "weather" || scene.Kind == "ambient" || scene.Kind == "generative" || scene.Kind == "astronomy" || scene.Kind == "museum" || scene.Kind == "custom" || scene.Kind == "landscape") && (len(scene.Widgets) != 1 || !seen[scene.Kind]) {
+	if (scene.Kind == "weather" || scene.Kind == "ambient" || scene.Kind == "generative" || scene.Kind == "astronomy" || scene.Kind == "museum" || scene.Kind == "custom" || scene.Kind == "seasonal") && (len(scene.Widgets) != 1 || !seen[scene.Kind]) {
 		return errors.New("office page must contain only its matching widget")
 	}
 	if scene.Kind == "weather" {
@@ -248,8 +249,11 @@ func ValidateScene(scene Scene) error {
 		if scene.MuseumWork != "daily" && !museumWorkKnown(scene.MuseumWork) {
 			return errors.New("unknown museum artwork")
 		}
-	} else if scene.MuseumWork != "" || scene.MuseumCaption || scene.MuseumCollection != "" || scene.MuseumContext {
+	} else if scene.MuseumWork != "" || (scene.MuseumCaption && scene.Kind != "seasonal") || scene.MuseumCollection != "" || scene.MuseumContext {
 		return errors.New("museum settings require a museum page")
+	}
+	if (scene.Kind == "seasonal" && !validSeasonalMode(scene.SeasonalMode)) || (scene.Kind != "seasonal" && scene.SeasonalMode != "") {
+		return errors.New("season selection requires a seasonal art page")
 	}
 	if e := validateArtFrame(scene); e != nil {
 		return e

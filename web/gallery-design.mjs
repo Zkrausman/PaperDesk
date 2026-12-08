@@ -1,4 +1,4 @@
-export const isArtFrameKind=kind=>["gallery","museum","ambient","generative","landscape"].includes(kind);
+export const isArtFrameKind=kind=>["gallery","museum","ambient","generative","seasonal"].includes(kind);
 export const defaultArtFrame=()=>({mat:0,border:0,matInk:"#F7F5EF",borderInk:"#20201E",fit:"contain"});
 export function weekMinutes(values){
  const minutes=values.filter(Boolean).map(value=>{

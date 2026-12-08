@@ -1,0 +1,27 @@
+{
+  "objectID": 56897,
+  "title": "Evening Snow on Mount Hira",
+  "artistDisplayName": "Utagawa Hiroshige",
+  "objectDate": "ca. 1832",
+  "objectURL": "https://www.metmuseum.org/art/collection/search/56897",
+  "accessionNumber": "JP2474",
+  "creditLine": "The Howard Mansfield Collection, Purchase, Rogers Fund, 1936",
+  "isPublicDomain": true,
+  "primaryImageSmall": "https://images.metmuseum.org/CRDImages/as/web-large/DP122130.jpg",
+  "medium": "Woodblock print; ink and color on paper",
+  "culture": "Japan",
+  "period": "Edo period (1615–1868)",
+  "constituents": [
+    {
+      "constituentID": 164764,
+      "role": "Artist",
+      "name": "Utagawa Hiroshige",
+      "constituentULAN_URL": "http://vocab.getty.edu/page/ulan/500019641",
+      "constituentWikidata_URL": "https://www.wikidata.org/wiki/Q200798",
+      "gender": ""
+    }
+  ],
+  "apiURL": "https://collectionapi.metmuseum.org/public/collection/v1/objects/56897",
+  "sha256": "bf6707a4a7809c841b177573196951c270a3d3635c338671006de60669d173ad",
+  "retrievedDate": "2026-12-08"
+}

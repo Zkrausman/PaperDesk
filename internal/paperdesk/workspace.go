@@ -10,7 +10,7 @@ import (
 	"sync"
 )
 
-const WorkspaceVersion = 13
+const WorkspaceVersion = 14
 const MaxWorkspaceBytes = 64 << 10
 
 // Workspace is the editable part of the E1002 profile. The hardware profile
@@ -122,6 +122,26 @@ func DecodeWorkspace(r io.Reader) (Workspace, error) {
 		w.Version = 12
 	}
 	if w.Version == 12 {
+		w.Version = 13
+	}
+	if w.Version == 13 {
+		for i := range w.Scenes {
+			s := &w.Scenes[i]
+			if s.Kind != "landscape" {
+				continue
+			}
+			s.Kind = "seasonal"
+			s.Widgets = []string{"seasonal"}
+			s.SeasonalMode = "auto"
+			if s.Title == "Living Landscapes" {
+				s.Title = "Seasonal Art"
+			}
+			if s.ArtFrame != nil {
+				s.ArtFrame.Fit = "contain"
+			}
+			// Preserve the page ID, including the historical reserved landscape ID,
+			// so interval order and adaptive rule references remain intact.
+		}
 		w.Version = WorkspaceVersion
 	}
 	return w, ValidateWorkspace(w)

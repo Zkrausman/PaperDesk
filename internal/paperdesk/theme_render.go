@@ -311,6 +311,10 @@ func (c *LocalContent) RenderWithTheme(s Scene, photoIndex int, t *Theme) ([]byt
 	if photoIndex != 0 {
 		return nil, "", errors.New("photo index requires selected photos")
 	}
+	if s.Kind == "seasonal" {
+		b, e := RenderSeasonalArt(s, c.seasonalState(c.now(), s.SeasonalMode), t)
+		return b, "image/png", e
+	}
 	if s.Kind == "museum" {
 		b, e := c.renderMuseum(s, t)
 		return b, "image/png", e
@@ -358,9 +362,11 @@ func ThemePreview(t Theme, sample string) ([]byte, string, error) {
 			w.Days = append(w.Days, WeatherDay{Date: now.AddDate(0, 0, i).Format("2006-01-02"), HighC: &high, LowC: &low, Rain: &rain})
 		}
 		svg, e = RenderWeather(s, &w, now)
-	case "landscape":
-		s = LivingLandscapeScene()
-		svg, e = RenderLivingLandscape(s, LandscapeState{Date: "2026-12-08", Season: "winter", Light: "dusk", Weather: "clear"})
+	case "seasonal":
+		s = SeasonalArtScene()
+		s.SeasonalMode = "winter"
+		b, e := RenderSeasonalArt(s, ResolveSeasonal(now, OfficeProfile{}, "winter"), &t)
+		return b, "image/png", e
 	case "ambient":
 		s = DefaultConfig().Scenes[1]
 		svg, e = RenderSVG(s)

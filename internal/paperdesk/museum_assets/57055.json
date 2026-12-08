@@ -1,0 +1,27 @@
+{
+  "objectID": 57055,
+  "title": "Autumn Full Moon at Ishiyama Temple (Ishiyama shūgetsu), from the series Eight Views of Ōmi Province (Ōmi hakkei)",
+  "artistDisplayName": "Utagawa Hiroshige",
+  "objectDate": "1834–35",
+  "objectURL": "https://www.metmuseum.org/art/collection/search/57055",
+  "accessionNumber": "JP2847",
+  "creditLine": "Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939",
+  "isPublicDomain": true,
+  "primaryImageSmall": "https://images.metmuseum.org/CRDImages/as/web-large/DP122151.jpg",
+  "medium": "Woodblock print",
+  "culture": "Japan",
+  "period": "Edo period (1615–1868)",
+  "constituents": [
+    {
+      "constituentID": 164764,
+      "role": "Artist",
+      "name": "Utagawa Hiroshige",
+      "constituentULAN_URL": "http://vocab.getty.edu/page/ulan/500019641",
+      "constituentWikidata_URL": "https://www.wikidata.org/wiki/Q200798",
+      "gender": ""
+    }
+  ],
+  "apiURL": "https://collectionapi.metmuseum.org/public/collection/v1/objects/57055",
+  "sha256": "945756b9ae01086e8622fc1bd63b3ab11f254e1ba96f55c66835b53e77dc66e4",
+  "retrievedDate": "2026-12-08"
+}

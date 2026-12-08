@@ -30,7 +30,7 @@
           <section class="pages-section" aria-labelledby="pages-label">
             <div class="section-label" id="pages-label">PAGES <span id="page-count">02</span></div>
             <div class="page-list" id="page-list"></div>
-            <div class="m2-actions"><button class="quiet-button" id="new-weather">+ Weather</button><button class="quiet-button" id="new-ambient">+ Ambient art</button><button class="quiet-button" id="new-generative">+ Daily art</button><button class="quiet-button" id="new-landscape">+ Living landscapes</button><button class="quiet-button" id="new-astronomy">+ Astronomy</button><button class="quiet-button" id="new-museum">+ Personal museum</button><button class="quiet-button" id="new-gallery">+ Photo gallery</button><button class="quiet-button" id="new-agenda">+ Optional agenda</button><button class="quiet-button" id="new-custom">+ Widget studio</button></div>
+            <div class="m2-actions"><button class="quiet-button" id="new-weather">+ Weather</button><button class="quiet-button" id="new-ambient">+ Ambient art</button><button class="quiet-button" id="new-generative">+ Daily art</button><button class="quiet-button" id="new-seasonal">+ Seasonal art</button><button class="quiet-button" id="new-astronomy">+ Astronomy</button><button class="quiet-button" id="new-museum">+ Personal museum</button><button class="quiet-button" id="new-gallery">+ Photo gallery</button><button class="quiet-button" id="new-agenda">+ Optional agenda</button><button class="quiet-button" id="new-custom">+ Widget studio</button></div>
           </section>
 
           <section class="edit-section" aria-labelledby="edit-label">
@@ -143,9 +143,15 @@
               <select id="art-style" class="select-input"><option value="horizon">Quiet horizon</option><option value="grove">Autumn grove</option></select>
               <p class="rotation-note">Procedural six-ink artwork · no network needed.</p>
             </div>
-            <div id="landscape-controls" hidden><div class="section-label interval-label">LIVING LANDSCAPES</div>
-              <p class="rotation-note" id="landscape-status" role="status">Checking local forecast and daylight…</p>
-              <p class="rotation-note">Original illustrative art, with a daily seed, season, approximate daylight and fresh forecast theme. No location or stale weather means neutral fallback; no new network request.</p>
+            <div id="seasonal-controls" hidden><div class="section-label interval-label">SEASONAL ART</div>
+              <label class="field-label" for="seasonal-mode">Season</label>
+              <select class="select-input" id="seasonal-mode"><option value="auto">Auto · saved location</option><option value="winter">Winter</option><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option></select>
+              <label><input type="checkbox" id="seasonal-caption"> Show artwork caption</label>
+              <p class="rotation-note" id="seasonal-status" role="status">Checking the local season…</p>
+              <h3 id="seasonal-title">Artwork</h3>
+              <p id="seasonal-artist" class="rotation-note"></p><p id="seasonal-credit" class="rotation-note"></p>
+              <a id="seasonal-source" href="#" target="_blank" rel="noopener noreferrer" hidden>View museum record ↗</a>
+              <p class="rotation-note">Original museum artworks, not generated art. The daily selection follows the local calendar or uses a mixed collection when location is unknown.</p>
             </div><div id="generative-controls" hidden>
               <label class="field-label interval-label" for="edition-style">Daily edition style</label>
               <select class="select-input" id="edition-style"><option value="geometry">Geometric print</option><option value="woodblock">Woodblock-inspired landscape</option></select>
@@ -335,7 +341,7 @@
             <p class="rotation-note">4 KiB max · imports create a new custom draft, never replace an existing theme.</p>
           </aside>
           <section class="theme-preview-panel" aria-label="Native theme preview">
-            <div class="theme-preview-header"><div><div class="eyebrow">NATIVE 800 × 480</div><h2 id="theme-preview-title">Design specimen</h2></div><label class="field-label">Preview widget<select class="select-input" id="theme-sample"><option value="dashboard">Agenda + widgets</option><option value="custom">Custom composition</option><option value="weather">Seven-day forecast</option><option value="ambient">Ambient artwork</option><option value="landscape">Living landscape</option><option value="sky">Tonight’s Sky</option><option value="museum">Personal museum</option></select></label></div>
+            <div class="theme-preview-header"><div><div class="eyebrow">NATIVE 800 × 480</div><h2 id="theme-preview-title">Design specimen</h2></div><label class="field-label">Preview widget<select class="select-input" id="theme-sample"><option value="dashboard">Agenda + widgets</option><option value="custom">Custom composition</option><option value="weather">Seven-day forecast</option><option value="ambient">Ambient artwork</option><option value="seasonal">Seasonal artwork</option><option value="sky">Tonight’s Sky</option><option value="museum">Personal museum</option></select></label></div>
             <div class="theme-preview-frame"><img id="theme-preview" alt="Native six-ink sample frame"></div>
             <p class="rotation-note" id="theme-preview-status" role="status">Edit the roles to preview the native rendering.</p>
             <div class="theme-info"><strong>Six inks, not browser colors.</strong><p>Artwork and sky-map data retain their colors. The display theme changes the surrounding paper, typography, accent, and secondary role. Text is automatically assigned legible contrast. Editor light/dark preference does not change any exported frame.</p></div>

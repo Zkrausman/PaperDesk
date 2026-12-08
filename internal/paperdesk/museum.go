@@ -48,6 +48,12 @@ var museumWorks = []MuseumWork{
 	{"eastern-phoebe", 918310, "Eastern Phoebe", "birds", "Birds of America", "Hand-colored engraving", "A pair of birds on cotton branches in plate CXX; etched and aquatinted by Robert Havell Jr."},
 	{"ursa-major", 2002695502, "Ursa Major", "astronomical", "Urania's Mirror, 1825", "Hand-colored etching", "A bear illustrates the historical constellation, arranged around its represented stars."},
 	{"leo-major", 2011645257, "Leo Major and Leo Minor", "astronomical", "Urania's Mirror, 1825", "Hand-colored etching", "Two lions form the pictured constellations in this nineteenth-century celestial teaching card."},
+	{"hira-snow", 56897, "Evening Snow on Mount Hira", "seasonal", "Edo-period Japan", "Woodblock print", "A winter view of the mountains and Lake Biwa."},
+	{"zojoji-snow", 56184, "Zojoji Temple at Shiba in Snow", "seasonal", "Edo-period Japan", "Woodblock print", "Snow blankets the temple grounds in an Edo-period scene."},
+	{"arashiyama-blossoms", 36515, "Cherry Blossoms at Arashiyama", "seasonal", "Edo-period Japan", "Woodblock print", "Cherry blossoms line the river near the bridge at Arashiyama."},
+	{"yoshino-blossoms", 55402, "Cherry Blossoms at Yoshino", "seasonal", "Edo-period Japan", "Woodblock print", "Hokusai depicts the famous spring blossoms of Yoshino."},
+	{"cropsey-autumn", 10578, "Autumn Landscape, Sugar Loaf", "seasonal", "19th-century America", "Oil on canvas", "Autumn foliage surrounds the landscape of Sugar Loaf Mountain."},
+	{"ishiyama-moon", 57055, "Autumn Full Moon at Ishiyama", "seasonal", "Edo-period Japan", "Woodblock print", "A moonlit autumn view of Ishiyama Temple in the Eight Views of Ōmi."},
 }
 
 func MuseumWorks() []MuseumWork { return append([]MuseumWork(nil), museumWorks...) }
