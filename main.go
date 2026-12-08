@@ -75,8 +75,10 @@ func main() {
 	}
 	officeCtx, cancelOffice := context.WithCancel(context.Background())
 	officeDone := make(chan struct{})
+	skyDone := make(chan struct{})
+	go func() { defer close(skyDone); content.Sky.Run(officeCtx, content.Office) }()
 	go func() { defer close(officeDone); content.Office.Run(officeCtx) }()
-	defer func() { cancelOffice(); <-officeDone }()
+	defer func() { cancelOffice(); <-officeDone; <-skyDone }()
 	server := &http.Server{
 		Handler:           paperdesk.NewContentHandler(webFiles, store, content),
 		ReadHeaderTimeout: 5 * time.Second,

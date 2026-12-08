@@ -104,7 +104,23 @@
               <input class="select-input" id="edition-date" type="date" min="1970-01-01" max="2100-12-31">
               <p class="rotation-note">Original deterministic artwork, changes once per UTC day when date is blank.</p>
             </div>
-            <div id="astronomy-controls" hidden><p class="rotation-note" id="sky-location-status"></p><details><summary class="field-label">Optional page-specific location override</summary>
+            <div id="astronomy-controls" hidden>
+              <label class="field-label interval-label" for="sky-view">Astronomy view</label>
+              <select class="select-input" id="sky-view"><option value="tonight">Tonight’s sky · official + catalog</option><option value="approximate">Sun and moon · legacy approximation</option></select>
+              <div id="sky-tonight-controls">
+                <label class="field-label interval-label" for="sky-observation">Observation time (local)</label>
+                <input id="sky-observation" type="time" class="select-input" value="21:00">
+                <label class="field-label interval-label" for="sky-pin-date">Observation date (blank = local day)</label>
+                <input id="sky-pin-date" type="date" class="select-input" min="1970-01-01" max="2100-12-31">
+                <label class="field-label interval-label" for="sky-contact">NASA/JPL application contact email</label>
+                <input id="sky-contact" type="email" maxlength="254" class="text-input" autocomplete="off" placeholder="Authorized contact">
+                <p id="sky-contact-note" class="rotation-note">The JPL automated-use policy requires an authorized contact email. Sent only to JPL in User-Agent, stored privately, never printed on frames.</p>
+                <div class="m2-actions"><label><input type="checkbox" id="sky-online"> Enable official JPL + USNO data</label></div>
+                <div class="m2-actions"><button class="quiet-button" id="sky-settings-save">Save sky settings</button><button class="quiet-button" id="sky-contact-clear">Disable & clear contact</button></div>
+                <p class="rotation-note" id="sky-provider-status" aria-live="polite"></p>
+                <p class="rotation-note">The star catalog and IAU boundaries work offline. Official body data is cached for the selected date, time and location; clouds are unknown.</p>
+              </div>
+              <div id="sky-approximate-controls" hidden><p class="rotation-note" id="sky-location-status"></p><details><summary class="field-label">Optional page-specific location override</summary>
               <label class="field-label interval-label" for="sky-latitude">Latitude (north +, south −)</label>
               <input class="select-input" type="number" step="any" min="-90" max="90" id="sky-latitude" placeholder="Explicit latitude">
               <label class="field-label interval-label" for="sky-longitude">Longitude (east +, west −)</label>
@@ -114,7 +130,7 @@
               <div class="m2-actions"><button class="quiet-button" id="sky-apply">Apply override</button><button class="quiet-button" id="sky-clear">Use shared location</button></div></details>
               <label class="field-label interval-label" for="sky-date">Sky date (empty = local day)</label>
               <input class="select-input" id="sky-date" type="date" min="1970-01-01" max="2100-12-31">
-              <p class="rotation-note">Approximate sun and lunar phase calculations, no network. Sky artwork is illustrative, not a star map.</p>
+              <p class="rotation-note">Approximate sun and lunar phase calculations, no network. Sky artwork is illustrative, not a star map.</p></div>
             </div>
             <div id="museum-controls" hidden>
               <label class="field-label interval-label" for="museum-work">Curated artwork</label>
@@ -195,7 +211,7 @@
           <div class="toast" id="toast" role="status" aria-live="polite"></div>
         </section>
       </main>
-      <footer class="app-footer"><span>PAPERDESK <b>·</b> M11 STUDIO</span><span>LOCAL ONLY <b>·</b> OPTIONAL PUBLIC NWS · NO ACCOUNTS</span></footer>
+      <footer class="app-footer"><span>PAPERDESK <b>·</b> M12 STUDIO</span><span>LOCAL ONLY <b>·</b> OPTIONAL PUBLIC FORECAST & SKY · NO ACCOUNTS</span></footer>
     </div>
   </body>
 </html>

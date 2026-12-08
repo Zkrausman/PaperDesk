@@ -13,11 +13,15 @@ type LocalContent struct {
 	Calendar *CalendarStore
 	Weather  *WeatherStore
 	Office   *OfficeStore
+	Sky      *SkyStore
 	now      func() time.Time
 }
 
 func NewLocalContent(root string) *LocalContent {
-	return &LocalContent{NewPhotoLibrary(filepath.Join(root, "photos")), NewCalendarStore(filepath.Join(root, "calendar.json")), NewWeatherStore(filepath.Join(root, "weather.json")), NewOfficeStore(root), time.Now}
+	office := NewOfficeStore(root)
+	sky := NewSkyStore(root)
+	office.onChange = sky.LocationChanged
+	return &LocalContent{NewPhotoLibrary(filepath.Join(root, "photos")), NewCalendarStore(filepath.Join(root, "calendar.json")), NewWeatherStore(filepath.Join(root, "weather.json")), office, sky, time.Now}
 }
 func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, error) {
 	if err := ValidateScene(scene); err != nil {
@@ -36,6 +40,15 @@ func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, erro
 	if scene.Kind == "museum" {
 		png, e := RenderMuseum(scene, c.now())
 		return png, "image/png", e
+	}
+	if scene.Kind == "astronomy" && scene.SkyView == "tonight" {
+		p, e := c.Office.Profile()
+		if e != nil {
+			return nil, "", e
+		}
+		q, snap, st := c.Sky.State(p, c.now())
+		svg, e := RenderTonightSky(scene, q, snap, st)
+		return []byte(svg), "image/svg+xml; charset=utf-8", e
 	}
 	if scene.Kind == "astronomy" {
 		city := ""
@@ -115,12 +128,67 @@ func (c *LocalContent) routes(mux *http.ServeMux) {
 			writeError(w, 500, "office profile unavailable")
 			return
 		}
+		settings, e := c.Sky.Settings()
+		if e != nil {
+			writeError(w, 500, "sky settings unavailable")
+			return
+		}
+		_, _, skyStatus := c.Sky.State(profile, c.now())
 		writeJSON(w, 200, struct {
-			Photos   []PhotoInfo    `json:"photos"`
-			Calendar CalendarStatus `json:"calendar"`
-			Weather  WeatherStatus  `json:"weather"`
-			Office   OfficeProfile  `json:"office"`
-		}{photos, calendar, weather, profile})
+			Photos      []PhotoInfo     `json:"photos"`
+			Calendar    CalendarStatus  `json:"calendar"`
+			Weather     WeatherStatus   `json:"weather"`
+			Office      OfficeProfile   `json:"office"`
+			SkySettings SkySettingsView `json:"skySettings"`
+			SkyStatus   SkyStatus       `json:"skyStatus"`
+		}{photos, calendar, weather, profile, settings.View(), skyStatus})
+	})
+	mux.HandleFunc("GET /api/sky/settings", func(w http.ResponseWriter, _ *http.Request) {
+		settings, e := c.Sky.Settings()
+		if e != nil {
+			writeError(w, 500, "sky settings unavailable")
+			return
+		}
+		writeJSON(w, 200, settings.View())
+	})
+	mux.HandleFunc("PUT /api/sky/settings", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Version      int    `json:"version"`
+			Enabled      bool   `json:"enabled"`
+			Observation  string `json:"observation"`
+			Date         string `json:"date"`
+			Contact      string `json:"contact"`
+			ClearContact bool   `json:"clearContact"`
+		}
+		if e := decodeJSON(w, r, &req); e != nil {
+			writeError(w, 400, "invalid sky settings")
+			return
+		}
+		old, _ := c.Sky.Settings()
+		contact := req.Contact
+		if contact == "" && !req.ClearContact {
+			contact = old.Contact
+		}
+		settings := SkySettings{req.Version, req.Enabled, req.Observation, req.Date, contact}
+		if e := ValidateSkySettings(settings); e != nil {
+			writeError(w, 422, e.Error())
+			return
+		}
+		view, e := c.Sky.Set(settings)
+		if e != nil {
+			writeError(w, 500, "sky settings could not be saved")
+			return
+		}
+		writeJSON(w, 200, view)
+	})
+	mux.HandleFunc("GET /api/sky/status", func(w http.ResponseWriter, _ *http.Request) {
+		profile, e := c.Office.Profile()
+		if e != nil {
+			writeError(w, 500, "office profile unavailable")
+			return
+		}
+		_, _, st := c.Sky.State(profile, c.now())
+		writeJSON(w, 200, st)
 	})
 	mux.HandleFunc("GET /api/weather/status", func(w http.ResponseWriter, _ *http.Request) {
 		_, status, e := c.WeatherState(c.now())

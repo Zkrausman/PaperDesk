@@ -133,6 +133,7 @@ type officeWeatherCache struct {
 }
 type officeFetch func(context.Context, OfficeProfile, time.Time) (WeatherSnapshot, error)
 type OfficeStore struct {
+	onChange                                           func()
 	successFromSaved                                   bool
 	mu                                                 sync.Mutex
 	path, cachePath                                    string
@@ -204,6 +205,9 @@ func (s *OfficeStore) Set(p OfficeProfile) (OfficeProfile, error) {
 	s.retries = 0
 	s.loadCacheLocked()
 	s.signal()
+	if s.onChange != nil {
+		s.onChange()
+	}
 	return p, nil
 }
 func (s *OfficeStore) loadCacheLocked() {

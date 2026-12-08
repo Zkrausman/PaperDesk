@@ -124,6 +124,8 @@ func runSky(out string) error {
 		return e
 	}
 	s := paperdesk.DefaultConfig().Scenes[3]
+	s.SkyView = "approximate"
+	s.Title = "Sun and moon"
 	s.SkyDate = "2026-12-08"
 	for _, mode := range []string{"unconfigured", "greenwich-example", "summer-polar-example"} {
 		if mode == "greenwich-example" {

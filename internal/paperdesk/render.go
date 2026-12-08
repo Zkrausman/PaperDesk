@@ -28,6 +28,9 @@ func RenderSVGWithAgenda(scene Scene, agenda *AgendaView) (string, error) {
 	if scene.Kind == "museum" {
 		return "", fmt.Errorf("use the local museum PNG renderer for this page")
 	}
+	if scene.Kind == "astronomy" && scene.SkyView == "tonight" {
+		return RenderTonightSky(scene, SkyQuery{}, nil, SkyStatus{Problem: "location-not-set", USNO: "offline", JPL: "offline"})
+	}
 	if scene.Kind == "astronomy" {
 		return RenderAstronomy(scene, time.Now())
 	}

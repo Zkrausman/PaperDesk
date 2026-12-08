@@ -52,6 +52,7 @@ type Scene struct {
 	SkyLongitude         *float64 `json:"skyLongitude,omitempty"`
 	SkyZone              string   `json:"skyZone,omitempty"`
 	SkyDate              string   `json:"skyDate,omitempty"`
+	SkyView              string   `json:"skyView,omitempty"`
 	MuseumWork           string   `json:"museumWork,omitempty"`
 	MuseumCaption        bool     `json:"museumCaption,omitempty"`
 }
@@ -135,7 +136,7 @@ func DefaultConfig() Config {
 		{ID: "weather", Kind: "weather", Title: "The week ahead", Accent: blue, Widgets: []string{"weather"}, WeatherUnit: "F"},
 		{ID: "ambient", Kind: "ambient", Title: "Quiet horizon", Accent: green, Widgets: []string{"ambient"}, ArtStyle: "horizon"},
 		{ID: "generative", Kind: "generative", Title: "Edition of the day", Accent: red, Widgets: []string{"generative"}, ArtStyle: "geometry"},
-		{ID: "astronomy", Kind: "astronomy", Title: "Sun and moon", Accent: blue, Widgets: []string{"astronomy"}},
+		{ID: "astronomy", Kind: "astronomy", Title: "Tonight’s sky", Accent: blue, Widgets: []string{"astronomy"}, SkyView: "tonight"},
 		{ID: "museum", Kind: "museum", Title: "Personal museum", Accent: green, Widgets: []string{"museum"}, MuseumWork: "daily", MuseumCaption: true},
 	}
 	c.Rotation.PageIDs = []string{"weather", "ambient", "generative", "astronomy", "museum"}

@@ -9,6 +9,9 @@ import (
 )
 
 func validateSky(s Scene) error {
+	if s.SkyView != "" && (s.Kind != "astronomy" || s.SkyView != "tonight" && s.SkyView != "approximate") {
+		return errors.New("invalid astronomy view")
+	}
 	active := s.SkyLatitude != nil || s.SkyLongitude != nil || s.SkyZone != ""
 	if s.Kind != "astronomy" && (active || s.SkyDate != "") {
 		return errors.New("sky settings require an astronomy page")

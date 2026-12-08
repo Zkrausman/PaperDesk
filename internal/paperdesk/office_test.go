@@ -51,6 +51,7 @@ func TestOfficeProfileValidationPersistenceAndSharedSky(t *testing.T) {
 	c := NewLocalContent(root)
 	c.now = func() time.Time { return nwsTestTime }
 	sky := DefaultConfig().Scenes[3]
+	sky.SkyView = "approximate"
 	frame, _, e := c.Render(sky, 0)
 	if e != nil || !strings.Contains(string(frame), "Demo Harbor") || strings.Contains(string(frame), "LOCATION NOT SET") || strings.Contains(string(frame), "10.12") {
 		t.Fatal(e, string(frame))
