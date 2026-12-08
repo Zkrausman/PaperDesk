@@ -2,7 +2,7 @@
 
 ## Build and artifacts
 
-Executed the actual pinned local toolchain preparation and `firmware/tools/build-esp32.sh` successfully. Preparation verified the official Arduino CLI archive checksum and the three pinned library commits. Espressif core 3.3.10 was installed successfully in `.paperdesk/toolchain/`; subsequent preparation found that exact version already installed. The toolchain and outputs are ignored by Git. The proof build had no `private_config.h` present, no user Wi-Fi credentials, and no feed token.
+Executed the actual pinned local toolchain preparation and `firmware/tools/build-esp32.sh` successfully. Preparation verified the official Arduino CLI archive checksum and the three pinned library commits. Espressif core 3.3.10 was installed successfully in `.paperdesk/toolchain/`; subsequent preparation found that exact version already installed. The toolchain and outputs are ignored by Git. The final two builds staged the unchanged firmware sources in `.paperdesk/firmware-build/unconfigured-sketch/e1002/`; the staged sources matched their repository counterparts, both builds reproduced the app and merged-image hashes below, and no generated sketch export remained in the source tree. The proof build had no `private_config.h` present, no user Wi-Fi credentials, and no feed token.
 
 Observed compiler summary (final build):
 
@@ -19,10 +19,10 @@ Local artifacts in `.paperdesk/firmware-build/artifacts/`:
 
 | File | SHA-256 |
 |---|---|
-| `e1002.ino.bin` (1,059,376 bytes) | `9a89a4cd9bc53d10895f4eaf9da5f3ea3a273b5285fed8ed48e06991b31bf17f` |
+| `e1002.ino.bin` (1,059,376 bytes) | `6e70b66fa850ff52a2074b88afc689a2b22bff539d81a6a7e0a1ebe9de04a31f` |
 | `e1002.ino.bootloader.bin` | `c31d7fa1bfbd3650b4f949ceab15949cbbc867475d26c2909c5748fbd8f60c0e` |
 | `e1002.ino.partitions.bin` | `d8bdbdc14e4638b764b6b67fbe7dd2ad82592f8ee24a8615e781d7ed0dbcd0af` |
-| `e1002.ino.merged.bin` (33,554,432 bytes) | `4dd26083c7580b0553caf06cf3a5af0f62eb4e2eee27d1c30445dd3e4c691ff6` |
+| `e1002.ino.merged.bin` (33,554,432 bytes) | `0a82a1e228f524a0915f651c0df9a2f2e53cd23cf87cf9415c37fc441875fd56` |
 
 Build artifact checksums above were reproduced by a second invocation of the build script in the same isolated environment. The executable is deliberately unconfigured; a user-specific build is separate and private.
 

@@ -19,7 +19,7 @@ firmware/tools/host-tests.sh
 firmware/tools/host-tests.sh --sanitize
 ```
 
-The first script explicitly downloads the pinned official toolchain (Linux x86-64), checks the Arduino CLI archive SHA-256, and uses local package indexes and pinned library commits. The Arduino package manager verifies its indexed archive checksums. Everything is in ignored `.paperdesk/toolchain/`, including Arduino paths, downloads and build cache. Metrics are disabled. The install occupies about 7.1 GiB on this machine because the official core includes cross-toolchains and SDK libraries for several ESP32 families. No global install is required. The build script verifies pins and compiles only; it refuses to overwrite the unconfigured proof while a private configuration exists. `--configured` builds elsewhere and suppresses compiler diagnostics that might quote private literals.
+The first script explicitly downloads the pinned official toolchain (Linux x86-64), checks the Arduino CLI archive SHA-256, and uses local package indexes and pinned library commits. The Arduino package manager verifies its indexed archive checksums. Everything is in ignored `.paperdesk/toolchain/`, including Arduino paths, downloads and build cache. Metrics are disabled. The install occupies about 7.1 GiB on this machine because the official core includes cross-toolchains and SDK libraries for several ESP32 families. No global install is required. The build script verifies pins, stages the known sketch sources inside ignored build storage, and compiles only; it refuses to overwrite the unconfigured proof while a private configuration exists. This also confines Arduino CLI’s additional sketch-folder exports to ignored storage. `--configured` builds elsewhere and suppresses compiler diagnostics that might quote private literals.
 
 | Component | Pin used |
 |---|---|
@@ -87,7 +87,7 @@ go run ./cmd/pack-frame -in samples/m3/local-agenda.png -replace
 
 ```sh
 mkdir -p .paperdesk/device
-(umask 077; openssl rand -hex 32 > .paperdesk/device/feed-token)
+(umask 077; set -o noclobber; openssl rand -hex 32 > .paperdesk/device/feed-token)
 go run ./cmd/device-feed -addr 192.168.1.10:8081 -token-file .paperdesk/device/feed-token
 ```
 
@@ -96,7 +96,7 @@ The default command without `-addr` listens on loopback for local checks. A repe
 4. On your own computer, copy `firmware/e1002/private_config.example.h` to ignored `firmware/e1002/private_config.h` using private permissions. Edit this file locally with your 2.4 GHz Wi-Fi SSID, WPA password, the feed IP/port and bearer token. Do not commit or share it. Compiled configured binaries contain these values, so do not share the private artifacts. No user credentials were used in the verification build. For initial cache setup, leave format disabled until you have backed up the device and explicitly accept initializing its LittleFS partition; then, if needed, set the cache-format opt-in true for initialization and return it to false afterward.
 
 ```sh
-(umask 077; cp firmware/e1002/private_config.example.h firmware/e1002/private_config.h)
+(umask 077; cp -n firmware/e1002/private_config.example.h firmware/e1002/private_config.h)
 firmware/tools/build-esp32.sh --configured
 ```
 
