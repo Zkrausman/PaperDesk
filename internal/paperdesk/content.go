@@ -106,7 +106,7 @@ func (c *LocalContent) WeatherState(now time.Time) (*WeatherSnapshot, WeatherSta
 	}
 	return w, status, e
 }
-func (c *LocalContent) routes(mux *http.ServeMux) {
+func (c *LocalContent) routes(mux *http.ServeMux, store *WorkspaceStore) {
 	mux.HandleFunc("GET /api/content", func(w http.ResponseWriter, _ *http.Request) {
 		photos, e := c.Photos.List()
 		if e != nil {
@@ -303,14 +303,20 @@ func (c *LocalContent) routes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /api/render-content", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
-			Scene      Scene `json:"scene"`
-			PhotoIndex int   `json:"photoIndex"`
+			Scene      Scene  `json:"scene"`
+			PhotoIndex int    `json:"photoIndex"`
+			Theme      *Theme `json:"theme,omitempty"`
 		}
 		if e := decodeJSON(w, r, &req); e != nil {
 			writeError(w, 400, e.Error())
 			return
 		}
-		data, kind, e := c.Render(req.Scene, req.PhotoIndex)
+		theme, e := themeForRequest(req.Scene, req.Theme, store)
+		if e != nil {
+			writeError(w, 422, e.Error())
+			return
+		}
+		data, kind, e := c.RenderWithTheme(req.Scene, req.PhotoIndex, theme)
 		if e != nil {
 			writeError(w, 422, e.Error())
 			return

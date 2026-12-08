@@ -16,10 +16,10 @@
           <span>Paper<span class="brand-light">Desk</span></span>
         </a>
         <div class="topbar-context"><span class="local-dot"></span>LOCAL WORKSPACE <span class="context-divider">/</span> E1002 STUDIO</div>
-        <button class="top-button" id="setup-open" type="button">Setup simulator <span aria-hidden="true">↗</span></button>
+        <div class="topbar-actions"><button class="top-button" id="theme-studio-open" type="button">Theme Studio</button><button class="top-button" id="editor-appearance" type="button" aria-pressed="false">Dark editor</button><button class="top-button" id="setup-open" type="button">Setup <span aria-hidden="true">↗</span></button></div>
       </header>
 
-      <main class="workspace">
+      <main class="workspace" id="page-editor">
         <aside class="editor-panel" aria-label="Dashboard editor">
           <div class="panel-heading">
             <div class="eyebrow">DESIGN WORKSPACE</div>
@@ -38,7 +38,12 @@
             <label class="field-label" for="page-title">Page title</label>
             <input id="page-title" class="text-input" type="text" maxlength="48" autocomplete="off">
 
-            <div class="field-row"><span class="field-label">Accent ink</span><span class="subtle-label">SIX COLOR PALETTE</span></div>
+            <label class="field-label" for="page-theme">Display theme · this page</label>
+            <select id="page-theme" class="select-input"></select>
+            <label class="field-label" for="workspace-theme">Display theme · workspace default</label>
+            <select id="workspace-theme" class="select-input"></select>
+            <p id="page-theme-note" class="rotation-note">Editor appearance is separate from display inks.</p>
+            <div class="field-row"><span class="field-label">Original / art accent</span><span class="subtle-label">SIX COLOR PALETTE</span></div>
             <div class="swatch-row" id="swatches" role="group" aria-label="Choose an accent ink"></div>
 
             <div class="field-row widget-heading"><span class="field-label">Widgets</span><span class="subtle-label">LOCAL OR SAMPLE DATA</span></div>
@@ -208,10 +213,47 @@
             <ol id="sim-steps"></ol>
             <div class="sim-stop"><span>PHYSICAL FLASH</span><b>NOT RUN</b><small>No device or USB connection is present.</small></div>
           </section>
-          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
         </section>
       </main>
-      <footer class="app-footer"><span>PAPERDESK <b>·</b> M12 STUDIO</span><span>LOCAL ONLY <b>·</b> OPTIONAL PUBLIC FORECAST & SKY · NO ACCOUNTS</span></footer>
+      <main class="theme-studio" id="theme-studio" hidden>
+        <header class="theme-studio-heading">
+          <div><div class="eyebrow">PHYSICAL E-PAPER COLOR</div><h1>Theme Studio</h1><p>Six real inks. Create a design language for every page without recoloring your art.</p></div>
+          <button id="theme-studio-close" class="quiet-button" type="button">← Back to pages</button>
+        </header>
+        <section class="theme-studio-grid">
+          <aside class="theme-studio-controls" aria-label="Theme controls">
+            <div class="section-label">THEME LIBRARY</div>
+            <label class="field-label interval-label" for="theme-library">Preset or custom theme</label>
+            <select id="theme-library" class="select-input"></select>
+            <div class="m2-actions"><button class="quiet-button" id="theme-new">Create theme</button><button class="quiet-button" id="theme-copy">Duplicate</button></div>
+            <label class="field-label interval-label" for="theme-name">Theme name</label>
+            <input class="text-input" id="theme-name" maxlength="40">
+            <div class="theme-roles" id="theme-roles"></div>
+            <p class="theme-contrast" id="theme-contrast" role="status"></p>
+            <div class="m2-actions"><button class="download-button" id="theme-save">Save custom theme</button><button class="quiet-button" id="theme-delete">Delete</button><button class="quiet-button" id="theme-draft-reset">Reset draft</button></div>
+            <div class="theme-separator"></div>
+            <div class="section-label">APPLY & SAVE</div>
+            <p class="rotation-note" id="theme-current-page"></p>
+            <div class="m2-actions"><button class="quiet-button" id="theme-apply">Apply to this page</button><button class="quiet-button" id="theme-default">Set workspace default</button></div>
+            <div class="m2-actions"><button class="quiet-button" id="theme-reset-page">Use workspace default</button><button class="quiet-button" id="theme-reset-default">Reset default to original</button></div>
+            <button id="theme-workspace-save" class="download-button" type="button">Save workspace</button>
+            <p id="theme-save-status" class="rotation-note" aria-live="polite">Theme edits are saved with the workspace.</p>
+            <div class="theme-separator"></div>
+            <div class="section-label">PORTABLE THEMES</div>
+            <div class="m2-actions"><button class="quiet-button" id="theme-export">Export theme JSON</button><label class="quiet-button theme-file-label">Import theme JSON<input id="theme-import" type="file" accept=".json,application/json"></label></div>
+            <p class="rotation-note">4 KiB max · imports create a new custom draft, never replace an existing theme.</p>
+          </aside>
+          <section class="theme-preview-panel" aria-label="Native theme preview">
+            <div class="theme-preview-header"><div><div class="eyebrow">NATIVE 800 × 480</div><h2 id="theme-preview-title">Design specimen</h2></div><label class="field-label">Preview widget<select class="select-input" id="theme-sample"><option value="dashboard">Agenda + widgets</option><option value="weather">Seven-day forecast</option><option value="ambient">Ambient artwork</option><option value="sky">Tonight’s Sky</option><option value="museum">Personal museum</option></select></label></div>
+            <div class="theme-preview-frame"><img id="theme-preview" alt="Native six-ink sample frame"></div>
+            <p class="rotation-note" id="theme-preview-status" role="status">Edit the roles to preview the native rendering.</p>
+            <div class="theme-info"><strong>Six inks, not browser colors.</strong><p>Artwork and sky-map data retain their colors. The display theme changes the surrounding paper, typography, accent, and secondary role. Text is automatically assigned legible contrast. Editor light/dark preference does not change any exported frame.</p></div>
+          </section>
+        </section>
+      </main>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <footer class="app-footer"><span>PAPERDESK <b>·</b> M13 STUDIO</span><span>LOCAL ONLY <b>·</b> OPTIONAL PUBLIC FORECAST & SKY · NO ACCOUNTS</span></footer>
     </div>
   </body>
 </html>

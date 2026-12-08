@@ -55,6 +55,8 @@ type Scene struct {
 	SkyView              string   `json:"skyView,omitempty"`
 	MuseumWork           string   `json:"museumWork,omitempty"`
 	MuseumCaption        bool     `json:"museumCaption,omitempty"`
+	ThemeID              string   `json:"themeId,omitempty"`
+	themeActive          bool
 }
 
 type DeviceProfile struct {
@@ -145,6 +147,9 @@ func DefaultConfig() Config {
 }
 
 func ValidateScene(scene Scene) error {
+	if scene.ThemeID != "" && !themeIDPattern.MatchString(scene.ThemeID) {
+		return errors.New("invalid page theme ID")
+	}
 	if scene.ID == "" || len(scene.ID) > 48 {
 		return errors.New("page id must contain 1–48 characters")
 	}

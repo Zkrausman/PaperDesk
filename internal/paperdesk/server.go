@@ -20,14 +20,18 @@ func NewContentHandler(embedded fs.FS, store *WorkspaceStore, content *LocalCont
 }
 func newHandler(embedded fs.FS, content *LocalContent, stores ...*WorkspaceStore) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/config", handleConfig)
-	mux.HandleFunc("POST /api/render", handleRender)
-	mux.HandleFunc("POST /api/setup-simulation", func(w http.ResponseWriter, r *http.Request) { handleSetupSimulation(w, r, content) })
-	if content != nil {
-		content.routes(mux)
+	var store *WorkspaceStore
+	if len(stores) > 0 {
+		store = stores[0]
 	}
-	if len(stores) > 0 && stores[0] != nil {
-		store := stores[0]
+	mux.HandleFunc("GET /api/config", handleConfig)
+	mux.HandleFunc("POST /api/render", func(w http.ResponseWriter, r *http.Request) { handleRender(w, r, store) })
+	themeRoutes(mux)
+	mux.HandleFunc("POST /api/setup-simulation", func(w http.ResponseWriter, r *http.Request) { handleSetupSimulation(w, r, content, store) })
+	if content != nil {
+		content.routes(mux, store)
+	}
+	if store != nil {
 		mux.HandleFunc("GET /api/workspace", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, store.Get()) })
 		mux.HandleFunc("PUT /api/workspace", func(w http.ResponseWriter, r *http.Request) {
 			var doc Workspace
@@ -72,14 +76,19 @@ func handleConfig(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, DefaultConfig())
 }
 
-func handleRender(w http.ResponseWriter, r *http.Request) {
+func handleRender(w http.ResponseWriter, r *http.Request, store *WorkspaceStore) {
 	var scene Scene
 	if err := decodeJSON(w, r, &scene); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	theme, e := themeForRequest(scene, nil, store)
+	if e != nil {
+		writeError(w, 422, e.Error())
+		return
+	}
 	if scene.Kind == "museum" {
-		png, err := RenderMuseum(scene, time.Now())
+		png, err := renderMuseum(scene, time.Now(), theme)
 		if err != nil {
 			writeError(w, http.StatusUnprocessableEntity, err.Error())
 			return
@@ -89,22 +98,34 @@ func handleRender(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(png)
 		return
 	}
+	if theme != nil {
+		scene.themeActive = true
+	}
 	svg, err := RenderSVG(scene)
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
+	data := []byte(svg)
+	if theme != nil {
+		data, err = themeSVG(data, scene, *theme)
+		if err != nil {
+			writeError(w, 422, err.Error())
+			return
+		}
+	}
 	w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusOK)
-	_, _ = io.WriteString(w, svg)
+	w.WriteHeader(200)
+	_, _ = w.Write(data)
 }
 
-func handleSetupSimulation(w http.ResponseWriter, r *http.Request, content *LocalContent) {
+func handleSetupSimulation(w http.ResponseWriter, r *http.Request, content *LocalContent, store *WorkspaceStore) {
 	var req struct {
 		SceneID    string `json:"sceneId"`
 		Scene      *Scene `json:"scene,omitempty"`
 		PhotoIndex int    `json:"photoIndex,omitempty"`
+		Theme      *Theme `json:"theme,omitempty"`
 	}
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -121,15 +142,25 @@ func handleSetupSimulation(w http.ResponseWriter, r *http.Request, content *Loca
 	if req.Scene != nil {
 		found = req.Scene.ID == req.SceneID
 		if found {
+			theme, e := themeForRequest(*req.Scene, req.Theme, store)
+			if e != nil {
+				writeError(w, 422, e.Error())
+				return
+			}
 			if content != nil {
-				_, _, err := content.Render(*req.Scene, req.PhotoIndex)
+				_, _, err := content.RenderWithTheme(*req.Scene, req.PhotoIndex, theme)
 				found = err == nil
 			} else {
 				if req.Scene.Kind == "museum" {
-					_, err := RenderMuseum(*req.Scene, time.Now())
+					_, err := renderMuseum(*req.Scene, time.Now(), theme)
 					found = err == nil
 				} else {
-					_, err := RenderSVG(*req.Scene)
+					scene := *req.Scene
+					scene.themeActive = theme != nil
+					svg, err := RenderSVG(scene)
+					if err == nil && theme != nil {
+						_, err = themeSVG([]byte(svg), scene, *theme)
+					}
 					found = err == nil
 				}
 			}

@@ -113,6 +113,9 @@ func skyDash(s string) string {
 }
 func renderSkyChart(b *strings.Builder, s Scene, q SkyQuery, snap *SkySnapshot, cat skyCatalog) {
 	const cx, cy, R = 205., 273., 153.
+	if s.themeActive {
+		b.WriteString(`<g data-paperdesk-art="true">`)
+	}
 	circle(b, int(cx), int(cy), int(R), black)
 	// Zenith-distance 30° and 60° rings, cardinal directions north up,
 	// east left as when looking upwards: not a terrestrial map.
@@ -120,9 +123,11 @@ func renderSkyChart(b *strings.Builder, s Scene, q SkyQuery, snap *SkySnapshot, 
 		fmt.Fprintf(b, `<circle cx="205" cy="273" r="%d" fill="none" stroke="%s" stroke-width="1" stroke-dasharray="2 5"/>`, r, blue)
 	}
 	label(b, 205, 132, white, "middle", "N")
-	label(b, 44, 277, black, "end", "E")
-	label(b, 366, 277, black, "start", "W")
-	label(b, 205, 441, black, "middle", "S")
+	if !s.themeActive {
+		label(b, 44, 277, black, "end", "E")
+		label(b, 366, 277, black, "start", "W")
+		label(b, 205, 441, black, "middle", "S")
+	}
 	jd := julianDate(q.At)
 	lst := sidereal(jd, q.Lon)
 	// B1875-defined boundary segments are precessed and projected, sampled
@@ -239,6 +244,13 @@ func renderSkyChart(b *strings.Builder, s Scene, q SkyQuery, snap *SkySnapshot, 
 		}
 	}
 
+	if s.themeActive {
+		b.WriteString("</g>")
+		b.WriteString(`<circle cx="205" cy="273" r="153" fill="none" stroke="#20201E" stroke-width="1.5"/>`)
+		label(b, 44, 277, black, "end", "E")
+		label(b, 366, 277, black, "start", "W")
+		label(b, 205, 441, black, "middle", "S")
+	}
 }
 func RenderTonightSky(s Scene, q SkyQuery, snap *SkySnapshot, st SkyStatus) (string, error) {
 	if e := ValidateScene(s); e != nil {
@@ -274,9 +286,16 @@ func RenderTonightSky(s Scene, q SkyQuery, snap *SkySnapshot, st SkyStatus) (str
 		}
 		renderSkyChart(&b, s, q, snap, cat)
 	} else {
+		if s.themeActive {
+			b.WriteString(`<g data-paperdesk-art="true">`)
+		}
 		circle(&b, 205, 273, 153, black)
 		officeText(&b, 205, 270, 19, white, "middle", "Georgia,serif", "Location / time needed")
 		officeText(&b, 205, 296, 12, white, "middle", "Arial,sans-serif", "No star positions invented")
+		if s.themeActive {
+			b.WriteString("</g>")
+			b.WriteString(`<circle cx="205" cy="273" r="153" fill="none" stroke="#20201E" stroke-width="1.5"/>`)
+		}
 	}
 	line(&b, 395, 124, 395, 443, 1, black)
 	daily := &SkyDaily{}

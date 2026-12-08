@@ -1,6 +1,6 @@
 # PaperDesk
 
-PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. The original editor is offline; M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files. M4 adds a checksummed device frame format, an isolated read-only LAN feed, and compiled ESP32-S3 firmware with host-tested cache, retry and refresh policy. M5 adds conservative daily maintenance refresh and an explicit all-white storage-clear workflow. M6 adds a periodically verified, read-only subscription to one explicitly selected local ICS file. M7 changes fresh workspaces to office-first weather and ambient art; the calendar is optional. M8 adds daily procedural art, M9 adds local approximate astronomy, and M10 adds a curated offline personal museum. M11 adds a shared private office location and an opt-in public NWS forecast. M12 adds the real location/time-specific Tonight’s Sky chart.
+PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. The original editor is offline; M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files. M4 adds a checksummed device frame format, an isolated read-only LAN feed, and compiled ESP32-S3 firmware with host-tested cache, retry and refresh policy. M5 adds conservative daily maintenance refresh and an explicit all-white storage-clear workflow. M6 adds a periodically verified, read-only subscription to one explicitly selected local ICS file. M7 changes fresh workspaces to office-first weather and ambient art; the calendar is optional. M8 adds daily procedural art, M9 adds local approximate astronomy, and M10 adds a curated offline personal museum. M11 adds a shared private office location and an opt-in public NWS forecast. M12 adds the real location/time-specific Tonight’s Sky chart. M13 adds a dedicated six-ink Theme Studio.
 
 ## Run locally
 
@@ -34,7 +34,7 @@ The editor listens only on loopback; private profile and data must not be expose
 - Add or remove up to eight dashboard/gallery pages. The page list is the rotation order; move the selected page earlier or later. Keep at least one page.
 - The original M1 layout preserves its fixed widget positions. Feature left, Feature right and Equal columns assign visible widgets to non-overlapping positions. Drag the widget slots or use their move buttons to change order; focus and side slots adapt card content for readability. Galleries retain the full-page postcard template until photos are selected.
 - Click **Save** to write the current document. Unsaved edits stay in memory, and leaving with unsaved changes prompts a browser confirmation. Rotation enablement, interval, ordering, titles, colors and placement persist on save.
-- Local workspace path defaults to `.paperdesk/workspace.json` (ignored by Git). To choose another file: `go run . -workspace /path/to/workspace.json`. Run one server per workspace file. The document has a version and revision; obsolete version 1 documents migrate through version 2 to version 3 on load, preserving original layouts and defaulting timed rotation to disabled. Version 2 documents migrate to version 3 with local content disabled until explicitly selected. Version 3 migrates to version 4 without changing saved pages, settings, or rotation. Invalid or unknown versions fail startup without overwriting the file. Existing valid files are replaced atomically using a same-directory temporary file, file sync, rename and directory sync. Stale browser saves in the same server instance return a conflict rather than overwriting a newer edit; reload before saving again. No account, network services, or imported personal data are required.
+- Local workspace path defaults to `.paperdesk/workspace.json` (ignored by Git). To choose another file: `go run . -workspace /path/to/workspace.json`. Run one server per workspace file. The document has a version and revision; obsolete version 1 documents migrate through version 2 to version 3 on load, preserving original layouts and defaulting timed rotation to disabled. Version 2 documents migrate to version 3 with local content disabled until explicitly selected. Version 3 migrates to version 4 without changing saved pages, settings, or rotation; version 4 migrates to version 5 with original display colors and no custom themes, preserving the existing pages. Invalid or unknown versions fail startup without overwriting the file. Existing valid files are replaced atomically using a same-directory temporary file, file sync, rename and directory sync. Stale browser saves in the same server instance return a conflict rather than overwriting a newer edit; reload before saving again. No account, network services, or imported personal data are required.
 - Setup opens the simulator against the active editable scene, including unsaved local templates. Flashing remains skipped.
 
 ## M3 local content
@@ -105,6 +105,8 @@ Useful official references:
 - [Seeed official E-Series firmware hub (recovery and self-test reference)](https://seeed-projects.github.io/OSHW-reTerminal-Series-E-D/)
 
 ## Roadmap
+
+- **M13 — Theme Studio (offline-tested):** six presets plus named custom roles, per-page/default inheritance, independent editor appearance, native previews and bounded theme import/export.
 
 - **M12 — Tonight’s Sky (offline-tested; real USNO and JPL fetch verified):** actual observation-specific chart, catalog and IAU boundaries, independent cached official solar/lunar and planetary data.
 
@@ -281,3 +283,36 @@ python3 tools/rasterize_samples.py samples/m12/catalog-only.svg
 ```
 
 The initial owner-approved private location/contact was configured locally and a real USNO and complete nine-target JPL fetch succeeded at the chosen evening time. Both the local private preview and the checked-in catalog-only example were rasterized and verified at exactly 800×480 using only six supported preview inks. Private observations, contact and live cache are excluded from Git; use `go run ./cmd/sky-preview -out .paperdesk/sky-preview/your-preview.svg` to export from the existing cache without fetching. Pass `-refresh` for a due official check, only when the editor is not running for that data directory. The app continues to require loopback; no public deployment, browser acceptance or physical flashing performed.
+
+
+## M13 Theme Studio
+
+Open **Theme Studio** from the editor header. The dedicated responsive studio shows actual 800×480 native dashboard, weather, ambient-art, Tonight’s Sky and museum specimen frames without reading personal content or making network requests. Change the four physical ink roles and see the preview update. The library includes Newspaper, Midnight, Japanese ink, Bauhaus, Museum linen and Blueprint.
+
+- Use a preset as is, or **Create theme** / **Duplicate**, edit its name and four roles, then **Save custom theme**. Renaming preserves the custom ID and every reference. Up to 12 custom themes are allowed; names and lowercase IDs must be unique (preset names reserved). Deleting a custom theme resets affected page references to inherit, and its workspace default to Original if applicable. Reset draft restores the saved copy.
+- Apply a saved theme to the active page or as the workspace default. The page selector also allows explicit Original or inheritance. Use **Save workspace** to persist the draft library, selected defaults and page references atomically. Original retains the existing unthemed renderers and per-page art accent; selecting a physical theme changes chrome roles but not the art seed. Workspace v5 migration leaves v4 and older pages, rotation and appearance intact (Original default).
+- Export a version-1 JSON containing only the selected theme's name/ID and four roles. The local import endpoint enforces UTF-8 JSON, one object, known fields, ≤4 KiB and valid contrast. Import creates a new custom draft, never overwrites existing themes. Browser **Dark editor / Light editor** is stored in browser-local preference storage and does not affect any physical frame or theme file.
+- Colors must be from the six preview inks. Using approximate preview RGB luminance, body text/background must meet 4.5:1, accent/background and secondary/background 3:1. Some ink combinations cannot meet these ratios and are rejected before preview/save. In the renderer, small text uses a ≥4.5:1 readable-ink fallback when an accent is graphics-only. Where a solid badge color cannot support readable text in the six inks, the renderer substitutes the validated text/background pair and retains the accent outline. Protected illustrations, star-chart encodings, and artwork pixels are never remapped; only surrounding chrome is transformed. A themed photo has a narrow frame around the same deterministic art-area quantizer; the museum art-area pixels are identical to the unthemed rendition while its caption and surrounding presentation are themed. Contrast numbers model the RGB preview, not measured pigments, panel temperature or real lighting.
+
+The preview sends bounded theme data to the local renderer, not arbitrary SVG/CSS or remote assets. Native rendering, setup simulation and exported frames resolve the selected palette, including unsaved studio drafts, while the firmware's slow full-refresh policy is unchanged. Browser dark-mode preference affects the application UI only.
+
+### Actual physical-ink specimens
+
+| Theme | Native dashboard preview |
+|---|---|
+| Newspaper | [PNG](samples/m13/newspaper-dashboard.png) |
+| Midnight | [PNG](samples/m13/midnight-dashboard.png) |
+| Japanese ink | [PNG](samples/m13/japanese-ink-dashboard.png) |
+| Bauhaus | [PNG](samples/m13/bauhaus-dashboard.png) |
+| Museum linen | [PNG](samples/m13/museum-linen-dashboard.png) |
+| Blueprint | [PNG](samples/m13/blueprint-dashboard.png) |
+| Custom Sunprint | [PNG](samples/m13/custom-sunprint-dashboard.png) |
+
+Also: [Midnight weather](samples/m13/midnight-weather.png), [Bauhaus weather](samples/m13/bauhaus-weather.png), [Bauhaus ambient](samples/m13/bauhaus-ambient.png), [Midnight sky](samples/m13/midnight-sky.png), [Midnight museum](samples/m13/midnight-museum.png). Sky specimen data/derivative image is licensed CC BY-SA 4.0 as in [catalog attribution](internal/paperdesk/sky_assets/ATTRIBUTION.md); museum image attribution remains as in M10. Reproduce using the native specimen exporter and optional offline rasterizer:
+
+```sh
+go run ./cmd/export-theme-samples
+python3 tools/rasterize_samples.py samples/m13/*.svg
+```
+
+Actual offline tests cover all native renderers with the presets; SVG dimensions/palette and protected-art ink sequence, photo/museum pixel invariance, migrated/saved theme references and revision conflicts, bounds and invalid contrast, local preview/import routes, and JavaScript selection/deletion/export/preferences. All twelve sample PNGs were independently checked at 800×480 with the six allowed preview inks. No browser click-through or native panel acceptance is claimed (permission unchanged; no physical flash).

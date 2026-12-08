@@ -5,6 +5,7 @@ import { calendarStatusText, calendarFrameKey } from "/calendar-status.mjs";
 
 import { dailyFrameKey } from "/daily-frame.mjs";
 import { skyStatusText, skyFrameKey } from "/sky-status.mjs";
+import {roles,originalTheme,maxCustomThemes,validateTheme,contrastRatio,effectiveTheme,deleteThemeReference,editorAppearance,themeFile} from "/theme-studio.mjs";
 import { weatherStatusText, weatherFrameKey } from "/weather-status.mjs";
 
 const $ = (selector) => document.querySelector(selector);
@@ -34,6 +35,8 @@ let photoIndex=0;
 const photoStates=new Map();
 let importing=false;
 let frameType="";
+let themePresets=[],customThemes=[],workspaceTheme=originalTheme;
+let themeDraft=null,themePreviewVersion=0,themePreviewTimer,themePreviewURL="",studioOpen=false,studioResumeRotation=false;
 function photoSettings(scene) {scene.photoIds ||= []; scene.photoFit ||= "cover"; scene.photoDither ||= "ordered"; scene.photoIntervalMinutes ||= 30;}
 function resetPhoto(index=0) {photoIndex=index;photoStates.set(activeId,{anchor:performance.now(),index});paintPhotoPosition();}
 function syncPhoto() {
@@ -248,18 +251,142 @@ function paintLayout(scene) {
     row.append(controls);slots.append(row);
   });
 }
+function allThemes(){return [...themePresets,...customThemes];}
+function findTheme(id){return allThemes().find(t=>t.id===id);}
+function themeOption(selector,value,text){const o=document.createElement("option");o.value=value;o.textContent=text;selector.append(o);}
+function paintThemeSelectors(scene=activeScene()){
+ if(!scene)return;
+ const page=$("#page-theme"),def=$("#workspace-theme");
+ page.replaceChildren();def.replaceChildren();
+ themeOption(page,"","Inherit workspace default");themeOption(page,originalTheme,"Original colors");themeOption(def,originalTheme,"Original colors");
+ for(const t of allThemes()){themeOption(page,t.id,t.name);themeOption(def,t.id,t.name);}
+ page.value=scene.themeId||"";def.value=workspaceTheme;
+ const selected=effectiveTheme(scene,workspaceTheme,themePresets,customThemes);
+ $("#page-theme-note").textContent=selected?`Physical display uses ${selected.name}. Original accent remains the art seed.`:"Original display colors · editor light/dark is separate.";
+}
+function renderThemePayload(scene){
+ const selected=effectiveTheme(scene,workspaceTheme,themePresets,customThemes);
+ // Explicit original avoids an old saved workspace default when previewing
+ // an unsaved switch back to original; a supplied palette previews draft.
+ if(!selected)return {scene:{...scene,themeId:originalTheme}};
+ return {scene,theme:selected};
+}
+function editorMode(mode){
+ mode=editorAppearance(mode);document.documentElement.dataset.editorTheme=mode;
+ $("#editor-appearance").textContent=mode==="dark"?"Light editor":"Dark editor";$("#editor-appearance").setAttribute("aria-pressed",String(mode==="dark"));
+ try{localStorage.setItem("paperdesk-editor-theme",mode);}catch{}
+}
+function initEditorMode(){let mode;try{mode=localStorage.getItem("paperdesk-editor-theme");}catch{}editorMode(mode);}
+function freshThemeId(){let id;do{id=`custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;}while(findTheme(id));return id;}
+function uniqueThemeName(base){const names=new Set(allThemes().map(t=>t.name.toLowerCase()));let value=base.slice(0,35),n=2;while(names.has(value.toLowerCase()))value=base.slice(0,35)+" "+n++;return value;}
+function paintThemeLibrary(){
+ const select=$("#theme-library");select.replaceChildren();
+ for(const t of themePresets)themeOption(select,t.id,t.name+" · preset");
+ for(const t of customThemes)themeOption(select,t.id,t.name+" · custom");
+ if(themeDraft&&!findTheme(themeDraft.id))themeOption(select,themeDraft.id,themeDraft.name+" · draft");
+ if(themeDraft)select.value=themeDraft.id;
+ $("#theme-delete").disabled=!customThemes.some(x=>x.id===themeDraft?.id);
+}
+function paintThemeDraft(){
+ if(!themeDraft)return;paintThemeLibrary();$("#theme-name").value=themeDraft.name;
+ const root=$("#theme-roles");root.replaceChildren();
+ const labels={background:"Paper",text:"Text",accent:"Accent",secondary:"Secondary"};
+ for(const role of roles){
+  const row=document.createElement("div");row.className="theme-role-row";
+  const label=document.createElement("label");label.className="field-label";label.textContent=labels[role];label.htmlFor="theme-role-"+role;
+  const input=document.createElement("select");input.className="select-input";input.id=label.htmlFor;
+  for(const ink of config.device.palette)themeOption(input,ink.hex,ink.name+" · "+ink.hex);
+  input.value=themeDraft[role];const chip=document.createElement("span");chip.className="theme-role-chip";chip.dataset.ink=themeDraft[role];
+  input.addEventListener("change",()=>{ensureCustomDraft(false);themeDraft[role]=input.value;chip.dataset.ink=input.value;paintThemeLibrary();$("#theme-name").value=themeDraft.name;queueThemePreview();});
+  row.append(label,input,chip);root.append(row);
+ }
+ $("#theme-current-page").textContent=`Active page: ${activeScene()?.title||"—"} · default: ${findTheme(workspaceTheme)?.name||"Original"}`;
+ queueThemePreview();
+}
+function ensureCustomDraft(nameEdited){
+ if(themeDraft&&!themeDraft.id.startsWith("custom-"))themeDraft={...themeDraft,id:freshThemeId(),name:nameEdited?themeDraft.name:uniqueThemeName(themeDraft.name+" custom")};
+}
+function queueThemePreview(){
+ clearTimeout(themePreviewTimer);themePreviewVersion++;
+ const problem=validateTheme(themeDraft);const el=$("#theme-contrast");
+ if(problem){el.textContent=problem;el.classList.add("invalid");$("#theme-save").disabled=true;$("#theme-export").disabled=true;$("#theme-preview-status").textContent="Invalid palette; last valid frame retained.";return;}
+ el.classList.remove("invalid");el.textContent=`Text ${contrastRatio(themeDraft.text,themeDraft.background).toFixed(2)}:1 · accent ${contrastRatio(themeDraft.accent,themeDraft.background).toFixed(2)}:1 · secondary ${contrastRatio(themeDraft.secondary,themeDraft.background).toFixed(2)}:1. Small text uses the readable ink fallback.`;
+ $("#theme-save").disabled=!themeDraft.id.startsWith("custom-");$("#theme-export").disabled=false;
+ themePreviewTimer=setTimeout(renderThemePreview,90);
+}
+async function renderThemePreview(){
+ if(!studioOpen||!themeDraft||validateTheme(themeDraft))return;
+ const version=++themePreviewVersion;$("#theme-preview-status").textContent="Rendering native frame…";
+ try{
+  const sample=$("#theme-sample").value;
+  const response=await fetch("/api/theme-preview",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({theme:themeDraft,sample})});
+  if(!response.ok)throw Error((await response.json()).error||"Native preview failed");
+  const blob=await response.blob();if(version!==themePreviewVersion||!studioOpen)return;
+  const url=URL.createObjectURL(blob);const old=themePreviewURL;themePreviewURL=url;
+  const preview=$("#theme-preview");preview.onload=()=>{if(old)URL.revokeObjectURL(old);if(version===themePreviewVersion)$("#theme-preview-status").textContent="Native 800×480 frame · sample data only.";};
+  preview.onerror=()=>{$("#theme-preview-status").textContent="Preview unavailable.";};preview.src=url;
+ }catch(e){if(version===themePreviewVersion)$("#theme-preview-status").textContent=e.message;}
+}
+function openThemeStudio(){
+ if(studioOpen||!workspace||!themePresets.length)return;
+ studioOpen=true;studioResumeRotation=rotationTimer!==undefined;if(studioResumeRotation)setRotationRunning(false);
+ $("#page-editor").hidden=true;$("#theme-studio").hidden=false;$("#setup-open").disabled=true;$("#theme-studio-open").disabled=true;
+ const active=effectiveTheme(activeScene(),workspaceTheme,themePresets,customThemes);
+ themeDraft=structuredClone(active||themePresets[0]);paintThemeDraft();
+ $("#theme-save-status").textContent=dirty?"Workspace has unsaved edits.":"Theme edits are saved with the workspace.";
+}
+function closeThemeStudio(){
+ studioOpen=false;++themePreviewVersion;clearTimeout(themePreviewTimer);if(themePreviewURL){URL.revokeObjectURL(themePreviewURL);themePreviewURL="";}
+ $("#theme-preview").removeAttribute("src");$("#theme-studio").hidden=true;$("#page-editor").hidden=false;$("#setup-open").disabled=false;$("#theme-studio-open").disabled=false;
+ if(studioResumeRotation)setRotationRunning(true);studioResumeRotation=false;syncEditor();requestRender();
+}
+function createCustomTheme(copy=false){
+ if(customThemes.length>=maxCustomThemes)return announce("Workspace supports 12 custom themes.");
+ const base=copy?themeDraft:themePresets[0];
+ themeDraft={...base,id:freshThemeId(),name:uniqueThemeName(copy?base.name+" copy":"Custom theme")};paintThemeDraft();
+}
+function saveThemeDraft(){
+ if(!themeDraft?.id.startsWith("custom-"))return announce("Create or duplicate a custom theme first.");
+ const problem=validateTheme(themeDraft);if(problem)return announce(problem);
+ if(allThemes().some(t=>t.id!==themeDraft.id&&t.name.toLowerCase()===themeDraft.name.toLowerCase()))return announce("Choose a unique theme name.");
+ const existing=customThemes.findIndex(t=>t.id===themeDraft.id);
+ if(existing<0){if(customThemes.length>=maxCustomThemes)return announce("Workspace supports 12 custom themes.");customThemes.push(structuredClone(themeDraft));}
+ else customThemes[existing]=structuredClone(themeDraft);
+ markSettingsChanged();paintThemeSelectors();paintThemeDraft();$("#theme-save-status").textContent="Custom theme staged. Save workspace to persist.";requestRender();
+}
+function savedSelectedTheme(){
+ const t=findTheme(themeDraft?.id);
+ if(!t||JSON.stringify(t)!==JSON.stringify(themeDraft)){announce("Save the custom draft before applying it.");return null;}
+ return t;
+}
+function applyThemeToPage(id){const scene=activeScene();if(!scene)return;scene.themeId=id;changed();paintThemeSelectors(scene);paintPages();requestRender();$("#theme-save-status").textContent="Page theme updated · save workspace.";}
+function applyWorkspaceTheme(id){workspaceTheme=id;changed();paintThemeSelectors();paintPages();requestRender();$("#theme-save-status").textContent="Workspace default updated · save workspace.";}
+function deleteSelectedTheme(){
+ const result=deleteThemeReference(themeDraft?.id,workspaceTheme,scenes,customThemes);if(!result)return;
+ workspaceTheme=result.themeDefault;scenes=result.scenes;customThemes=result.themes;
+ changed();themeDraft=structuredClone(themePresets[0]);paintThemeSelectors();paintThemeDraft();paintPages();requestRender();$("#theme-save-status").textContent="Theme deleted from draft; references reset. Save workspace.";
+}
+async function importTheme(){
+ const file=$("#theme-import").files[0];if(!file)return;
+ if(file.size>4096){$("#theme-import").value="";return announce("Theme file exceeds 4 KiB.");}
+ try{const incoming=await upload("/api/theme-import",file);themeDraft={...incoming,id:freshThemeId(),name:uniqueThemeName(incoming.name)};paintThemeDraft();announce("Imported as a new custom draft.");}
+ catch(e){announce(e.message);}finally{$("#theme-import").value="";}
+}
+function exportTheme(){
+ try{const data=themeFile(themeDraft);const url=URL.createObjectURL(new Blob([data],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=`paperdesk-${themeDraft.id}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}catch(e){announce(e.message);}
+}
 async function saveWorkspace() {
   if (saving || !workspace) return;
-  const doc={...workspace,scenes:structuredClone(scenes),rotation:structuredClone(config.rotation)};
-  saving=true; $("#save-workspace").disabled=true;
+  const doc={...workspace,scenes:structuredClone(scenes),rotation:structuredClone(config.rotation),themeDefault:workspaceTheme,themes:structuredClone(customThemes)};
+  saving=true; $("#save-workspace").disabled=true;$("#theme-workspace-save").disabled=true;
   try {
     const response=await fetch("/api/workspace",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(doc)});
     const result=await response.json(); if (!response.ok) throw new Error(result.error);
     workspace=result;
-    dirty=JSON.stringify(scenes)!==JSON.stringify(doc.scenes)||JSON.stringify(config.rotation)!==JSON.stringify(doc.rotation);
-    $("#save-status").textContent=dirty?"Unsaved changes":"Saved locally";
-  } catch(error) { $("#save-status").textContent="Save failed"; announce(error.message); }
-  finally {saving=false;$("#save-workspace").disabled=false;}
+    dirty=JSON.stringify(scenes)!==JSON.stringify(doc.scenes)||JSON.stringify(config.rotation)!==JSON.stringify(doc.rotation)||workspaceTheme!==doc.themeDefault||JSON.stringify(customThemes)!==JSON.stringify(doc.themes);
+    $("#save-status").textContent=dirty?"Unsaved changes":"Saved locally";$("#theme-save-status").textContent=dirty?"Unsaved changes":"Workspace and themes saved locally";
+  } catch(error) { $("#save-status").textContent="Save failed";$("#theme-save-status").textContent="Save failed";announce(error.message); }
+  finally {saving=false;$("#save-workspace").disabled=false;$("#theme-workspace-save").disabled=false;}
 }
 function addPage(kind) {
   if (scenes.length>=8) { announce("A workspace supports up to eight pages."); return; }
@@ -304,7 +431,7 @@ function paintPages() {
     button.setAttribute("aria-label", `Edit ${scene.title}`);
     const thumb = document.createElement("span");
     thumb.className = `page-thumb ${["gallery","ambient","generative","museum"].includes(scene.kind) ? "gallery" : ""}`;
-    thumb.dataset.ink = scene.accent.toUpperCase();
+    thumb.dataset.ink=(effectiveTheme(scene,workspaceTheme,themePresets,customThemes)?.accent||scene.accent).toUpperCase();
     const copy = document.createElement("span");
     const cardTitle = document.createElement("span");
     cardTitle.className = "page-card-title";
@@ -402,6 +529,7 @@ function syncEditor() {
   $("#preview-title").textContent = scene.title;
   paintPages();
   paintSwatches(scene);
+  paintThemeSelectors(scene);
   paintWidgets(scene);
   paintLayout(scene);
   paintContent(scene);
@@ -423,7 +551,7 @@ async function requestRender() {
     const response = await fetch("/api/render-content", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({scene,photoIndex:scene.photoIds?.length?photoIndex:0}),
+      body: JSON.stringify({...renderThemePayload(scene),photoIndex:scene.photoIds?.length?photoIndex:0}),
     });
     if (!response.ok) {
       const problem = await response.json();
@@ -496,7 +624,7 @@ async function runSetupSimulator() {
     const response = await fetch("/api/setup-simulation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sceneId: activeId, scene: activeScene(), photoIndex: activeScene().photoIds?.length?photoIndex:0 }),
+      body: JSON.stringify({ sceneId:activeId,...renderThemePayload(structuredClone(activeScene())),photoIndex:activeScene().photoIds?.length?photoIndex:0}),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Setup simulation failed.");
@@ -528,6 +656,7 @@ async function start() {
     const saved=await fetch("/api/workspace",{cache:"no-store"});
     if(!saved.ok) throw new Error("Workspace unavailable");
     workspace=await saved.json();
+ const themeResponse=await fetch("/api/themes",{cache:"no-store"});if(!themeResponse.ok)throw Error("Theme library unavailable");themePresets=await themeResponse.json();customThemes=structuredClone(workspace.themes||[]);workspaceTheme=workspace.themeDefault||originalTheme;
     try { await loadContent(); } catch(error) { announce(`Local imports unavailable: ${error.message}`); }
     scenes=structuredClone(workspace.scenes); config.rotation=structuredClone(workspace.rotation);
     activeId=config.rotation.pageIds[0];
@@ -626,4 +755,22 @@ $("#photo-next").addEventListener("click",()=>{const ids=activeScene()?.photoIds
 for(const [selector,key] of [["#photo-fit","photoFit"],["#photo-dither","photoDither"],["#photo-interval","photoIntervalMinutes"]])$(selector).addEventListener("change",e=>{const scene=activeScene();if(!scene||scene.kind!=="gallery")return;photoSettings(scene);let value=e.target.value;if(key==="photoIntervalMinutes"){value=Number(value);if(!Number.isInteger(value)||value<5||value>1440){e.target.value=scene[key];return announce("Choose a whole number from 5 through 1440.");}}scene[key]=value;changed();resetPhoto();requestRender();});
 $("#use-calendar").addEventListener("change",e=>{const scene=activeScene();if(!scene)return;if(e.target.checked&&!library.calendar.available){e.target.checked=false;return announce(library.calendar.source==="subscription"?"Wait for the first verified local snapshot.":"Import an ICS file first.");}scene.useCalendar=e.target.checked;changed();requestRender();});
 $("#calendar-date").addEventListener("change",e=>{const scene=activeScene();if(!scene)return;scene.calendarDate=e.target.value;changed();requestRender();});
+$("#theme-studio-open").addEventListener("click",openThemeStudio);
+$("#theme-studio-close").addEventListener("click",closeThemeStudio);
+$("#editor-appearance").addEventListener("click",()=>editorMode(document.documentElement.dataset.editorTheme==="dark"?"light":"dark"));
+$("#page-theme").addEventListener("change",e=>{if(workspace)applyThemeToPage(e.target.value);});
+$("#workspace-theme").addEventListener("change",e=>{if(workspace)applyWorkspaceTheme(e.target.value);});
+$("#theme-library").addEventListener("change",e=>{const t=findTheme(e.target.value);if(t){themeDraft=structuredClone(t);paintThemeDraft();}});
+$("#theme-new").addEventListener("click",()=>createCustomTheme(false));$("#theme-copy").addEventListener("click",()=>createCustomTheme(true));
+$("#theme-name").addEventListener("input",e=>{ensureCustomDraft(true);themeDraft.name=e.target.value;paintThemeLibrary();queueThemePreview();});
+$("#theme-sample").addEventListener("change",queueThemePreview);$("#theme-save").addEventListener("click",saveThemeDraft);
+$("#theme-delete").addEventListener("click",deleteSelectedTheme);
+$("#theme-draft-reset").addEventListener("click",()=>{themeDraft=structuredClone(findTheme(themeDraft?.id)||themePresets[0]);paintThemeDraft();});
+$("#theme-apply").addEventListener("click",()=>{const t=savedSelectedTheme();if(t)applyThemeToPage(t.id);});
+$("#theme-default").addEventListener("click",()=>{const t=savedSelectedTheme();if(t)applyWorkspaceTheme(t.id);});
+$("#theme-reset-page").addEventListener("click",()=>applyThemeToPage(""));
+$("#theme-reset-default").addEventListener("click",()=>applyWorkspaceTheme(originalTheme));
+$("#theme-workspace-save").addEventListener("click",saveWorkspace);
+$("#theme-export").addEventListener("click",exportTheme);$("#theme-import").addEventListener("change",importTheme);
+initEditorMode();
 start();

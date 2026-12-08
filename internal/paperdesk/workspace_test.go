@@ -198,5 +198,5 @@ func TestVersionTwoMigrationPreservesM2(t *testing.T) {
 
 func legacyWorkspace() Workspace {
 	c := LegacyConfig()
-	return Workspace{WorkspaceVersion, 0, c.Scenes, c.Rotation}
+	return Workspace{Version: WorkspaceVersion, Scenes: c.Scenes, Rotation: c.Rotation, ThemeDefault: OriginalTheme}
 }

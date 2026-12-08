@@ -213,6 +213,9 @@ func renderAstronomy(s Scene, now time.Time, city string) (string, error) {
 
 	officeText(&b, 32, 94, titleFontSize(s.Title), black, "start", "Georgia,serif", s.Title)
 	line(&b, 32, 112, 768, 112, 2, black)
+	if s.themeActive {
+		b.WriteString(`<g data-paperdesk-art="true">`)
+	}
 	rect(&b, 32, 131, 400, 282, blue)
 	// Stylized abstract scene. Star positions and disk orientation are not
 	// coordinates or actual apparent orientation from the selected observer.
@@ -240,6 +243,9 @@ func renderAstronomy(s Scene, now time.Time, city string) (string, error) {
 	}
 	b.WriteString(`<path d="M32 363L110 302L157 353L205 316L278 372L344 322L432 367V413H32Z" fill="#588469"/><path d="M32 390Q140 353 235 391T432 383V413H32Z" fill="#20201E"/>`)
 	label(&b, 48, 399, white, "start", "STYLIZED SKY  ·  NOT A STAR MAP")
+	if s.themeActive {
+		b.WriteString("</g>")
+	}
 	label(&b, 458, 153, s.Accent, "start", "LUNAR PHASE  /  ESTIMATE")
 	officeText(&b, 458, 191, 28, black, "start", "Georgia,serif", moon.Phase)
 	officeText(&b, 458, 225, 17, black, "start", "Arial,sans-serif", fmt.Sprintf("About %d%% illuminated", int(math.Round(100*moon.Illumination))))

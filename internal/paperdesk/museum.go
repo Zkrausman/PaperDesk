@@ -110,7 +110,8 @@ func MuseumCaptionSVG(id string) (string, error) {
 	b.WriteString("</svg>")
 	return b.String(), nil
 }
-func RenderMuseum(s Scene, now time.Time) ([]byte, error) {
+func RenderMuseum(s Scene, now time.Time) ([]byte, error) { return renderMuseum(s, now, nil) }
+func renderMuseum(s Scene, now time.Time, t *Theme) ([]byte, error) {
 	if e := ValidateScene(s); e != nil {
 		return nil, e
 	}
@@ -140,9 +141,11 @@ func RenderMuseum(s Scene, now time.Time) ([]byte, error) {
 		return nil, e
 	}
 	out := image.NewPaletted(image.Rect(0, 0, 800, 480), photoPalette)
-	for i := range out.Pix {
-		out.Pix[i] = 1
+	bg := uint8(1)
+	if t != nil {
+		bg = inkIndex(t.Background)
 	}
+	fillPaletted(out, bg)
 	if s.MuseumCaption {
 		data, e := museumAssets.ReadFile("museum_assets/" + work.ID + "-caption.png")
 		if e != nil {
@@ -152,9 +155,33 @@ func RenderMuseum(s Scene, now time.Time) ([]byte, error) {
 		if e != nil || caption.Bounds().Dx() != 800 || caption.Bounds().Dy() != 480 {
 			return nil, errors.New("invalid local museum caption plate")
 		}
-		draw.Draw(out, image.Rect(0, 400, 800, 480), caption, image.Pt(0, 400), draw.Src)
+		if t == nil {
+			draw.Draw(out, image.Rect(0, 400, 800, 480), caption, image.Pt(0, 400), draw.Src)
+		} else {
+			// Only the caption plate is themed. The separately rendered artwork
+			// rectangle (including its own preserved mat) is never recolored.
+			for y := 400; y < 480; y++ {
+				for x := 0; x < 800; x++ {
+					r, g, b, _ := caption.At(x, y).RGBA()
+					original := fmt.Sprintf("#%02X%02X%02X", r/257, g/257, b/257)
+					role := t.Text
+					if original == white {
+						role = t.Background
+					} else if original == green {
+						if ThemeContrast(t.Secondary, t.Background) >= 4.5 {
+							role = t.Secondary
+						}
+					}
+					out.SetColorIndex(x, y, inkIndex(role))
+				}
+			}
+		}
 		for i, ink := range inks {
-			if strings.EqualFold(ink.Hex, s.Accent) {
+			accent := s.Accent
+			if t != nil {
+				accent = t.Accent
+			}
+			if strings.EqualFold(ink.Hex, accent) {
 				for yy := 420; yy < 461; yy++ {
 					for xx := 32; xx < 38; xx++ {
 						out.SetColorIndex(xx, yy, uint8(i))
