@@ -1,6 +1,6 @@
 # PaperDesk
 
-PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. It makes no cloud requests and M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview.
+PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. It makes no cloud requests and M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files.
 
 ## Run locally
 
@@ -23,7 +23,7 @@ The app listens on loopback by default. `go run . -addr 127.0.0.1:8081` selects 
 ## What the emulator does
 
 - The SVG frame is generated locally, then PNG export rasterizes it to exactly 800×480 and maps every output pixel to one of six palette colors. The palette values are preview inks; physical pigment calibration still needs hardware.
-- The agenda, calendar, and postcard art are synthetic examples. No calendar, photo library, or account data is read.
+- The default agenda, calendar, and postcards are synthetic. Imported local files are optional; PaperDesk never reads a live calendar or account.
 - `Next page` advances the rotation manually. Enable rotation preview to advance automatically in the open browser, using elapsed monotonic time. It starts from the selected page and skips missed slots; manual selection resets the interval. A five-minute minimum and 24-hour maximum apply. There is no clock widget, background server scheduler or device timer.
 - The setup simulator validates a local profile and scene, then explicitly skips USB communication and firmware flashing. There is no physical device connection in M1.
 - The refresh model is full-screen only. A single refresh runs at a time; requests received while it is busy coalesce to one latest-frame request. The physical refresh code is not implemented or exercised yet.
@@ -31,10 +31,30 @@ The app listens on loopback by default. `go run . -addr 127.0.0.1:8081` selects 
 ## M2 workspace and editor
 
 - Add or remove up to eight dashboard/gallery pages. The page list is the rotation order; move the selected page earlier or later. Keep at least one page.
-- The original M1 layout preserves its fixed widget positions. Feature left, Feature right and Equal columns assign visible widgets to non-overlapping positions. Drag the widget slots or use their move buttons to change order; focus and side slots adapt card content for readability. Galleries retain the full-page postcard template.
+- The original M1 layout preserves its fixed widget positions. Feature left, Feature right and Equal columns assign visible widgets to non-overlapping positions. Drag the widget slots or use their move buttons to change order; focus and side slots adapt card content for readability. Galleries retain the full-page postcard template until photos are selected.
 - Click **Save** to write the current document. Unsaved edits stay in memory, and leaving with unsaved changes prompts a browser confirmation. Rotation enablement, interval, ordering, titles, colors and placement persist on save.
-- Local workspace path defaults to `.paperdesk/workspace.json` (ignored by Git). To choose another file: `go run . -workspace /path/to/workspace.json`. Run one server per workspace file. The document has a version and revision; obsolete version 1 documents migrate to version 2 on load, preserving original layouts and defaulting timed rotation to disabled. Invalid or unknown versions fail startup without overwriting the file. Existing valid files are replaced atomically using a same-directory temporary file, file sync, rename and directory sync. Stale browser saves in the same server instance return a conflict rather than overwriting a newer edit; reload before saving again. No account, network services, or imported personal data are required.
+- Local workspace path defaults to `.paperdesk/workspace.json` (ignored by Git). To choose another file: `go run . -workspace /path/to/workspace.json`. Run one server per workspace file. The document has a version and revision; obsolete version 1 documents migrate through version 2 to version 3 on load, preserving original layouts and defaulting timed rotation to disabled. Version 2 documents migrate to version 3 with local content disabled until explicitly selected. Invalid or unknown versions fail startup without overwriting the file. Existing valid files are replaced atomically using a same-directory temporary file, file sync, rename and directory sync. Stale browser saves in the same server instance return a conflict rather than overwriting a newer edit; reload before saving again. No account, network services, or imported personal data are required.
 - Setup opens the simulator against the active editable scene, including unsaved local templates. Flashing remains skipped.
+
+## M3 local content
+
+### Photos
+
+1. Select a gallery page, choose JPEG/PNG files, then click **Import selected photos**. Select, deselect or reorder the imported photos in the thumbnail list. Importing a photo does not modify the original.
+2. Select **Center crop** (cover) or **Fit entire photo** (contain with paper-colored margins), and **Ordered dither** or **Nearest ink**. The importer recognizes JPEG EXIF and PNG eXIf orientation values 1–8; absent or malformed orientation metadata uses the unrotated image. Crop is centered; arbitrary crop handles and manual rotation are not implemented.
+3. The server decodes only JPEG and PNG, ≤8 MiB compressed, dimensions ≤8192 pixels per axis and ≤12 megapixels before full decode. The library is limited to 32 distinct SHA-256-addressed photos. Transparent pixels composite onto paper; down/up sampling uses bilinear interpolation. The deterministic 4×4 Bayer brightness dither or weighted nearest-ink quantizer generates a paletted 800×480 PNG with no extra colors. The six RGB values approximate the panel pigments; physical calibration is pending.
+4. Use **Next photo** or set a rotation interval in whole minutes (5–1440). In the open browser each gallery tracks elapsed time from its first visit or last manual selection/change, including time spent on other pages; missed slots are skipped. Preview restarts from the first photo after a browser restart. This is a preview scheduler, not a device update timer.
+
+### Calendar
+
+1. Select a dashboard, choose a local UTF-8 `.ics` file, enter the intended IANA display timezone (for example `America/New_York` or `UTC`), and click **Replace calendar snapshot**. This copies the file to PaperDesk's private data directory; the source file is read-only. A successful import selects it for the current page. **Use imported calendar on this page** toggles between the snapshot and the synthetic example. The optional agenda date is a civil day in that timezone; blank selects the local day. Save to persist the page settings.
+2. ICS input is limited to 1 MiB, 500 VEVENTs, 8 KiB per unfolded line, 256 characters per summary, and dates in 1970–2100. Ordinary DTSTART/DTEND, positive DURATION, UTF-8, folded lines, escaped summaries, UTC, named IANA TZIDs, floating times in the explicitly chosen display zone, all-day dates with exclusive end, and cancellation status are supported. Timed events are shown in the display zone; all-day events retain their civil dates. A timed event with no end is treated as instantaneous. Custom VTIMEZONE definitions are not interpreted; IANA TZIDs use the installed/embedded timezone database. Nonexistent local DST start times are rejected; nonexistent recurring occurrences are skipped, and ambiguous repeated local times follow Go's timezone resolution.
+3. Recurrence supports DAILY and WEEKLY, INTERVAL, COUNT or UNTIL, weekly BYDAY (nonordinal weekdays including DTSTART, Monday week start), and EXDATE. Recurrence expands in the original event's timezone before conversion, preserving wall times across DST. Monthly/yearly and more complex RRULE fields, RDATE, EXRULE, edited individual occurrences (RECURRENCE-ID), unknown TZIDs, non-snapshot iTIP methods, and unsupported date forms are rejected with an error instead of silently producing incorrect entries. Expansion is bounded to 250,000 steps and 1,000 agenda items per selected day. A valid import can still hit an expansion bound for a distant day; choose a smaller snapshot. A failed import leaves the previous snapshot intact (except filesystem failures after atomic rename, which are reported).
+4. The displayed snapshot is marked **STALE** when its import is at least 24 hours old or system time precedes the recorded import. Reimport the exported ICS to update it. No live calendar sync, authentication, cloud requests, background account tasks, alarms or clock widget are included. Imported events are local only, and the screenshot preview may expose their titles to whoever can see the screen.
+
+### Local storage
+
+Imported files are stored separately from the Git repository, under `PaperDesk/imports` in Go's user configuration directory (Linux typically `~/.config/PaperDesk/imports`). Use `go run . -data /path/to/private/imports` for a different directory. Files are created only on explicit import, with private directory/file permissions and atomic writes. The original bytes are retained locally (including existing image metadata and ICS fields that the UI does not display). The workspace contains only selected photo digests and display settings, not imported file contents. There is one calendar snapshot per data directory; replacing it affects all pages using it. Unselect photos to remove them from a page; bulk deletion of originals is not implemented. Use a single server per data directory. Do not bind PaperDesk to a public network: it has no authentication.
 
 ## E1002 notes
 
@@ -50,8 +70,8 @@ Useful official references:
 ## Roadmap
 
 - **M2 — editor and rotation (implemented; browser acceptance pending):** template-based slot placement, local persistence, page ordering, and an opt-in timed browser preview.
-- **M3 — local gallery and calendar:** local photo import with explicit image-size limits; read-only calendar import/sync only after Zack explicitly authorizes a live account connection.
-- **M4 — firmware:** build and host-simulate ESP32-S3 firmware around a full-frame display adapter, cached frames, offline/retry behavior, serialized refreshes, and a physical acceptance checklist. No hardware flashing or device access is part of M1.
+- **M3 — local gallery and calendar (implemented; browser acceptance pending):** local JPEG/PNG photo imports and read-only ICS snapshots, with bounded supported recurrence and stale status. Live account sync requires separate explicit authorization.
+- **M4 — firmware:** build and host-simulate ESP32-S3 firmware around a full-frame display adapter, cached frames, offline/retry behavior, serialized refreshes, and a physical acceptance checklist. No hardware flashing or device access is part of M1–M3.
 
 The current firmware interface plan is to keep the browser frame contract fixed at 800×480 and six colors, then implement a separate ESP32-S3 adapter using Seeed's documented Seeed_GFX E1002 profile (`BOARD_SCREEN_COMBO 521`, UC8179C) with OPI PSRAM enabled. M4 must verify the exact transfer and full-refresh behavior against the Seeed sample and on the device before treating it as production-ready.
 
@@ -75,3 +95,14 @@ python3 tools/rasterize_samples.py samples/m2/*.svg
 The optional sample script uses Linux librsvg/cairo, Pillow and Node already installed locally; these are not app dependencies. It calls the same JavaScript quantizer as browser export. It refuses to overwrite changed samples. Offline font rendering can differ from browser rendering.
 
 Desktop/mobile browser clicks, drag-and-drop, the timed browser integration and browser PNG download remain unverified: local browser origin permission was declined in M1, and no workaround or retry was attempted. Offline tests exercise production embedded routes, document migration, persistence, revision conflicts, geometry, rotation and quantization.
+
+## M3 sample frames
+
+All M3 samples are synthetic: the source landscape is generated procedurally in Go, and the events come from `internal/paperdesk/testdata/synthetic.ics`. The real output PNGs are exactly 800×480 and have no colors outside the six preview inks. See [center crop with ordered dither](samples/m3/landscape-crop-dither.png), [contain with ordered dither](samples/m3/landscape-fit-dither.png), [center crop with nearest ink](samples/m3/landscape-crop-nearest.png), [local agenda](samples/m3/local-agenda.png) and [stale agenda](samples/m3/stale-agenda.png). To reproduce:
+
+```sh
+go run ./cmd/export-m3-samples
+python3 tools/rasterize_samples.py samples/m3/*.svg
+```
+
+M3 offline tests cover actual imported-content HTTP handlers, photo decoding limits and orientation, PNG dimensions and palette, crop/fit, deterministic dithering, ICS folding and timezone/DST conversion, recurrence and exclusions, stale status, invalid input, workspace migration and restart, snapshot replacement, and setup simulation. No browser UI acceptance or physical display behavior is claimed; the declined browser origin permission was not retried.

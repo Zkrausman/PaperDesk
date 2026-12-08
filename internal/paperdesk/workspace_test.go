@@ -66,7 +66,7 @@ func TestWorkspaceMigrationAndBounds(t *testing.T) {
 	w.Scenes[0].Title = "Legacy"
 	data, _ := json.Marshal(w)
 	got, err := DecodeWorkspace(bytes.NewReader(data))
-	if err != nil || got.Version != 2 || got.Revision != 3 || got.Scenes[0].Title != "Legacy" {
+	if err != nil || got.Version != WorkspaceVersion || got.Revision != 3 || got.Scenes[0].Title != "Legacy" {
 		t.Fatalf("migrate: %+v %v", got, err)
 	}
 	for _, input := range []string{strings.Repeat(" ", MaxWorkspaceBytes+1), `{"version":99}`, string(data) + ` {}`, `{"version":2,"unknown":true}`} {
@@ -174,5 +174,24 @@ func TestLayoutSlotsAndWidgetOrder(t *testing.T) {
 	second, err := RenderSVG(a)
 	if err != nil || first == second || !strings.Contains(first, `x="306" y="166"`) {
 		t.Fatal("placement did not affect render")
+	}
+}
+
+func TestVersionTwoMigrationPreservesM2(t *testing.T) {
+	w := DefaultWorkspace()
+	w.Version = 2
+	w.Revision = 15
+	w.Scenes[0].Template = "mirror"
+	w.Scenes[0].Widgets = []string{"gallery", "agenda", "calendar"}
+	w.Rotation.Enabled = true
+	w.Rotation.PageIDs = []string{"gallery", "agenda"}
+	w.Rotation.IntervalMinutes = 19
+	data, e := json.Marshal(w)
+	if e != nil {
+		t.Fatal(e)
+	}
+	migrated, e := DecodeWorkspace(bytes.NewReader(data))
+	if e != nil || migrated.Version != WorkspaceVersion || migrated.Revision != 15 || migrated.Scenes[0].Template != "mirror" || migrated.Scenes[0].Widgets[0] != "gallery" || !migrated.Rotation.Enabled || migrated.Rotation.IntervalMinutes != 19 || migrated.Rotation.PageIDs[0] != "gallery" || migrated.Scenes[0].UseCalendar || len(migrated.Scenes[1].PhotoIDs) != 0 {
+		t.Fatalf("unexpected migration: %+v %v", migrated, e)
 	}
 }

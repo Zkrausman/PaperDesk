@@ -1,6 +1,6 @@
 import { HEIGHT, WIDTH, quantizeRGBA } from "/quantize.mjs";
 
-import { pageAtElapsed } from "/rotation.mjs";
+import { pageAtElapsed, photoAtElapsed } from "/rotation.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const titleInput = $("#page-title");
@@ -24,6 +24,44 @@ let rotationTimer;
 let anchor = 0;
 let anchorIndex = 0;
 let frameReady = false;
+let library = {photos:[],calendar:{available:false}};
+let photoIndex=0;
+const photoStates=new Map();
+let importing=false;
+let frameType="";
+function photoSettings(scene) {scene.photoIds ||= []; scene.photoFit ||= "cover"; scene.photoDither ||= "ordered"; scene.photoIntervalMinutes ||= 30;}
+function resetPhoto(index=0) {photoIndex=index;photoStates.set(activeId,{anchor:performance.now(),index});paintPhotoPosition();}
+function syncPhoto() {
+ const scene=activeScene(),ids=scene?.photoIds||[];
+ if(!ids.length){photoIndex=0;paintPhotoPosition();return;}
+ let state=photoStates.get(activeId);
+ if(!state||state.index>=ids.length){resetPhoto();return;}
+ const id=photoAtElapsed({pageIds:ids,intervalMinutes:scene.photoIntervalMinutes},Math.max(0,performance.now()-state.anchor),state.index);
+ photoIndex=ids.indexOf(id);paintPhotoPosition();
+}
+function paintPhotoPosition() {const ids=activeScene()?.photoIds||[];$("#photo-position").textContent=ids.length?`${photoIndex+1} of ${ids.length}`:"Sample postcards";$("#photo-next").disabled=ids.length<2;}
+function paintPhotoList(scene) {
+ const list=$("#photo-list"); list.replaceChildren();
+ if (!library.photos.length) {list.textContent="No photos imported yet.";return;}
+ const selected=scene.photoIds||[];const ordered=[...selected.map(id=>library.photos.find(p=>p.id===id)).filter(Boolean),...library.photos.filter(p=>!selected.includes(p.id))];
+ ordered.forEach(photo=>{const row=document.createElement("div");row.className="layout-slot photo-row";const label=document.createElement("label");const check=document.createElement("input");check.type="checkbox";check.checked=selected.includes(photo.id);const thumb=document.createElement("img");thumb.src=`/api/photos/${photo.id}/thumbnail`;thumb.alt="Local photo thumbnail";thumb.loading="lazy";label.append(thumb);const name=document.createElement("span");name.textContent=`${photo.id.slice(0,8)} · ${photo.width}×${photo.height}`;label.append(check,name);row.append(label);
+ check.addEventListener("change",()=>{photoSettings(scene);if(check.checked)scene.photoIds.push(photo.id);else scene.photoIds=scene.photoIds.filter(id=>id!==photo.id);changed();resetPhoto();paintPhotoList(scene);requestRender();});
+ const i=selected.indexOf(photo.id);if(i>=0){for(const [delta,glyph] of [[-1,"↑"],[1,"↓"]]){const b=document.createElement("button");b.type="button";b.textContent=glyph;b.disabled=i+delta<0||i+delta>=selected.length;b.setAttribute("aria-label",`Move photo ${i+1} ${delta<0?"earlier":"later"}`);b.addEventListener("click",()=>{[scene.photoIds[i],scene.photoIds[i+delta]]=[scene.photoIds[i+delta],scene.photoIds[i]];changed();resetPhoto();paintPhotoList(scene);requestRender();});row.append(b);}}list.append(row);});
+}
+function paintContent(scene) {
+ const gallery=scene.kind==="gallery";$("#photo-controls").hidden=!gallery;$("#calendar-controls").hidden=gallery;
+ if(gallery){$("#photo-fit").value=scene.photoFit||"cover";$("#photo-dither").value=scene.photoDither||"ordered";$("#photo-interval").value=scene.photoIntervalMinutes||30;paintPhotoList(scene);paintPhotoPosition();}
+ else {$("#use-calendar").checked=!!scene.useCalendar;$("#calendar-date").value=scene.calendarDate||"";paintCalendarStatus();}
+}
+function paintCalendarStatus(){const c=library.calendar;const stale=c.available&&(c.stale||Date.now()-Date.parse(c.importedAt)>=86400000||Date.now()<Date.parse(c.importedAt));$("#calendar-status").textContent=c.available?`${stale?"STALE · reimport to update":"Imported snapshot"} · ${c.events} events · ${c.zone}`:"No calendar imported. Sample content is still available.";}
+async function loadContent(){const response=await fetch("/api/content",{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error);library=data; if(library.calendar.available)$("#calendar-zone").value=library.calendar.zone;}
+async function upload(path,file){const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:file});const result=await response.json();if(!response.ok)throw new Error(result.error);return result;}
+async function importPhotos(){if(importing||!workspace)return;const files=[...$("#photo-files").files];if(!files.length)return announce("Choose JPEG or PNG files first.");if(files.length>32||files.some(file=>file.size>8*1024*1024))return announce("Choose at most 32 files, each ≤8 MiB.");const page=activeScene();importing=true;$("#photo-import").disabled=true;let added=0;try{for(const file of files){const info=await upload("/api/photos",file);photoSettings(page);if(!page.photoIds.includes(info.id)){page.photoIds.push(info.id);added++;photoStates.delete(page.id);changed();}}announce(`Imported ${added} selected photos.`);}catch(error){announce(`Imported ${added}; ${error.message}`);}finally{try{await loadContent();}catch(error){announce(error.message);}importing=false;$("#photo-import").disabled=false;$("#photo-files").value="";resetPhoto();paintContent(activeScene());requestRender();}}
+async function importCalendar(){if(importing||!workspace)return;const file=$("#calendar-file").files[0];if(!file)return announce("Choose an ICS file first.");if(file.size>1024*1024)return announce("ICS must be at most 1 MiB.");const zone=$("#calendar-zone").value.trim();const page=activeScene();importing=true;$("#calendar-import").disabled=true;try{library.calendar=await upload(`/api/calendar?zone=${encodeURIComponent(zone)}`,file);page.useCalendar=true;changed();announce("Calendar snapshot imported locally.");}catch(error){announce(error.message);}finally{importing=false;$("#calendar-import").disabled=false;$("#calendar-file").value="";paintContent(activeScene());requestRender();}}
+setInterval(()=>{if(!workspace||importing)return;const scene=activeScene();const ids=scene?.photoIds||[];if(ids.length>1){const previous=photoIndex;syncPhoto();if(photoIndex!==previous)requestRender();}},1000);
+let agendaRefreshKey="";
+setInterval(()=>{if(!workspace)return;paintCalendarStatus();const scene=activeScene();const c=library.calendar;if(scene?.useCalendar&&c.available){let date;try{date=new Intl.DateTimeFormat("en-CA",{timeZone:c.zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch{return;}const key=`${scene.calendarDate||date}/${Date.now()-Date.parse(c.importedAt)>=86400000}`;if(key!==agendaRefreshKey){agendaRefreshKey=key;requestRender();}}},60000);
+
 function changed() { dirty = true; frameReady = false; $("#save-status").textContent = "Unsaved changes"; }
 function markSettingsChanged() { dirty = true; $("#save-status").textContent = "Unsaved changes"; }
 function setRotationRunning(running) {
@@ -43,7 +81,7 @@ function paintLayout(scene) {
   $("#template").value = scene.template || "";
   $("#template").disabled = scene.kind !== "agenda";
   slots.dataset.layout = scene.template || "original"; slots.dataset.count = String(scene.widgets.length);
-  if (scene.kind !== "agenda") { slots.textContent = "Full-page postcards"; return; }
+  if (scene.kind !== "agenda") { slots.textContent = "Full-page gallery"; return; }
   const names = {agenda:"Agenda", calendar:"Calendar", gallery:"Gallery"};
   function move(from,to) {
     if (from === to || from < 0 || to < 0 || from >= scene.widgets.length || to >= scene.widgets.length) return;
@@ -84,7 +122,7 @@ function addPage(kind) {
 }
 function removePage() {
   if (scenes.length<=1) {announce("Keep at least one page.");return;}
-  scenes=scenes.filter(s=>s.id!==activeId); config.rotation.pageIds=config.rotation.pageIds.filter(id=>id!==activeId); changed(); selectPage(config.rotation.pageIds[0]);
+  photoStates.delete(activeId); scenes=scenes.filter(s=>s.id!==activeId); config.rotation.pageIds=config.rotation.pageIds.filter(id=>id!==activeId); changed(); selectPage(config.rotation.pageIds[0]);
 }
 function movePage(direction) {
   const ids=config.rotation.pageIds; const index=ids.indexOf(activeId), next=index+direction;
@@ -200,6 +238,7 @@ function paintWidgets(scene) {
 function selectPage(id, reset = true) {
   if (!scenes.some((scene) => scene.id === id)) return;
   activeId = id;
+  syncPhoto();
   syncEditor();
   requestRender();
   simPanel.hidden = true;
@@ -215,21 +254,23 @@ function syncEditor() {
   paintSwatches(scene);
   paintWidgets(scene);
   paintLayout(scene);
+  paintContent(scene);
 }
 
 async function requestRender() {
   const version = ++renderVersion;
   frameReady=false;
+  $("#preview-feedback").textContent="Rendering local preview…";
   const scene = structuredClone(activeScene());
   if (!scene || scene.title.trim() === "") {
-    announce("Add a page title to render this frame.");
+    $("#preview-feedback").textContent="Add a page title to render this frame.";
     return;
   }
   try {
-    const response = await fetch("/api/render", {
+    const response = await fetch("/api/render-content", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(scene),
+      body: JSON.stringify({scene,photoIndex:scene.photoIds?.length?photoIndex:0}),
     });
     if (!response.ok) {
       const problem = await response.json();
@@ -237,20 +278,21 @@ async function requestRender() {
     }
     const svg = await response.blob();
     if (version !== renderVersion) return;
+    frameType=svg.type;
     const nextURL = URL.createObjectURL(svg);
     const previousURL = imageURL;
     imageURL = nextURL;
     frame.onload = () => {
       if (previousURL) URL.revokeObjectURL(previousURL);
-      if(version===renderVersion) frameReady=true;
+      if(version===renderVersion) {frameReady=true;$("#preview-feedback").textContent="";}
     };
-    frame.onerror = () => announce("The preview image could not be opened.");
+    frame.onerror = () => {$("#preview-feedback").textContent="Preview image could not be opened.";announce("The preview image could not be opened.");};
     frame.src = nextURL;
     frame.alt = `${scene.title}, an 800 by 480 E1002 six-color preview`;
     $("#preview-title").textContent = scene.title;
     $("#refresh-fact").textContent = `Seeed documents about 25–30 seconds typical; cold first refreshes can take much longer.`;
   } catch (error) {
-    if (version === renderVersion) announce(error.message);
+    if (version === renderVersion) {$("#preview-feedback").textContent=`Preview unavailable · ${error.message}`;frame.removeAttribute("src");if(imageURL)URL.revokeObjectURL(imageURL);imageURL="";announce(error.message);}
   }
 }
 
@@ -270,6 +312,7 @@ async function downloadFrame() {
   }
   try {
     const pageId=activeId;
+    if(frameType==="image/png"){const link=document.createElement("a");link.href=imageURL;link.download=`paperdesk-${pageId}-800x480.png`;link.click();announce("Downloaded an exact-size, six-color PNG.");return;}
     const source = new Image();
     source.src = imageURL;
     await source.decode();
@@ -300,7 +343,7 @@ async function runSetupSimulator() {
     const response = await fetch("/api/setup-simulation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sceneId: activeId, scene: activeScene() }),
+      body: JSON.stringify({ sceneId: activeId, scene: activeScene(), photoIndex: activeScene().photoIds?.length?photoIndex:0 }),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Setup simulation failed.");
@@ -332,6 +375,7 @@ async function start() {
     const saved=await fetch("/api/workspace",{cache:"no-store"});
     if(!saved.ok) throw new Error("Workspace unavailable");
     workspace=await saved.json();
+    try { await loadContent(); } catch(error) { announce(`Local imports unavailable: ${error.message}`); }
     scenes=structuredClone(workspace.scenes); config.rotation=structuredClone(workspace.rotation);
     activeId=config.rotation.pageIds[0];
     $("#save-status").textContent=workspace.revision?"Saved locally":"Default workspace · save to keep";
@@ -347,6 +391,7 @@ async function start() {
       chip.title = ink.name;
       strip.append(chip);
     }
+    resetPhoto();
     syncEditor();
     await requestRender();
   } catch (_error) {
@@ -395,4 +440,10 @@ $("#move-page-down").addEventListener("click",()=>{if(workspace)movePage(1);});
 $("#template").addEventListener("change",e=>{if(!workspace)return; const scene=activeScene(); scene.template=e.target.value; changed(); paintLayout(scene); requestRender();});
 $("#rotation-enabled").addEventListener("change",e=>{if(!workspace)return; config.rotation.enabled=e.target.checked; markSettingsChanged(); setRotationRunning(config.rotation.enabled);});
 $("#rotation-toggle").addEventListener("click",()=>{if(workspace)setRotationRunning(rotationTimer===undefined);});
+$("#photo-import").addEventListener("click",importPhotos);
+$("#calendar-import").addEventListener("click",importCalendar);
+$("#photo-next").addEventListener("click",()=>{const ids=activeScene()?.photoIds||[];if(ids.length>1){resetPhoto((photoIndex+1)%ids.length);requestRender();}});
+for(const [selector,key] of [["#photo-fit","photoFit"],["#photo-dither","photoDither"],["#photo-interval","photoIntervalMinutes"]])$(selector).addEventListener("change",e=>{const scene=activeScene();if(!scene||scene.kind!=="gallery")return;photoSettings(scene);let value=e.target.value;if(key==="photoIntervalMinutes"){value=Number(value);if(!Number.isInteger(value)||value<5||value>1440){e.target.value=scene[key];return announce("Choose a whole number from 5 through 1440.");}}scene[key]=value;changed();resetPhoto();requestRender();});
+$("#use-calendar").addEventListener("change",e=>{const scene=activeScene();if(!scene)return;if(e.target.checked&&!library.calendar.available){e.target.checked=false;return announce("Import an ICS file first.");}scene.useCalendar=e.target.checked;changed();requestRender();});
+$("#calendar-date").addEventListener("change",e=>{const scene=activeScene();if(!scene)return;scene.calendarDate=e.target.value;changed();requestRender();});
 start();

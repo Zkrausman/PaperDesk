@@ -16,23 +16,40 @@ const (
 	blue   = "#39769B"
 )
 
-func RenderSVG(scene Scene) (string, error) {
+func RenderSVG(scene Scene) (string, error) { return RenderSVGWithAgenda(scene, nil) }
+func RenderSVGWithAgenda(scene Scene, agenda *AgendaView) (string, error) {
 	if err := ValidateScene(scene); err != nil {
 		return "", err
+	}
+	if scene.UseCalendar && agenda == nil {
+		return "", fmt.Errorf("import a local calendar before rendering this page")
+	}
+	if len(scene.PhotoIDs) > 0 {
+		return "", fmt.Errorf("use the local photo renderer for this gallery")
 	}
 	var b strings.Builder
 	b.Grow(8_000)
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-labelledby="frame-title frame-description">`, CanvasWidth, CanvasHeight, CanvasWidth, CanvasHeight)
-	fmt.Fprintf(&b, `<title id="frame-title">%s</title><desc id="frame-description">An 800 by 480 six-color e-paper preview. All calendar and agenda entries are synthetic.</desc>`, html.EscapeString(scene.Title))
+	if agenda == nil {
+		fmt.Fprintf(&b, `<title id="frame-title">%s</title><desc id="frame-description">An 800 by 480 six-color e-paper preview. All calendar and agenda entries are synthetic.</desc>`, html.EscapeString(scene.Title))
+	} else {
+		fmt.Fprintf(&b, `<title id="frame-title">%s</title><desc id="frame-description">Local imported agenda preview.</desc>`, html.EscapeString(scene.Title))
+	}
 	fmt.Fprintf(&b, `<rect width="800" height="480" fill="%s"/><rect x="0" y="0" width="800" height="7" fill="%s"/>`, white, scene.Accent)
 	b.WriteString(`<circle cx="37" cy="34" r="12" fill="#20201E"/><path d="M31 34h12M37 28v12" stroke="#F7F5EF" stroke-width="2"/><text x="59" y="39" font-family="Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="1.2" fill="#20201E">PAPERDESK</text><text x="174" y="39" font-family="Arial,sans-serif" font-size="11" letter-spacing="1.5" fill="#588469">LOCAL PREVIEW</text><rect x="648" y="20" width="116" height="28" rx="14" fill="#20201E"/><circle cx="665" cy="34" r="4" fill="#F0C84B"/><text x="677" y="38" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1" fill="#F7F5EF">E1002 · E6</text>`)
 
 	if scene.Kind == "gallery" {
 		renderGallery(&b, scene)
+	} else if agenda != nil {
+		renderImportedAgenda(&b, scene, *agenda)
 	} else {
 		renderAgenda(&b, scene)
 	}
-	b.WriteString(`<path d="M32 455H768" stroke="#20201E" stroke-opacity=".25"/><text x="34" y="471" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2" fill="#20201E">PAPERDESK · SYNTHETIC DEMO</text><text x="766" y="471" text-anchor="end" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2" fill="#20201E">800 × 480 · FULL COLOR</text></svg>`)
+	footer := `<path d="M32 455H768" stroke="#20201E" stroke-opacity=".25"/><text x="34" y="471" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2" fill="#20201E">PAPERDESK · SYNTHETIC DEMO</text><text x="766" y="471" text-anchor="end" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2" fill="#20201E">800 × 480 · FULL COLOR</text></svg>`
+	if agenda != nil {
+		footer = strings.Replace(footer, "SYNTHETIC DEMO", "LOCAL ICS SNAPSHOT", 1)
+	}
+	b.WriteString(footer)
 	return b.String(), nil
 }
 

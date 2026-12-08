@@ -12,10 +12,19 @@ import (
 const maxJSONBody = 64 << 10
 
 func NewHandler(embedded fs.FS, stores ...*WorkspaceStore) http.Handler {
+	return newHandler(embedded, nil, stores...)
+}
+func NewContentHandler(embedded fs.FS, store *WorkspaceStore, content *LocalContent) http.Handler {
+	return newHandler(embedded, content, store)
+}
+func newHandler(embedded fs.FS, content *LocalContent, stores ...*WorkspaceStore) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/config", handleConfig)
 	mux.HandleFunc("POST /api/render", handleRender)
-	mux.HandleFunc("POST /api/setup-simulation", handleSetupSimulation)
+	mux.HandleFunc("POST /api/setup-simulation", func(w http.ResponseWriter, r *http.Request) { handleSetupSimulation(w, r, content) })
+	if content != nil {
+		content.routes(mux)
+	}
 	if len(stores) > 0 && stores[0] != nil {
 		store := stores[0]
 		mux.HandleFunc("GET /api/workspace", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, store.Get()) })
@@ -79,10 +88,11 @@ func handleRender(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, svg)
 }
 
-func handleSetupSimulation(w http.ResponseWriter, r *http.Request) {
+func handleSetupSimulation(w http.ResponseWriter, r *http.Request, content *LocalContent) {
 	var req struct {
-		SceneID string `json:"sceneId"`
-		Scene   *Scene `json:"scene,omitempty"`
+		SceneID    string `json:"sceneId"`
+		Scene      *Scene `json:"scene,omitempty"`
+		PhotoIndex int    `json:"photoIndex,omitempty"`
 	}
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -99,8 +109,13 @@ func handleSetupSimulation(w http.ResponseWriter, r *http.Request) {
 	if req.Scene != nil {
 		found = req.Scene.ID == req.SceneID
 		if found {
-			_, err := RenderSVG(*req.Scene)
-			found = err == nil
+			if content != nil {
+				_, _, err := content.Render(*req.Scene, req.PhotoIndex)
+				found = err == nil
+			} else {
+				_, err := RenderSVG(*req.Scene)
+				found = err == nil
+			}
 		}
 	}
 	if !found {

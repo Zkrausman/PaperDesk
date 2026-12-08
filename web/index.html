@@ -41,7 +41,7 @@
             <div class="field-row"><span class="field-label">Accent ink</span><span class="subtle-label">SIX COLOR PALETTE</span></div>
             <div class="swatch-row" id="swatches" role="group" aria-label="Choose an accent ink"></div>
 
-            <div class="field-row widget-heading"><span class="field-label">Widgets</span><span class="subtle-label">SYNTHETIC DATA</span></div>
+            <div class="field-row widget-heading"><span class="field-label">Widgets</span><span class="subtle-label">LOCAL OR SAMPLE DATA</span></div>
             <div class="widget-list" id="widget-list"></div>
             <label class="field-label interval-label" for="template">Layout template</label>
             <select class="select-input" id="template"><option value="">Original positions</option><option value="classic">Feature left</option><option value="mirror">Feature right</option><option value="columns">Equal columns</option></select>
@@ -49,6 +49,35 @@
             <div class="m2-actions"><button class="quiet-button" id="delete-page">Remove page</button></div>
           </section>
 
+          <section class="rotation-card" aria-labelledby="import-label">
+            <div class="section-label" id="import-label">LOCAL CONTENT</div>
+            <p class="rotation-note">Files stay on this computer. No accounts or network services.</p>
+            <div id="photo-controls" hidden>
+              <label class="field-label interval-label" for="photo-files">Import JPEG or PNG photos</label>
+              <input type="file" id="photo-files" accept="image/jpeg,image/png" multiple>
+              <button class="quiet-button" id="photo-import">Import selected photos</button>
+              <div id="photo-list" class="layout-slots" aria-label="Photo library"></div>
+              <label class="field-label interval-label" for="photo-fit">Image framing</label>
+              <select id="photo-fit" class="select-input"><option value="cover">Center crop · fill screen</option><option value="contain">Fit entire photo</option></select>
+              <label class="field-label interval-label" for="photo-dither">Palette treatment</label>
+              <select id="photo-dither" class="select-input"><option value="ordered">Ordered dither</option><option value="none">Nearest ink</option></select>
+              <label class="field-label interval-label" for="photo-interval">Photo rotation (minutes)</label>
+              <input id="photo-interval" type="number" min="5" max="1440" value="30" class="select-input">
+              <div class="m2-actions"><button class="quiet-button" id="photo-next">Next photo</button><span id="photo-position"></span></div>
+            </div>
+            <div id="calendar-controls" hidden>
+              <label class="field-label interval-label" for="calendar-file">Import read-only ICS</label>
+              <input id="calendar-file" type="file" accept=".ics,text/calendar">
+              <label class="field-label interval-label" for="calendar-zone">Display / floating-event timezone</label>
+              <input id="calendar-zone" class="text-input" value="America/New_York" maxlength="80" autocomplete="off">
+              <button class="quiet-button" id="calendar-import">Replace calendar snapshot</button>
+              <p class="rotation-note" id="calendar-status" aria-live="polite"></p>
+              <div class="m2-actions"><label><input type="checkbox" id="use-calendar"> Use imported calendar on this page</label></div>
+              <label class="field-label interval-label" for="calendar-date">Agenda date (empty = local day)</label>
+              <input id="calendar-date" type="date" min="1970-01-01" max="2100-12-31" class="select-input">
+              <p class="rotation-note">Snapshot only · reimport to update. Recurrence support: daily and weekly.</p>
+            </div>
+          </section>
           <section class="rotation-card" aria-labelledby="rotation-label">
             <div class="rotation-top">
               <div><div class="section-label" id="rotation-label">PAGE ROTATION</div><div class="rotation-note">A schedule model, with no clock.</div></div>
@@ -82,7 +111,8 @@
               <div class="device-screen"><img id="frame" alt="800 by 480 six-color e-paper preview"></div>
               <div class="device-bottom"><span class="device-button"></span><span class="device-name">reTerminal <b>E1002</b></span><span class="device-led"></span></div>
             </div>
-            <div class="preview-caption"><span><b>SIMULATED</b> · A browser-rendered frame</span><span>NO DEVICE CONNECTED</span></div>
+            <p id="preview-feedback" class="rotation-note" role="status" aria-live="polite"></p>
+            <div class="preview-caption"><span><b>SIMULATED</b> · Local frame preview</span><span>NO DEVICE CONNECTED</span></div>
           </div>
 
           <div class="status-grid">
@@ -106,7 +136,7 @@
           <div class="toast" id="toast" role="status" aria-live="polite"></div>
         </section>
       </main>
-      <footer class="app-footer"><span>PAPERDESK <b>·</b> M2 STUDIO</span><span>LOCAL ONLY <b>·</b> NO CALENDAR OR ACCOUNT DATA</span></footer>
+      <footer class="app-footer"><span>PAPERDESK <b>·</b> M3 STUDIO</span><span>LOCAL ONLY <b>·</b> LOCAL FILES ONLY · NO ACCOUNTS</span></footer>
     </div>
   </body>
 </html>

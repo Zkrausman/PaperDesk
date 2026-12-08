@@ -1,0 +1,134 @@
+package paperdesk
+
+import (
+	"errors"
+	"io"
+	"net/http"
+	"path/filepath"
+	"time"
+)
+
+type LocalContent struct {
+	Photos   *PhotoLibrary
+	Calendar *CalendarStore
+	now      func() time.Time
+}
+
+func NewLocalContent(root string) *LocalContent {
+	return &LocalContent{NewPhotoLibrary(filepath.Join(root, "photos")), NewCalendarStore(filepath.Join(root, "calendar.json")), time.Now}
+}
+func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, error) {
+	if err := ValidateScene(scene); err != nil {
+		return nil, "", err
+	}
+	if len(scene.PhotoIDs) > 0 {
+		if photoIndex < 0 || photoIndex >= len(scene.PhotoIDs) {
+			return nil, "", errors.New("photo index out of range")
+		}
+		png, err := c.Photos.Render(scene.PhotoIDs[photoIndex], scene.PhotoFit, scene.PhotoDither)
+		return png, "image/png", err
+	}
+	if photoIndex != 0 {
+		return nil, "", errors.New("photo index requires selected photos")
+	}
+	var view *AgendaView
+	if scene.UseCalendar {
+		agenda, err := c.Calendar.Agenda(scene.CalendarDate, c.now())
+		if err != nil {
+			return nil, "", err
+		}
+		view = &agenda
+	}
+	svg, err := RenderSVGWithAgenda(scene, view)
+	return []byte(svg), "image/svg+xml; charset=utf-8", err
+}
+func (c *LocalContent) routes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/content", func(w http.ResponseWriter, _ *http.Request) {
+		photos, e := c.Photos.List()
+		if e != nil {
+			writeError(w, 500, e.Error())
+			return
+		}
+		calendar, e := c.Calendar.Status(c.now())
+		if e != nil {
+			writeError(w, 500, e.Error())
+			return
+		}
+		writeJSON(w, 200, struct {
+			Photos   []PhotoInfo    `json:"photos"`
+			Calendar CalendarStatus `json:"calendar"`
+		}{photos, calendar})
+	})
+	mux.HandleFunc("GET /api/photos/{id}/thumbnail", func(w http.ResponseWriter, r *http.Request) {
+		data, e := c.Photos.Thumbnail(r.PathValue("id"))
+		if e != nil {
+			writeError(w, 422, e.Error())
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(data)
+	})
+	mux.HandleFunc("POST /api/photos", func(w http.ResponseWriter, r *http.Request) {
+		data, e := readUpload(w, r, MaxPhotoBytes)
+		if e != nil {
+			writeError(w, 400, e.Error())
+			return
+		}
+		info, e := c.Photos.Import(data)
+		if e != nil {
+			writeError(w, 422, e.Error())
+			return
+		}
+		writeJSON(w, 200, info)
+	})
+	mux.HandleFunc("POST /api/calendar", func(w http.ResponseWriter, r *http.Request) {
+		data, e := readUpload(w, r, MaxICSBytes)
+		if e != nil {
+			writeError(w, 400, e.Error())
+			return
+		}
+		status, e := c.Calendar.Import(data, r.URL.Query().Get("zone"), c.now())
+		if e != nil {
+			writeError(w, 422, e.Error())
+			return
+		}
+		writeJSON(w, 200, status)
+	})
+	mux.HandleFunc("GET /api/agenda", func(w http.ResponseWriter, r *http.Request) {
+		view, e := c.Calendar.Agenda(r.URL.Query().Get("date"), c.now())
+		if e != nil {
+			writeError(w, 422, e.Error())
+			return
+		}
+		writeJSON(w, 200, view)
+	})
+	mux.HandleFunc("POST /api/render-content", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Scene      Scene `json:"scene"`
+			PhotoIndex int   `json:"photoIndex"`
+		}
+		if e := decodeJSON(w, r, &req); e != nil {
+			writeError(w, 400, e.Error())
+			return
+		}
+		data, kind, e := c.Render(req.Scene, req.PhotoIndex)
+		if e != nil {
+			writeError(w, 422, e.Error())
+			return
+		}
+		w.Header().Set("Content-Type", kind)
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(200)
+		_, _ = w.Write(data)
+	})
+}
+func readUpload(w http.ResponseWriter, r *http.Request, max int) ([]byte, error) {
+	switch r.Header.Get("Content-Type") {
+	case "application/octet-stream", "image/jpeg", "image/png", "text/calendar":
+	default:
+		return nil, errors.New("upload a raw local file as application/octet-stream")
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, int64(max))
+	return io.ReadAll(r.Body)
+}

@@ -33,12 +33,18 @@ var inks = []Ink{
 }
 
 type Scene struct {
-	ID       string   `json:"id"`
-	Kind     string   `json:"kind"`
-	Title    string   `json:"title"`
-	Accent   string   `json:"accent"`
-	Widgets  []string `json:"widgets"`
-	Template string   `json:"template,omitempty"`
+	ID                   string   `json:"id"`
+	Kind                 string   `json:"kind"`
+	Title                string   `json:"title"`
+	Accent               string   `json:"accent"`
+	Widgets              []string `json:"widgets"`
+	Template             string   `json:"template,omitempty"`
+	PhotoIDs             []string `json:"photoIds,omitempty"`
+	PhotoFit             string   `json:"photoFit,omitempty"`
+	PhotoDither          string   `json:"photoDither,omitempty"`
+	PhotoIntervalMinutes int      `json:"photoIntervalMinutes,omitempty"`
+	UseCalendar          bool     `json:"useCalendar,omitempty"`
+	CalendarDate         string   `json:"calendarDate,omitempty"`
 }
 
 type DeviceProfile struct {
@@ -144,7 +150,7 @@ func ValidateScene(scene Scene) error {
 		return errors.New("title cannot be empty")
 	}
 	for _, char := range scene.Title {
-		if unicode.IsControl(char) {
+		if unicode.IsControl(char) || char == 0xfffe || char == 0xffff {
 			return errors.New("title cannot contain control characters")
 		}
 	}
@@ -170,6 +176,41 @@ func ValidateScene(scene Scene) error {
 	}
 	if scene.Kind == "gallery" && (len(scene.Widgets) != 1 || !seen["gallery"]) {
 		return errors.New("gallery page must contain only the gallery widget")
+	}
+	if len(scene.PhotoIDs) > MaxPhotos {
+		return errors.New("gallery supports up to 32 photos")
+	}
+	if len(scene.PhotoIDs) > 0 || scene.PhotoFit != "" || scene.PhotoDither != "" || scene.PhotoIntervalMinutes != 0 {
+		if scene.Kind != "gallery" {
+			return errors.New("photo settings require a gallery page")
+		}
+		if scene.PhotoFit != "contain" && scene.PhotoFit != "cover" {
+			return errors.New("photo fit must be contain or cover")
+		}
+		if scene.PhotoDither != "none" && scene.PhotoDither != "ordered" {
+			return errors.New("photo dither must be none or ordered")
+		}
+		if scene.PhotoIntervalMinutes < MinPageIntervalMinutes || scene.PhotoIntervalMinutes > MaxPageIntervalMinutes {
+			return errors.New("photo rotation interval must be 5–1440 minutes")
+		}
+		seenPhotos := map[string]bool{}
+		for _, id := range scene.PhotoIDs {
+			if !validPhotoID(id) || seenPhotos[id] {
+				return errors.New("invalid or duplicate photo ID")
+			}
+			seenPhotos[id] = true
+		}
+	}
+	if scene.UseCalendar || scene.CalendarDate != "" {
+		if scene.Kind != "agenda" {
+			return errors.New("calendar settings require an agenda page")
+		}
+		if scene.CalendarDate != "" {
+			d, e := time.Parse("2006-01-02", scene.CalendarDate)
+			if e != nil || d.Year() < 1970 || d.Year() > 2100 {
+				return errors.New("calendar date must be YYYY-MM-DD in 1970–2100")
+			}
+		}
 	}
 	return nil
 }

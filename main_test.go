@@ -15,8 +15,8 @@ func TestEmbeddedEditorEntryPoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := paperdesk.NewHandler(webFiles, store)
-	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/app.js", "/api/workspace"}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":2"}} {
+	handler := paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(t.TempDir()))
+	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/app.js", "/api/workspace"}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":3"}, {"/api/content", "\"available\":false"}} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest("GET", route.path, nil))
 		if w.Code != 200 || !strings.Contains(w.Body.String(), route.fragment) {
