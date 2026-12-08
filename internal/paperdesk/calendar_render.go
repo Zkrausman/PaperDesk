@@ -13,7 +13,15 @@ func renderImportedAgenda(b *strings.Builder, scene Scene, view AgendaView) {
 	if view.Stale {
 		label = "STALE ICS SNAPSHOT · REIMPORT TO UPDATE"
 	}
-	fmt.Fprintf(b, `<text x="35" y="79" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.8" fill="%s">%s · %s</text><text x="33" y="122" font-family="Georgia,serif" font-size="%d" font-weight="700" fill="%s">%s</text><text x="35" y="145" font-family="Arial,sans-serif" font-size="12" fill="%s">%s · %s</text>`, scene.Accent, html.EscapeString(strings.ToUpper(day.Format("Monday · 2 January"))), label, titleFontSize(scene.Title), black, html.EscapeString(scene.Title), black, html.EscapeString(view.Zone), "Imported read-only calendar")
+	detail := "Imported read-only calendar"
+	if view.Source == "subscription" {
+		label = "LOCAL ICS SUBSCRIPTION"
+		detail = "Read-only local calendar file"
+		if view.Stale {
+			label = "STALE LOCAL ICS · LAST GOOD SNAPSHOT"
+		}
+	}
+	fmt.Fprintf(b, `<text x="35" y="79" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.8" fill="%s">%s · %s</text><text x="33" y="122" font-family="Georgia,serif" font-size="%d" font-weight="700" fill="%s">%s</text><text x="35" y="145" font-family="Arial,sans-serif" font-size="12" fill="%s">%s · %s</text>`, scene.Accent, html.EscapeString(strings.ToUpper(day.Format("Monday · 2 January"))), label, titleFontSize(scene.Title), black, html.EscapeString(scene.Title), black, html.EscapeString(view.Zone), detail)
 	slots := []Rect{}
 	if scene.Template != "" {
 		slots, _ = LayoutSlots(scene.Template, len(scene.Widgets))

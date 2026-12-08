@@ -1,6 +1,7 @@
 import { HEIGHT, WIDTH, quantizeRGBA } from "/quantize.mjs";
 
 import { pageAtElapsed, photoAtElapsed } from "/rotation.mjs";
+import { calendarStatusText, calendarFrameKey } from "/calendar-status.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const titleInput = $("#page-title");
@@ -53,14 +54,36 @@ function paintContent(scene) {
  if(gallery){$("#photo-fit").value=scene.photoFit||"cover";$("#photo-dither").value=scene.photoDither||"ordered";$("#photo-interval").value=scene.photoIntervalMinutes||30;paintPhotoList(scene);paintPhotoPosition();}
  else {$("#use-calendar").checked=!!scene.useCalendar;$("#calendar-date").value=scene.calendarDate||"";paintCalendarStatus();}
 }
-function paintCalendarStatus(){const c=library.calendar;const stale=c.available&&(c.stale||Date.now()-Date.parse(c.importedAt)>=86400000||Date.now()<Date.parse(c.importedAt));$("#calendar-status").textContent=c.available?`${stale?"STALE · reimport to update":"Imported snapshot"} · ${c.events} events · ${c.zone}`:"No calendar imported. Sample content is still available.";}
-async function loadContent(){const response=await fetch("/api/content",{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error);library=data; if(library.calendar.available)$("#calendar-zone").value=library.calendar.zone;}
+let calendarEpoch=0;
+let calendarPollActive=false;
+let agendaRefreshKey=null;
+function paintCalendarStatus(){
+ const c=library.calendar;
+ const subscription=c.source==="subscription";
+ $("#calendar-manual").hidden=subscription;
+ $("#calendar-status").textContent=calendarStatusText(c);
+ $("#calendar-source-note").textContent=subscription?"Local ICS selected at startup; automatic read-only checks. No account connection. Recurrence support: daily and weekly.":"Snapshot only · reimport to update. Recurrence support: daily and weekly.";
+}
+async function loadContent(){const response=await fetch("/api/content",{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error);library=data; calendarEpoch++; if(library.calendar.zone)$("#calendar-zone").value=library.calendar.zone;}
 async function upload(path,file){const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:file});const result=await response.json();if(!response.ok)throw new Error(result.error);return result;}
 async function importPhotos(){if(importing||!workspace)return;const files=[...$("#photo-files").files];if(!files.length)return announce("Choose JPEG or PNG files first.");if(files.length>32||files.some(file=>file.size>8*1024*1024))return announce("Choose at most 32 files, each ≤8 MiB.");const page=activeScene();importing=true;$("#photo-import").disabled=true;let added=0;try{for(const file of files){const info=await upload("/api/photos",file);photoSettings(page);if(!page.photoIds.includes(info.id)){page.photoIds.push(info.id);added++;photoStates.delete(page.id);changed();}}announce(`Imported ${added} selected photos.`);}catch(error){announce(`Imported ${added}; ${error.message}`);}finally{try{await loadContent();}catch(error){announce(error.message);}importing=false;$("#photo-import").disabled=false;$("#photo-files").value="";resetPhoto();paintContent(activeScene());requestRender();}}
-async function importCalendar(){if(importing||!workspace)return;const file=$("#calendar-file").files[0];if(!file)return announce("Choose an ICS file first.");if(file.size>1024*1024)return announce("ICS must be at most 1 MiB.");const zone=$("#calendar-zone").value.trim();const page=activeScene();importing=true;$("#calendar-import").disabled=true;try{library.calendar=await upload(`/api/calendar?zone=${encodeURIComponent(zone)}`,file);page.useCalendar=true;changed();announce("Calendar snapshot imported locally.");}catch(error){announce(error.message);}finally{importing=false;$("#calendar-import").disabled=false;$("#calendar-file").value="";paintContent(activeScene());requestRender();}}
+async function importCalendar(){if(importing||!workspace||library.calendar.source==="subscription")return;const file=$("#calendar-file").files[0];if(!file)return announce("Choose an ICS file first.");if(file.size>1024*1024)return announce("ICS must be at most 1 MiB.");const zone=$("#calendar-zone").value.trim();const page=activeScene();importing=true;$("#calendar-import").disabled=true;try{library.calendar=await upload(`/api/calendar?zone=${encodeURIComponent(zone)}`,file);calendarEpoch++;page.useCalendar=true;changed();announce("Calendar snapshot imported locally.");}catch(error){announce(error.message);}finally{importing=false;$("#calendar-import").disabled=false;$("#calendar-file").value="";paintContent(activeScene());requestRender();}}
 setInterval(()=>{if(!workspace||importing)return;const scene=activeScene();const ids=scene?.photoIds||[];if(ids.length>1){const previous=photoIndex;syncPhoto();if(photoIndex!==previous)requestRender();}},1000);
-let agendaRefreshKey="";
-setInterval(()=>{if(!workspace)return;paintCalendarStatus();const scene=activeScene();const c=library.calendar;if(scene?.useCalendar&&c.available){let date;try{date=new Intl.DateTimeFormat("en-CA",{timeZone:c.zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch{return;}const key=`${scene.calendarDate||date}/${Date.now()-Date.parse(c.importedAt)>=86400000}`;if(key!==agendaRefreshKey){agendaRefreshKey=key;requestRender();}}},60000);
+async function checkCalendarStatus(){
+ if(!workspace||importing||calendarPollActive)return;
+ calendarPollActive=true;const epoch=calendarEpoch;
+ try{
+   const response=await fetch("/api/calendar/status",{cache:"no-store"});
+   const status=await response.json();if(!response.ok)throw new Error("Calendar status unavailable");
+   if(importing||epoch!==calendarEpoch)return;
+   library.calendar=status;
+   paintCalendarStatus();
+   const key=calendarFrameKey(activeScene(),status,new Date());
+   if(key!==null&&(key!==agendaRefreshKey||!frameReady)){agendaRefreshKey=key;requestRender();}
+ }catch{if(!importing&&epoch===calendarEpoch)$("#calendar-status").textContent="Calendar status unavailable · last preview may be out of date.";}
+ finally{calendarPollActive=false;}
+}
+setInterval(checkCalendarStatus,60000);
 
 function changed() { dirty = true; frameReady = false; $("#save-status").textContent = "Unsaved changes"; }
 function markSettingsChanged() { dirty = true; $("#save-status").textContent = "Unsaved changes"; }
@@ -262,6 +285,7 @@ async function requestRender() {
   frameReady=false;
   $("#preview-feedback").textContent="Rendering local preview…";
   const scene = structuredClone(activeScene());
+  agendaRefreshKey=calendarFrameKey(scene,library.calendar,new Date());
   if (!scene || scene.title.trim() === "") {
     $("#preview-feedback").textContent="Add a page title to render this frame.";
     return;
@@ -444,6 +468,6 @@ $("#photo-import").addEventListener("click",importPhotos);
 $("#calendar-import").addEventListener("click",importCalendar);
 $("#photo-next").addEventListener("click",()=>{const ids=activeScene()?.photoIds||[];if(ids.length>1){resetPhoto((photoIndex+1)%ids.length);requestRender();}});
 for(const [selector,key] of [["#photo-fit","photoFit"],["#photo-dither","photoDither"],["#photo-interval","photoIntervalMinutes"]])$(selector).addEventListener("change",e=>{const scene=activeScene();if(!scene||scene.kind!=="gallery")return;photoSettings(scene);let value=e.target.value;if(key==="photoIntervalMinutes"){value=Number(value);if(!Number.isInteger(value)||value<5||value>1440){e.target.value=scene[key];return announce("Choose a whole number from 5 through 1440.");}}scene[key]=value;changed();resetPhoto();requestRender();});
-$("#use-calendar").addEventListener("change",e=>{const scene=activeScene();if(!scene)return;if(e.target.checked&&!library.calendar.available){e.target.checked=false;return announce("Import an ICS file first.");}scene.useCalendar=e.target.checked;changed();requestRender();});
+$("#use-calendar").addEventListener("change",e=>{const scene=activeScene();if(!scene)return;if(e.target.checked&&!library.calendar.available){e.target.checked=false;return announce(library.calendar.source==="subscription"?"Wait for the first verified local snapshot.":"Import an ICS file first.");}scene.useCalendar=e.target.checked;changed();requestRender();});
 $("#calendar-date").addEventListener("change",e=>{const scene=activeScene();if(!scene)return;scene.calendarDate=e.target.value;changed();requestRender();});
 start();

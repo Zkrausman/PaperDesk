@@ -66,16 +66,18 @@
               <div class="m2-actions"><button class="quiet-button" id="photo-next">Next photo</button><span id="photo-position"></span></div>
             </div>
             <div id="calendar-controls" hidden>
+              <div id="calendar-manual">
               <label class="field-label interval-label" for="calendar-file">Import read-only ICS</label>
               <input id="calendar-file" type="file" accept=".ics,text/calendar">
               <label class="field-label interval-label" for="calendar-zone">Display / floating-event timezone</label>
               <input id="calendar-zone" class="text-input" value="America/New_York" maxlength="80" autocomplete="off">
               <button class="quiet-button" id="calendar-import">Replace calendar snapshot</button>
+              </div>
               <p class="rotation-note" id="calendar-status" aria-live="polite"></p>
-              <div class="m2-actions"><label><input type="checkbox" id="use-calendar"> Use imported calendar on this page</label></div>
+              <div class="m2-actions"><label><input type="checkbox" id="use-calendar"> Use local calendar on this page</label></div>
               <label class="field-label interval-label" for="calendar-date">Agenda date (empty = local day)</label>
               <input id="calendar-date" type="date" min="1970-01-01" max="2100-12-31" class="select-input">
-              <p class="rotation-note">Snapshot only · reimport to update. Recurrence support: daily and weekly.</p>
+              <p class="rotation-note" id="calendar-source-note">Snapshot only · reimport to update. Recurrence support: daily and weekly.</p>
             </div>
           </section>
           <section class="rotation-card" aria-labelledby="rotation-label">
@@ -136,7 +138,7 @@
           <div class="toast" id="toast" role="status" aria-live="polite"></div>
         </section>
       </main>
-      <footer class="app-footer"><span>PAPERDESK <b>·</b> M4 STUDIO</span><span>LOCAL ONLY <b>·</b> LOCAL FILES ONLY · NO ACCOUNTS</span></footer>
+      <footer class="app-footer"><span>PAPERDESK <b>·</b> M6 STUDIO</span><span>LOCAL ONLY <b>·</b> LOCAL FILES ONLY · NO ACCOUNTS</span></footer>
     </div>
   </body>
 </html>

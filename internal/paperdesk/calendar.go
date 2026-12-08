@@ -39,11 +39,18 @@ type CalendarSnapshot struct {
 	ICS        string    `json:"ics"`
 }
 type CalendarStatus struct {
-	Available  bool      `json:"available"`
-	Zone       string    `json:"zone,omitempty"`
-	ImportedAt time.Time `json:"importedAt,omitempty"`
-	Stale      bool      `json:"stale"`
-	Events     int       `json:"events"`
+	Available              bool       `json:"available"`
+	Zone                   string     `json:"zone,omitempty"`
+	ImportedAt             time.Time  `json:"importedAt,omitempty"`
+	Stale                  bool       `json:"stale"`
+	Events                 int        `json:"events"`
+	Source                 string     `json:"source"`
+	Revision               uint64     `json:"revision,omitempty"`
+	LastSuccessfulRefresh  *time.Time `json:"lastSuccessfulRefresh,omitempty"`
+	LastAttempt            *time.Time `json:"lastAttempt,omitempty"`
+	LastSuccessFromSaved   bool       `json:"lastSuccessFromSaved,omitempty"`
+	RefreshProblem         string     `json:"refreshProblem,omitempty"`
+	RefreshIntervalSeconds int        `json:"refreshIntervalSeconds,omitempty"`
 }
 type AgendaItem struct {
 	Title  string    `json:"title"`
@@ -52,14 +59,16 @@ type AgendaItem struct {
 	AllDay bool      `json:"allDay"`
 }
 type AgendaView struct {
-	Date  string       `json:"date"`
-	Zone  string       `json:"zone"`
-	Stale bool         `json:"stale"`
-	Items []AgendaItem `json:"items"`
+	Date   string       `json:"date"`
+	Zone   string       `json:"zone"`
+	Stale  bool         `json:"stale"`
+	Items  []AgendaItem `json:"items"`
+	Source string       `json:"source,omitempty"`
 }
 type CalendarStore struct {
-	path string
-	mu   sync.Mutex
+	path         string
+	mu           sync.Mutex
+	subscription *localCalendarSubscription
 }
 
 func NewCalendarStore(path string) *CalendarStore { return &CalendarStore{path: path} }
@@ -76,6 +85,9 @@ func calendarZone(zone string) (*time.Location, error) {
 func (s *CalendarStore) Import(data []byte, zone string, now time.Time) (CalendarStatus, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.subscription != nil {
+		return CalendarStatus{}, ErrLocalSubscriptionActive
+	}
 	events, err := ParseICS(data, zone)
 	if err != nil {
 		return CalendarStatus{}, err
@@ -91,7 +103,7 @@ func (s *CalendarStore) Import(data []byte, zone string, now time.Time) (Calenda
 	return statusFor(snap, len(events), now), nil
 }
 func statusFor(s CalendarSnapshot, n int, now time.Time) CalendarStatus {
-	return CalendarStatus{true, s.Zone, s.ImportedAt, now.Before(s.ImportedAt) || now.Sub(s.ImportedAt) >= CalendarStaleAfter, n}
+	return CalendarStatus{Available: true, Zone: s.Zone, ImportedAt: s.ImportedAt, Stale: now.Before(s.ImportedAt) || now.Sub(s.ImportedAt) >= CalendarStaleAfter, Events: n, Source: "manual", LastSuccessfulRefresh: timePointer(s.ImportedAt)}
 }
 func (s *CalendarStore) readLocked() (CalendarSnapshot, []event, error) {
 	data, err := readBounded(s.path, MaxICSBytes*6+1024)
@@ -111,9 +123,12 @@ func (s *CalendarStore) readLocked() (CalendarSnapshot, []event, error) {
 func (s *CalendarStore) Status(now time.Time) (CalendarStatus, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.subscription != nil {
+		return s.subscription.status(now), nil
+	}
 	snap, events, err := s.readLocked()
 	if errors.Is(err, os.ErrNotExist) {
-		return CalendarStatus{}, nil
+		return CalendarStatus{Source: "manual"}, nil
 	}
 	if err != nil {
 		return CalendarStatus{}, err
@@ -123,9 +138,23 @@ func (s *CalendarStore) Status(now time.Time) (CalendarStatus, error) {
 func (s *CalendarStore) Agenda(date string, now time.Time) (AgendaView, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	snap, events, err := s.readLocked()
-	if err != nil {
-		return AgendaView{}, err
+	var snap CalendarSnapshot
+	var events []event
+	var status CalendarStatus
+	var err error
+	if sub := s.subscription; sub != nil {
+		if sub.snapshot == nil {
+			return AgendaView{}, ErrNoVerifiedCalendar
+		}
+		snap = *sub.snapshot
+		events = sub.events
+		status = sub.status(now)
+	} else {
+		snap, events, err = s.readLocked()
+		if err != nil {
+			return AgendaView{}, err
+		}
+		status = statusFor(snap, len(events), now)
 	}
 	loc, err := calendarZone(snap.Zone)
 	if err != nil {
@@ -142,7 +171,7 @@ func (s *CalendarStore) Agenda(date string, now time.Time) (AgendaView, error) {
 	if err != nil {
 		return AgendaView{}, err
 	}
-	return AgendaView{date, snap.Zone, statusFor(snap, len(events), now).Stale, items}, nil
+	return AgendaView{Date: date, Zone: snap.Zone, Stale: status.Stale, Items: items, Source: status.Source}, nil
 }
 
 type property struct {
@@ -216,7 +245,8 @@ func unfoldICS(data []byte) ([]string, error) {
 	}
 	return lines, nil
 }
-func ParseICS(data []byte, zone string) ([]event, error) {
+func ParseICS(data []byte, zone string) ([]event, error) { return parseICS(data, zone, false) }
+func parseICS(data []byte, zone string, strictSnapshot bool) ([]event, error) {
 	loc, err := calendarZone(zone)
 	if err != nil {
 		return nil, err
@@ -232,6 +262,8 @@ func ParseICS(data []byte, zone string) ([]event, error) {
 	var props []property
 	out := []event{}
 	eventCount := 0
+	versionSeen := false
+	uids := map[string]bool{}
 	for _, line := range lines[1 : len(lines)-1] {
 		p, e := parseProperty(line)
 		if e != nil {
@@ -240,6 +272,9 @@ func ParseICS(data []byte, zone string) ([]event, error) {
 		switch p.name {
 		case "BEGIN":
 			component := strings.ToUpper(p.value)
+			if strictSnapshot && component == "VCALENDAR" {
+				return nil, errors.New("nested calendar is not supported")
+			}
 			if len(stack) >= 8 {
 				return nil, errors.New("calendar components nested too deeply")
 			}
@@ -259,6 +294,25 @@ func ParseICS(data []byte, zone string) ([]event, error) {
 				if eventCount > MaxEvents {
 					return nil, errors.New("calendar exceeds 500 VEVENTs")
 				}
+				if strictSnapshot {
+					uid := ""
+					uidPresent := false
+					for _, prop := range props {
+						if prop.name == "UID" {
+							if uidPresent || strings.TrimSpace(prop.value) == "" {
+								return nil, errors.New("invalid repeated event UID")
+							}
+							uidPresent = true
+							uid = prop.value
+						}
+					}
+					if uidPresent {
+						if uids[uid] {
+							return nil, errors.New("duplicate event UID in snapshot")
+						}
+						uids[uid] = true
+					}
+				}
 				ev, skip, e := parseEvent(props, loc)
 				if e != nil {
 					return nil, fmt.Errorf("event %d: %w", eventCount, e)
@@ -269,6 +323,12 @@ func ParseICS(data []byte, zone string) ([]event, error) {
 			}
 			stack = stack[:len(stack)-1]
 		default:
+			if strictSnapshot && len(stack) == 0 && p.name == "VERSION" {
+				if versionSeen || p.value != "2.0" {
+					return nil, errors.New("expected one VERSION:2.0")
+				}
+				versionSeen = true
+			}
 			if len(stack) == 0 && p.name == "METHOD" && !strings.EqualFold(p.value, "PUBLISH") {
 				return nil, errors.New("only calendar snapshots (no METHOD or PUBLISH) are supported")
 			}
@@ -279,6 +339,9 @@ func ParseICS(data []byte, zone string) ([]event, error) {
 	}
 	if len(stack) != 0 {
 		return nil, errors.New("unclosed calendar component")
+	}
+	if strictSnapshot && !versionSeen {
+		return nil, errors.New("calendar snapshot requires VERSION:2.0")
 	}
 	return out, nil
 }

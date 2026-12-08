@@ -28,6 +28,9 @@ func main() {
 		defaultData = filepath.Join(dir, "PaperDesk", "imports")
 	}
 	dataPath := flag.String("data", defaultData, "private local photo and calendar import directory")
+	calendarFile := flag.String("calendar-ics", "", "explicit local .ics subscription file (Linux)")
+	calendarZone := flag.String("calendar-zone", "", "explicit IANA timezone for local ICS subscription")
+	calendarRefresh := flag.Duration("calendar-refresh", paperdesk.DefaultCalendarRefresh, "local ICS check interval (1m–1h)")
 	flag.Parse()
 	if *dataPath == "" {
 		log.Fatal("no user data directory available; specify -data")
@@ -37,12 +40,34 @@ func main() {
 		log.Fatal(err)
 	}
 
+	content := paperdesk.NewLocalContent(*dataPath)
+	refreshSpecified := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "calendar-refresh" {
+			refreshSpecified = true
+		}
+	})
+	if *calendarFile == "" && (*calendarZone != "" || refreshSpecified) {
+		log.Fatal("calendar-zone and calendar-refresh require -calendar-ics")
+	}
+	ctx, cancelSubscription := context.WithCancel(context.Background())
+	defer cancelSubscription()
+	if *calendarFile != "" {
+		if err := content.Calendar.ConfigureSubscription(*calendarFile, *calendarZone, *calendarRefresh, time.Now()); err != nil {
+			log.Fatal(err)
+		}
+		done := make(chan struct{})
+		go func() { defer close(done); content.Calendar.RunSubscription(ctx) }()
+		defer func() { cancelSubscription(); <-done; _ = content.Calendar.CloseSubscription() }()
+		// Never log local source paths, contents, or parser values.
+		log.Printf("Local ICS subscription enabled; refresh interval %s", *calendarRefresh)
+	}
 	listener, err := net.Listen("tcp", *addr)
 	if err != nil {
 		log.Fatalf("listen on %s: %v", *addr, err)
 	}
 	server := &http.Server{
-		Handler:           paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(*dataPath)),
+		Handler:           paperdesk.NewContentHandler(webFiles, store, content),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

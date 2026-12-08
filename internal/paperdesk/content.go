@@ -82,13 +82,29 @@ func (c *LocalContent) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, 200, info)
 	})
+	mux.HandleFunc("GET /api/calendar/status", func(w http.ResponseWriter, _ *http.Request) {
+		status, e := c.Calendar.Status(c.now())
+		if e != nil {
+			writeError(w, 500, "calendar status unavailable")
+			return
+		}
+		writeJSON(w, 200, status)
+	})
 	mux.HandleFunc("POST /api/calendar", func(w http.ResponseWriter, r *http.Request) {
+		if c.Calendar.SubscriptionEnabled() {
+			writeError(w, http.StatusConflict, ErrLocalSubscriptionActive.Error())
+			return
+		}
 		data, e := readUpload(w, r, MaxICSBytes)
 		if e != nil {
 			writeError(w, 400, e.Error())
 			return
 		}
 		status, e := c.Calendar.Import(data, r.URL.Query().Get("zone"), c.now())
+		if errors.Is(e, ErrLocalSubscriptionActive) {
+			writeError(w, http.StatusConflict, e.Error())
+			return
+		}
 		if e != nil {
 			writeError(w, 422, e.Error())
 			return

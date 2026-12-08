@@ -47,7 +47,11 @@ func RenderSVGWithAgenda(scene Scene, agenda *AgendaView) (string, error) {
 	}
 	footer := `<path d="M32 455H768" stroke="#20201E" stroke-opacity=".25"/><text x="34" y="471" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2" fill="#20201E">PAPERDESK · SYNTHETIC DEMO</text><text x="766" y="471" text-anchor="end" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2" fill="#20201E">800 × 480 · FULL COLOR</text></svg>`
 	if agenda != nil {
-		footer = strings.Replace(footer, "SYNTHETIC DEMO", "LOCAL ICS SNAPSHOT", 1)
+		sourceLabel := "LOCAL ICS SNAPSHOT"
+		if agenda.Source == "subscription" {
+			sourceLabel = "LOCAL ICS SUBSCRIPTION"
+		}
+		footer = strings.Replace(footer, "SYNTHETIC DEMO", sourceLabel, 1)
 	}
 	b.WriteString(footer)
 	return b.String(), nil

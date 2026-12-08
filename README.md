@@ -1,6 +1,6 @@
 # PaperDesk
 
-PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. It makes no cloud requests and M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files. M4 adds a checksummed device frame format, an isolated read-only LAN feed, and compiled ESP32-S3 firmware with host-tested cache, retry and refresh policy. M5 adds conservative daily maintenance refresh and an explicit all-white storage-clear workflow.
+PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. It makes no cloud requests and M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files. M4 adds a checksummed device frame format, an isolated read-only LAN feed, and compiled ESP32-S3 firmware with host-tested cache, retry and refresh policy. M5 adds conservative daily maintenance refresh and an explicit all-white storage-clear workflow. M6 adds a periodically verified, read-only subscription to one explicitly selected local ICS file.
 
 ## Run locally
 
@@ -16,6 +16,7 @@ Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Stop the server with Ctrl+C
 go test ./...
 node web/quantize.test.mjs
 node web/rotation.test.mjs
+node web/calendar-status.test.mjs
 ```
 
 The app listens on loopback by default. `go run . -addr 127.0.0.1:8081` selects a different local port. The fixed frame is 800×480; renderer requests are limited to 64 KiB, page titles to 48 characters, and the editor accepts only the six device ink colors.
@@ -24,7 +25,7 @@ The app listens on loopback by default. `go run . -addr 127.0.0.1:8081` selects 
 
 - The SVG frame is generated locally, then PNG export rasterizes it to exactly 800×480 and maps every output pixel to one of six palette colors. The palette values are preview inks; physical pigment calibration still needs hardware.
 - The default agenda, calendar, and postcards are synthetic. Imported local files are optional; PaperDesk never reads a live calendar or account.
-- `Next page` advances the rotation manually. Enable rotation preview to advance automatically in the open browser, using elapsed monotonic time. It starts from the selected page and skips missed slots; manual selection resets the interval. A five-minute minimum and 24-hour maximum apply. There is no clock widget, background server scheduler or device timer.
+- `Next page` advances the rotation manually. Enable rotation preview to advance automatically in the open browser, using elapsed monotonic time. It starts from the selected page and skips missed slots; manual selection resets the interval. A five-minute minimum and 24-hour maximum apply. There is no clock widget or background page scheduler; device refresh scheduling is separate.
 - The setup simulator validates a local profile and scene, then explicitly skips USB communication and firmware flashing. There is no physical device connection in M1–M5 verification.
 - The refresh model is full-screen only. A single refresh runs at a time; requests received while it is busy coalesce to one latest-frame request. M4 includes a firmware adapter and host-simulated refresh policy. M5 refreshes the last verified frame at a 24-hour elapsed maintenance boundary, even offline, while respecting cooldown and fault handling. Actual panel behavior remains unverified.
 
@@ -50,11 +51,28 @@ The app listens on loopback by default. `go run . -addr 127.0.0.1:8081` selects 
 1. Select a dashboard, choose a local UTF-8 `.ics` file, enter the intended IANA display timezone (for example `America/New_York` or `UTC`), and click **Replace calendar snapshot**. This copies the file to PaperDesk's private data directory; the source file is read-only. A successful import selects it for the current page. **Use imported calendar on this page** toggles between the snapshot and the synthetic example. The optional agenda date is a civil day in that timezone; blank selects the local day. Save to persist the page settings.
 2. ICS input is limited to 1 MiB, 500 VEVENTs, 8 KiB per unfolded line, 256 characters per summary, and dates in 1970–2100. Ordinary DTSTART/DTEND, positive DURATION, UTF-8, folded lines, escaped summaries, UTC, named IANA TZIDs, floating times in the explicitly chosen display zone, all-day dates with exclusive end, and cancellation status are supported. Timed events are shown in the display zone; all-day events retain their civil dates. A timed event with no end is treated as instantaneous. Custom VTIMEZONE definitions are not interpreted; IANA TZIDs use the installed/embedded timezone database. Nonexistent local DST start times are rejected; nonexistent recurring occurrences are skipped, and ambiguous repeated local times follow Go's timezone resolution.
 3. Recurrence supports DAILY and WEEKLY, INTERVAL, COUNT or UNTIL, weekly BYDAY (nonordinal weekdays including DTSTART, Monday week start), and EXDATE. Recurrence expands in the original event's timezone before conversion, preserving wall times across DST. Monthly/yearly and more complex RRULE fields, RDATE, EXRULE, edited individual occurrences (RECURRENCE-ID), unknown TZIDs, non-snapshot iTIP methods, and unsupported date forms are rejected with an error instead of silently producing incorrect entries. Expansion is bounded to 250,000 steps and 1,000 agenda items per selected day. A valid import can still hit an expansion bound for a distant day; choose a smaller snapshot. A failed import leaves the previous snapshot intact (except filesystem failures after atomic rename, which are reported).
-4. The displayed snapshot is marked **STALE** when its import is at least 24 hours old or system time precedes the recorded import. Reimport the exported ICS to update it. No live calendar sync, authentication, cloud requests, background account tasks, alarms or clock widget are included. Imported events are local only, and the screenshot preview may expose their titles to whoever can see the screen.
+4. The displayed snapshot is marked **STALE** when its import is at least 24 hours old or system time precedes the recorded import. Reimport the exported ICS to update it. Manual imports do not refresh automatically; the optional M6 local file subscription below offers periodic refresh without an account. No live calendar sync, authentication, cloud requests, background account tasks, alarms or clock widget are included. Imported events are local only, and the screenshot preview may expose their titles to whoever can see the screen.
 
 ### Local storage
 
-Imported files are stored separately from the Git repository, under `PaperDesk/imports` in Go's user configuration directory (Linux typically `~/.config/PaperDesk/imports`). Use `go run . -data /path/to/private/imports` for a different directory. Files are created only on explicit import, with private directory/file permissions and atomic writes. The original bytes are retained locally (including existing image metadata and ICS fields that the UI does not display). The workspace contains only selected photo digests and display settings, not imported file contents. There is one calendar snapshot per data directory; replacing it affects all pages using it. Unselect photos to remove them from a page; bulk deletion of originals is not implemented. Use a single server per data directory. Do not bind PaperDesk to a public network: it has no authentication.
+Imported files are stored separately from the Git repository, under `PaperDesk/imports` in Go's user configuration directory (Linux typically `~/.config/PaperDesk/imports`). Use `go run . -data /path/to/private/imports` for a different directory. Files are created only on explicit import or an explicitly configured subscription, with private directory/file permissions and atomic writes. The original bytes are retained locally (including existing image metadata and ICS fields that the UI does not display). The workspace contains only selected photo digests and display settings, not imported file contents. There is one manual snapshot and at most one saved subscription per data directory; pages use the active mode. Unselect photos to remove them from a page; bulk deletion of originals is not implemented. Use a single server per data directory. Do not bind PaperDesk to a public network: it has no authentication.
+
+## M6 local calendar subscription (Linux)
+
+Select the source yourself at startup; the browser cannot supply or change a filesystem path. Run with an existing parent directory and a local file ending in `.ics`:
+
+```sh
+go run . -calendar-ics /path/to/selected.ics -calendar-zone America/New_York -calendar-refresh 5m
+```
+
+- An explicit IANA display zone is required. The first check is immediate; subsequent checks run while the server is running (default 5 minutes; allowed 1 minute–1 hour). The source is never changed. The Linux reader pins the selected parent directory, opens only a bounded regular file without following terminal symlinks, and rejects FIFOs, directories, files over 1 MiB and observed changes during reading. For reliable updates, have the file producer write a complete temporary file then rename it into the same directory. Restart PaperDesk to select a different path or to follow a replaced parent directory.
+- A successful changed file replaces the **entire** prior snapshot atomically, so deleted events do not linger. Supported recurrence follows M3. A move can be represented by an EXDATE on the original series and a standalone event with a distinct UID at the new time. Detached RECURRENCE-ID exceptions, RDATE, EXRULE, and unsupported RRULE fields are rejected, not silently merged. Subscription validation also requires VERSION:2.0 and rejects duplicate nonempty VEVENT UIDs or repeated UID properties. An empty valid calendar clears the agenda. This is a bounded ICS subset, not a full RFC 5545 implementation.
+- A missing, malformed or unreadable update marks the calendar stale immediately while retaining the last verified snapshot. A failed save likewise retains the previously published in-memory snapshot. If no successful check has occurred or no snapshot exists, the editor says so. Staleness also occurs when the last successful check is at least two configured intervals old or wall time moves backwards.
+- Unchanged bytes renew successful-check freshness in memory without writing to disk or bumping the content revision. The editor checks status every minute and invalidates calendar preview frames on a content revision, stale-state change or local calendar-day change, not on an unchanged verification timestamp. The last successful check appears in editor metadata, not on a clock widget.
+- The private `calendar-subscription.json` cache stores the original ICS bytes (including any private fields), zone, content revision, last changed snapshot save time and a source identity digest. It is independent of the manual `calendar.json` snapshot. After restart, the matching source/zone's cache is loaded and immediately rechecked; if unavailable, the last saved verification time is shown explicitly rather than inventing a more recent check. A different path or zone does not inherit the old cache. The active subscription disables manual imports for that session; restart without the subscription flags to restore manual-import mode and its saved snapshot.
+- Only generic error codes and calendar metadata are sent through the status endpoint; no source path, source key, raw file or error detail is logged or exposed there. Agenda/render endpoints expose intended event titles/times on loopback, as before. Keep one server per data directory, and protect both the source file and its cache. No external provider, URL fetching, credentials or account access are involved. Automatic provider sync requires your choice of calendar provider and separate explicit authorization.
+
+The subscription does not publish to the device feed or refresh a physical panel automatically. The existing manual frame export/feed workflow remains unchanged. Other operating systems retain manual imports; the bounded subscription reader is presently Linux-only.
 
 ## E1002 notes
 
@@ -73,6 +91,7 @@ Useful official references:
 - **M2 — editor and rotation (implemented; browser acceptance pending):** template-based slot placement, local persistence, page ordering, and an opt-in timed browser preview.
 - **M3 — local gallery and calendar (implemented; browser acceptance pending):** local JPEG/PNG photo imports and read-only ICS snapshots, with bounded supported recurrence and stale status. Live account sync requires separate explicit authorization.
 - **M4 — firmware (compiled; physical acceptance pending):** deterministic PDK1 frames; local read-only LAN feed and playlist; portable host simulation; ESP32-S3 adapter with dual-slot cache, retry/backoff, full-refresh spacing and safe fault behavior. No hardware flashed.
+- **M6 — local calendar refresh (offline-tested; browser acceptance pending):** startup-selected local ICS file, periodic read-only verification, atomic replacement and stale last-good snapshot, separate manual import. Provider connection remains a separate authorization.
 - **M5 — longevity (host-tested; physical acceptance pending):** a daily full maintenance refresh of the last verified frame, respecting cooldown and fault latch, plus an explicit local white-frame workflow for extended storage. See [firmware storage instructions](firmware/README.md#clear-the-screen-for-extended-storage-local-explicit).
 
 M4 uses the official Seeed GxEPD2 fork and verified GDEP073E01 E1002 wiring, OPI PSRAM, and a 32 MB flash target. See the [firmware walkthrough and checklist](firmware/README.md), [actual build and test evidence](firmware/verification.md), and [panel orientation test frame](samples/m4/panel-check.png). The editor's PNG export can be packed with `go run ./cmd/pack-frame`, then served with `go run ./cmd/device-feed`; the editor remains loopback-only by default. The candidate needs physical testing before production use.
@@ -108,3 +127,19 @@ python3 tools/rasterize_samples.py samples/m3/*.svg
 ```
 
 M3 offline tests cover actual imported-content HTTP handlers, photo decoding limits and orientation, PNG dimensions and palette, crop/fit, deterministic dithering, ICS folding and timezone/DST conversion, recurrence and exclusions, stale status, invalid input, workspace migration and restart, snapshot replacement, and setup simulation. No browser UI acceptance or physical display behavior is claimed; the declined browser origin permission was not retried.
+
+
+## M6 synthetic subscription frames
+
+[Before](samples/m6/before.png), [updated](samples/m6/after.png), and [stale last-good](samples/m6/stale.png) are real synthetic 800×480 six-ink PNGs. The change includes a moved recurring occurrence (EXDATE + standalone replacement), an updated review, a deleted planning event, and a new event. The invalid update preserves the updated agenda with an explicit stale label. Reproduce on Linux:
+
+```sh
+go run ./cmd/export-m6-samples
+python3 tools/rasterize_samples.py samples/m6/*.svg
+go test -race ./...
+go vet ./...
+go build ./...
+node --test web/*.test.mjs
+```
+
+The tests exercise initial read and periodic checks, atomic replacement, unchanged-file no-rewrite behavior, deletion, recurrence/exclusion, DST and all-day boundaries, malformed/oversized/non-regular sources, missing source and recovery, save failure, restart/source matching, privacy and manual import separation, with synthetic fixtures only. The browser and physical E1002 remain unverified; no browser permission retry or device flashing was attempted.
