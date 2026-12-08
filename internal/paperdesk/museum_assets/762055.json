@@ -1,0 +1,27 @@
+{
+  "objectID": 762055,
+  "title": "‘Empress Josephine’ or Frankfort Rose (Rosa turbinata), from \"Les Roses\" by Claude-Antoine Thory",
+  "artistDisplayName": "Pierre Joseph Redouté",
+  "objectDate": "1817–24",
+  "objectURL": "https://www.metmuseum.org/art/collection/search/762055",
+  "accessionNumber": "2018.587.1",
+  "creditLine": "Gift of Kathy and Michael Mouron, in honor of W. Graham Arader III, 2018",
+  "isPublicDomain": true,
+  "primaryImageSmall": "https://images.metmuseum.org/CRDImages/dp/web-large/DP-24399-001.jpg",
+  "medium": "Color stipple engraving",
+  "culture": "",
+  "period": "",
+  "constituents": [
+    {
+      "constituentID": 86507,
+      "role": "Artist",
+      "name": "Pierre Joseph Redouté",
+      "constituentULAN_URL": "http://vocab.getty.edu/page/ulan/500005678",
+      "constituentWikidata_URL": "https://www.wikidata.org/wiki/Q551638",
+      "gender": ""
+    }
+  ],
+  "apiURL": "https://collectionapi.metmuseum.org/public/collection/v1/objects/762055",
+  "sha256": "2249c63aeb7c35f868657f403035914f6b10efb4abc735d22d2d65d0b2dce609",
+  "retrievedDate": "2026-12-08"
+}

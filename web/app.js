@@ -135,8 +135,8 @@ async function paintMuseum(scene,refresh=false){
   const w=result.selected;$("#museum-selected-title").textContent=w?.title||"No verified artwork";
   $("#museum-selected-artist").textContent=w?`${w.artist} · ${w.date} · ${w.era} · ${w.medium}`:"";
   $("#museum-selected-context").textContent=w?.context||"The local museum cache does not contain an available selection.";
-  $("#museum-selected-credit").textContent=w?w.credit+" · The Met / public domain (CC0)":"";
-  const link=$("#museum-source");link.hidden=!w||!/^https:\/\/www\.metmuseum\.org\/art\/collection\/search\/\d+$/.test(w.source);
+  $("#museum-selected-credit").textContent=w?w.credit+" · "+w.institution+" · "+w.rights:"";
+  const link=$("#museum-source");link.hidden=!w||!(/^(https:\/\/www\.metmuseum\.org\/art\/collection\/search\/\d+|https:\/\/www\.loc\.gov\/item\/\d+\/)$/.test(w.source));
   if(!link.hidden)link.href=w.source;else link.removeAttribute("href");
   $("#museum-status").textContent=(result.fallback?"Offline fallback · "+(w?"verified alternate artwork":"no verified art available"):"Verified bundled artwork · offline ready")+(result.selectionReason?" · "+result.selectionReason:"");
   const key=museumSelectionKey(scene,result),previous=museumSelectedKey;museumSelectedKey=key;

@@ -1,0 +1,52 @@
+{
+  "objectID": 918304,
+  "title": "Whip-Poor-Will. Caprimulgus vociferus [current name: Eastern Whip-poor-will. Caprimulgus vociferus], from \"The Birds of America,\" plate 82 [later LXXXII]",
+  "artistDisplayName": "John James Audubon",
+  "objectDate": "1830",
+  "objectURL": "https://www.metmuseum.org/art/collection/search/918304",
+  "accessionNumber": "2024.587.5",
+  "creditLine": "Gift of Dr. and Mrs. Michael and Elyn Stubblefield, 2024",
+  "isPublicDomain": true,
+  "primaryImageSmall": "https://images.metmuseum.org/CRDImages/dp/web-large/DP-46578-002.jpg",
+  "medium": "Hand-colored etching, aquatint and engraving",
+  "culture": "",
+  "period": "",
+  "constituents": [
+    {
+      "constituentID": 161635,
+      "role": "Artist",
+      "name": "After John James Audubon",
+      "constituentULAN_URL": "http://vocab.getty.edu/page/ulan/500016578",
+      "constituentWikidata_URL": "https://www.wikidata.org/wiki/Q182882",
+      "gender": ""
+    },
+    {
+      "constituentID": 164572,
+      "role": "Etcher",
+      "name": "Etched and aquatinted by Robert Havell Jr.",
+      "constituentULAN_URL": "http://vocab.getty.edu/page/ulan/500015081",
+      "constituentWikidata_URL": "https://www.wikidata.org/wiki/Q2157495",
+      "gender": ""
+    },
+    {
+      "constituentID": 164572,
+      "role": "Printer",
+      "name": "Robert Havell Jr.",
+      "constituentULAN_URL": "http://vocab.getty.edu/page/ulan/500015081",
+      "constituentWikidata_URL": "https://www.wikidata.org/wiki/Q2157495",
+      "gender": ""
+    },
+    {
+      "constituentID": 161635,
+      "role": "Publisher",
+      "name": "John James Audubon",
+      "constituentULAN_URL": "http://vocab.getty.edu/page/ulan/500016578",
+      "constituentWikidata_URL": "https://www.wikidata.org/wiki/Q182882",
+      "gender": ""
+    }
+  ],
+  "displayArtist": "After John James Audubon",
+  "apiURL": "https://collectionapi.metmuseum.org/public/collection/v1/objects/918304",
+  "sha256": "7f7dc4c60c1e79488a7f90318bfb970ef15845af14fdf64382f49a5145d85ea9",
+  "retrievedDate": "2026-12-08"
+}

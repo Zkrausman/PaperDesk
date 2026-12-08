@@ -78,7 +78,7 @@ func TestMuseumCuratorVerifiedAndThemed(t *testing.T) {
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	for _, work := range MuseumWorks() {
 		info, e := museumInfo(work)
-		if e != nil || info.Era == "" || info.Context == "" || !strings.HasPrefix(info.Source, "https://www.metmuseum.org/") {
+		if e != nil || info.Era == "" || info.Context == "" || !(strings.HasPrefix(info.Source, "https://www.metmuseum.org/") || strings.HasPrefix(info.Source, "https://www.loc.gov/")) {
 			t.Fatal(work.ID, e)
 		}
 		selected, e := museumSelection(work.ID, "all", now, true, true)

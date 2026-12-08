@@ -1,0 +1,18 @@
+{
+  "provider": "loc",
+  "objectID": 2011645257,
+  "title": "Leo Major and Leo Minor",
+  "artistDisplayName": "Sidney Hall",
+  "objectDate": "1825",
+  "objectURL": "https://www.loc.gov/item/2011645257/",
+  "accessionNumber": "LC-DIG-ds-00241 (digital file from original item)",
+  "creditLine": "Library of Congress Prints and Photographs Division; LC-DIG-ds-00241 (digital file from original item)",
+  "isPublicDomain": true,
+  "publicDomainBasis": "Publication in 1825; United States public domain",
+  "rightsAdvisory": "No known restrictions on publication in the U.S. Use elsewhere may be restricted by other countries' laws. For general information see \"Copyright and Other Restrictions...\" (http://lcweb.loc.gov/rr/print/195_copr.html)",
+  "primaryImageSmall": "https://tile.loc.gov/storage-services/service/pnp/ds/00200/00241v.jpg",
+  "medium": "Hand-colored etching",
+  "apiURL": "https://www.loc.gov/item/2011645257/?fo=json",
+  "sha256": "374fe515e26ac6d4fae24bc2c5e7f2499d4a24294a9c4a06afcf91f6e2958c82",
+  "retrievedDate": "2026-12-08"
+}

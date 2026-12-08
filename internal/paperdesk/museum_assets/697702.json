@@ -1,0 +1,27 @@
+{
+  "objectID": 697702,
+  "title": "Erica Fulgida",
+  "artistDisplayName": "Pierre Joseph Redouté",
+  "objectDate": "1813",
+  "objectURL": "https://www.metmuseum.org/art/collection/search/697702",
+  "accessionNumber": "2015.604.1",
+  "creditLine": "Gift of Anne H. Bass, 2015",
+  "isPublicDomain": true,
+  "primaryImageSmall": "https://images.metmuseum.org/CRDImages/dp/web-large/DP880039.jpg",
+  "medium": "Watercolor and graphite on vellum",
+  "culture": "",
+  "period": "",
+  "constituents": [
+    {
+      "constituentID": 86507,
+      "role": "Artist",
+      "name": "Pierre Joseph Redouté",
+      "constituentULAN_URL": "http://vocab.getty.edu/page/ulan/500005678",
+      "constituentWikidata_URL": "https://www.wikidata.org/wiki/Q551638",
+      "gender": ""
+    }
+  ],
+  "apiURL": "https://collectionapi.metmuseum.org/public/collection/v1/objects/697702",
+  "sha256": "8233f3cad1f388d27f62299c0f04bac24a9a2efc1d43901f96a3ae5b0f31098f",
+  "retrievedDate": "2026-12-08"
+}

@@ -42,6 +42,12 @@ var museumWorks = []MuseumWork{
 	{"shono-rain", 36967, "Sudden Shower in Shōno", "woodblock", "Edo-period Japan", "Woodblock print", "Bands of slanting rain sweep across travelers and trees on the Tōkaidō road."},
 	{"kanbara-snow", 36937, "Snowy Evening at Kanbara", "woodblock", "Edo-period Japan", "Woodblock print", "Snow softens the slopes and rooftops as small figures travel in the evening."},
 	{"ryogoku-twilight", 45294, "Twilight Moon at Ryōgoku Bridge", "woodblock", "Edo-period Japan", "Woodblock print", "The bridge supports cut across the moonlit river, framing the boats and clouds."},
+	{"frankfort-rose", 762055, "Empress Josephine Rose", "botanical", "19th-century botany", "Color stipple engraving", "A layered rose blooms on a leafy stem, from Redouté's Les Roses."},
+	{"erica-fulgida", 697702, "Erica Fulgida", "botanical", "19th-century botany", "Watercolor on vellum", "A study of flowering heath associated with Bonpland's 1813 botanical publication."},
+	{"whip-poor-will", 918304, "Eastern Whip-poor-will", "birds", "Birds of America", "Hand-colored engraving", "Audubon's bird study, etched and aquatinted by Robert Havell Jr. for plate 82."},
+	{"eastern-phoebe", 918310, "Eastern Phoebe", "birds", "Birds of America", "Hand-colored engraving", "A pair of birds on cotton branches in plate CXX; etched and aquatinted by Robert Havell Jr."},
+	{"ursa-major", 2002695502, "Ursa Major", "astronomical", "Urania's Mirror, 1825", "Hand-colored etching", "A bear illustrates the historical constellation, arranged around its represented stars."},
+	{"leo-major", 2011645257, "Leo Major and Leo Minor", "astronomical", "Urania's Mirror, 1825", "Hand-colored etching", "Two lions form the pictured constellations in this nineteenth-century celestial teaching card."},
 }
 
 func MuseumWorks() []MuseumWork { return append([]MuseumWork(nil), museumWorks...) }
@@ -54,7 +60,7 @@ func museumWorkKnown(id string) bool {
 	return false
 }
 func museumCollectionKnown(id string) bool {
-	return id == "" || id == "all" || id == "japan" || id == "europe" || id == "america" || id == "woodblock"
+	return id == "" || id == "all" || id == "japan" || id == "europe" || id == "america" || id == "woodblock" || id == "natural" || id == "botanical" || id == "birds" || id == "astronomical"
 }
 func museumCandidates(selection, collection string, now time.Time) ([]MuseumWork, error) {
 	if !museumCollectionKnown(collection) {
@@ -70,7 +76,9 @@ func museumCandidates(selection, collection string, now time.Time) ([]MuseumWork
 	}
 	var group []MuseumWork
 	for _, work := range museumWorks {
-		if (collection == "" || collection == "all") && work.Collection != "woodblock" || work.Collection == collection || collection == "woodblock" && work.ID == "ejiri" {
+		legacy := work.Collection == "japan" || work.Collection == "europe" || work.Collection == "america"
+		natural := work.Collection == "botanical" || work.Collection == "birds" || work.Collection == "astronomical"
+		if ((collection == "" || collection == "all") && legacy) || work.Collection == collection || (collection == "woodblock" && work.ID == "ejiri") || (collection == "natural" && natural) {
 			group = append(group, work)
 		}
 	}
@@ -91,15 +99,19 @@ func museumWorkFor(selection string, now time.Time) (MuseumWork, error) {
 }
 
 type museumRecord struct {
-	ObjectID     int    `json:"objectID"`
-	Title        string `json:"title"`
-	Artist       string `json:"artistDisplayName"`
-	Date         string `json:"objectDate"`
-	Period       string `json:"period"`
-	PublicDomain bool   `json:"isPublicDomain"`
-	SHA256       string `json:"sha256"`
-	URL          string `json:"objectURL"`
-	Credit       string `json:"creditLine"`
+	ObjectID          int    `json:"objectID"`
+	Provider          string `json:"provider"`
+	RightsAdvisory    string `json:"rightsAdvisory"`
+	PublicDomainBasis string `json:"publicDomainBasis"`
+	DisplayArtist     string `json:"displayArtist"`
+	Title             string `json:"title"`
+	Artist            string `json:"artistDisplayName"`
+	Date              string `json:"objectDate"`
+	Period            string `json:"period"`
+	PublicDomain      bool   `json:"isPublicDomain"`
+	SHA256            string `json:"sha256"`
+	URL               string `json:"objectURL"`
+	Credit            string `json:"creditLine"`
 }
 
 func museumSource(work MuseumWork) (museumRecord, []byte, error) {
@@ -112,6 +124,12 @@ func museumSource(work MuseumWork) (museumRecord, []byte, error) {
 	if e = json.Unmarshal(meta, &rec); e != nil || rec.ObjectID != work.ObjectID || !rec.PublicDomain || rec.Artist == "" || (rec.Date == "" && rec.Period == "") || rec.Title == "" {
 		return rec, nil, errors.New("museum artwork record is not verified")
 	}
+	if !validMuseumInstitution(rec) {
+		return rec, nil, errors.New("unverified museum institution or rights record")
+	}
+	if rec.DisplayArtist != "" {
+		rec.Artist = rec.DisplayArtist
+	}
 	if rec.Date == "" {
 		rec.Date = rec.Period
 	}
@@ -123,6 +141,29 @@ func museumSource(work MuseumWork) (museumRecord, []byte, error) {
 		return rec, nil, errors.New("museum source digest mismatch")
 	}
 	return rec, data, nil
+}
+
+func validMuseumInstitution(r museumRecord) bool {
+	switch r.Provider {
+	case "", "met":
+		return r.URL == fmt.Sprintf("https://www.metmuseum.org/art/collection/search/%d", r.ObjectID)
+	case "loc":
+		return r.URL == fmt.Sprintf("https://www.loc.gov/item/%d/", r.ObjectID) && r.Date == "1825" && r.PublicDomainBasis == "Publication in 1825; United States public domain" && strings.HasPrefix(r.RightsAdvisory, "No known restrictions on publication in the U.S.")
+	default:
+		return false
+	}
+}
+func museumInstitutionLabel(r museumRecord) string {
+	if r.Provider == "loc" {
+		return "LIBRARY OF CONGRESS"
+	}
+	return "THE MET  /  OPEN ACCESS"
+}
+func museumRightsLabel(r museumRecord) string {
+	if r.Provider == "loc" {
+		return "PUBLIC DOMAIN (US)"
+	}
+	return "PUBLIC DOMAIN"
 }
 
 // MuseumCaptionSVG builds a fixed, reproducible caption plate for the local
@@ -143,8 +184,8 @@ func MuseumCaptionSVG(id string) (string, error) {
 	line(&b, 32, 409, 768, 409, 1, black)
 	officeText(&b, 44, 437, 22, black, "start", "Georgia,serif", work.ShortTitle)
 	label(&b, 44, 458, black, "start", rec.Artist+"  ·  "+rec.Date)
-	label(&b, 768, 436, green, "end", "THE MET  /  OPEN ACCESS")
-	label(&b, 768, 458, black, "end", "PUBLIC DOMAIN")
+	label(&b, 768, 436, green, "end", museumInstitutionLabel(rec))
+	label(&b, 768, 458, black, "end", museumRightsLabel(rec))
 	b.WriteString("</svg>")
 	return b.String(), nil
 }
@@ -175,6 +216,40 @@ func renderMuseumCandidates(candidates []MuseumWork, render func(MuseumWork, boo
 	// restricted to the already-verified local collection.
 	return offline()
 }
+
+// The two historical plate scans include digitization backing/calibration
+// outside their printed cards. These verified explicit pixel rectangles
+// include the entire card, never remove its printed marks, and leave the
+// original bundled JPEG/receipt unchanged.
+var museumScanCrops = map[int]image.Rectangle{
+	2002695502: image.Rect(128, 108, 936, 673),
+	2011645257: image.Rect(15, 36, 700, 1012),
+}
+
+func museumDisplaySource(work MuseumWork, source []byte) ([]byte, error) {
+	crop, ok := museumScanCrops[work.ObjectID]
+	if !ok {
+		return source, nil
+	}
+	im, o, e := decodePhoto(source)
+	if e != nil || o != 1 || !crop.In(im.Bounds()) || crop.Empty() {
+		return nil, errors.New("invalid museum scan crop")
+	}
+	cropped := image.NewRGBA(image.Rect(0, 0, crop.Dx(), crop.Dy()))
+	draw.Draw(cropped, cropped.Bounds(), im, crop.Min, draw.Src)
+	var b bytes.Buffer
+	if e = png.Encode(&b, cropped); e != nil {
+		return nil, e
+	}
+	return b.Bytes(), nil
+}
+func renderMuseumArt(work MuseumWork, source []byte, fit, dither string, width, height int) ([]byte, error) {
+	selected, e := museumDisplaySource(work, source)
+	if e != nil {
+		return nil, e
+	}
+	return renderPhotoAt(selected, fit, dither, width, height)
+}
 func renderMuseumWork(s Scene, work MuseumWork, t *Theme, fallback bool) ([]byte, error) {
 	_, source, e := museumSource(work)
 	if e != nil {
@@ -189,7 +264,7 @@ func renderMuseumWork(s Scene, work MuseumWork, t *Theme, fallback bool) ([]byte
 	if s.MuseumCaption {
 		width, height, x, y = 736, 380, 32, 16
 	}
-	rendered, e := renderPhotoAt(source, "contain", "ordered", width, height)
+	rendered, e := renderMuseumArt(work, source, "contain", "ordered", width, height)
 	if e != nil {
 		return nil, e
 	}

@@ -16,8 +16,9 @@ func main() {
 	context := flag.Bool("context-plates", false, "emit curator and fallback plates")
 	curator := flag.Bool("curator", false, "emit curated artwork frames")
 	legacy := flag.Bool("legacy", false, "only original three M10 works")
+	natural := flag.Bool("natural", false, "only natural history works")
 	flag.Parse()
-	if e := run(*out, *captions, *context, *curator, *legacy); e != nil {
+	if e := run(*out, *captions, *context, *curator, *legacy, *natural); e != nil {
 		fmt.Fprintln(os.Stderr, e)
 		os.Exit(1)
 	}
@@ -46,11 +47,14 @@ func write(path string, data []byte) error {
 	}
 	return closeErr
 }
-func run(out string, captions, context, curator, legacy bool) error {
+func run(out string, captions, context, curator, legacy, natural bool) error {
 	if e := os.MkdirAll(out, 0755); e != nil {
 		return e
 	}
 	for i, w := range paperdesk.MuseumWorks() {
+		if natural && w.Collection != "botanical" && w.Collection != "birds" && w.Collection != "astronomical" {
+			continue
+		}
 		if legacy && i >= 3 {
 			break
 		}

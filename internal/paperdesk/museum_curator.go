@@ -3,7 +3,6 @@ package paperdesk
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"image"
 	"image/draw"
 	"image/png"
@@ -13,16 +12,18 @@ import (
 )
 
 type MuseumInfo struct {
-	ID         string `json:"id"`
-	Title      string `json:"title"`
-	Artist     string `json:"artist"`
-	Date       string `json:"date"`
-	Collection string `json:"collection"`
-	Era        string `json:"era"`
-	Medium     string `json:"medium"`
-	Context    string `json:"context"`
-	Source     string `json:"source"`
-	Credit     string `json:"credit"`
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Artist      string `json:"artist"`
+	Date        string `json:"date"`
+	Collection  string `json:"collection"`
+	Era         string `json:"era"`
+	Medium      string `json:"medium"`
+	Context     string `json:"context"`
+	Source      string `json:"source"`
+	Credit      string `json:"credit"`
+	Institution string `json:"institution"`
+	Rights      string `json:"rights"`
 }
 type MuseumSelection struct {
 	Catalog         []MuseumInfo `json:"catalog"`
@@ -33,10 +34,15 @@ type MuseumSelection struct {
 
 func museumInfo(w MuseumWork) (MuseumInfo, error) {
 	r, _, e := museumSource(w)
-	if e != nil || r.URL != fmt.Sprintf("https://www.metmuseum.org/art/collection/search/%d", w.ObjectID) || r.Credit == "" {
+	if e != nil || !validMuseumInstitution(r) || r.Credit == "" {
 		return MuseumInfo{}, errors.New("unverified artwork metadata")
 	}
-	return MuseumInfo{w.ID, w.ShortTitle, r.Artist, r.Date, w.Collection, w.Era, w.Medium, w.Context, r.URL, r.Credit}, nil
+	institution, rights := "The Met / Open Access", "Public domain / CC0"
+	if r.Provider == "loc" {
+		institution = "Library of Congress"
+		rights = r.PublicDomainBasis + "; " + r.RightsAdvisory
+	}
+	return MuseumInfo{ID: w.ID, Title: w.ShortTitle, Artist: r.Artist, Date: r.Date, Collection: w.Collection, Era: w.Era, Medium: w.Medium, Context: w.Context, Source: r.URL, Credit: r.Credit, Institution: institution, Rights: rights}, nil
 }
 
 // The injected check makes corrupt/missing local assets independently testable.
@@ -139,7 +145,11 @@ func MuseumContextSVG(id string) (string, error) {
 		officeText(&b, 525, 322+20*i, 15, black, "start", "Georgia,serif", v)
 	}
 	line(&b, 24, 451, 776, 451, 1, black)
-	label(&b, 24, 473, black, "start", "THE MET · OPEN ACCESS · PUBLIC DOMAIN")
+	sourceLabel := "THE MET · OPEN ACCESS · PUBLIC DOMAIN"
+	if info.Institution == "Library of Congress" {
+		sourceLabel = "LIBRARY OF CONGRESS · PUBLIC DOMAIN (US)"
+	}
+	label(&b, 24, 473, black, "start", sourceLabel)
 	label(&b, 776, 473, black, "end", "CURATED COLLECTION")
 	b.WriteString("</svg>")
 	return b.String(), nil
@@ -226,7 +236,7 @@ func renderMuseumContext(s Scene, w MuseumWork, source []byte, t *Theme, fallbac
 		solidInkRect(plate, image.Rect(0, 449, 800, 454), bg)
 		solidInkRect(plate, image.Rect(500, 454, 800, 480), bg)
 	}
-	artData, e := renderPhotoAt(source, "contain", "ordered", 470, 364)
+	artData, e := renderMuseumArt(w, source, "contain", "ordered", 470, 364)
 	if e != nil {
 		return nil, e
 	}

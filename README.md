@@ -484,3 +484,29 @@ Add **+ Living landscapes** for full-bleed original art seeded deterministically
 Only the matching existing verified, nonsynthetic, fresh weather snapshot and explicit clear/wind/rain/snow hint affect the artwork. For an unconfigured office, a selected fresh local forecast can supply the civil date and weather theme without inventing coordinates; with a configured office, location name and timezone must match. Missing, failed, stale, synthetic, ambiguous or mismatched data uses the neutral weather art. The explanatory reason is editor metadata; no diagnostic labels are baked into default artwork. Optional brand-free headers/footers remain off by default; themes recolor only their chrome. The app uses the existing cached forecast and solar calculation, never fetches weather per render, and checks the visual state at most once a minute while active. Physical refresh remains governed by the independent device policy; no new clock, network service or publisher is introduced.
 
 See [seven fixed illustrative sample frames](samples/landscape/), including spring clear, summer wind, autumn rain, winter snow, winter dusk, summer night and neutral unknown. All are generated locally from explicit synthetic states, not owner location or live weather. Reproduce using `go run ./cmd/export-landscape-samples` and `python3 tools/rasterize_samples.py samples/landscape/*.svg`. Workspace v11 adds the new page type without replacing any saved pages. Deterministic state, renderer, theme-art protection, embedded local API and JS key tests cover the feature.
+
+## Natural History collection
+
+Choose **Natural history · six works** in the museum's Daily selection, or narrow it to Botanical illustrations, Audubon birds, or Historical star plates. All six can be pinned individually; existing default and Woodblock rotations are unchanged. The local renderer verifies every original digest and composes a full, brand-free six-ink work with optional curator/caption and independent header/footer settings. No runtime network or new service. Workspace v12 recognizes the new collection values without changing saved pages.
+
+| Work / artist | Official primary record | Source JPEG SHA-256 |
+|---|---|---|
+| *Empress Josephine (Frankfort Rose)* / Pierre Joseph Redouté | [The Met 762055](https://www.metmuseum.org/art/collection/search/762055) | `2249c63aeb7c35f868657f403035914f6b10efb4abc735d22d2d65d0b2dce609` |
+| *Erica Fulgida* / Pierre Joseph Redouté | [The Met 697702](https://www.metmuseum.org/art/collection/search/697702) | `8233f3cad1f388d27f62299c0f04bac24a9a2efc1d43901f96a3ae5b0f31098f` |
+| *Eastern Whip-poor-will* / after John James Audubon, etched/aquatinted by Robert Havell Jr. | [The Met 918304](https://www.metmuseum.org/art/collection/search/918304) | `7f7dc4c60c1e79488a7f90318bfb970ef15845af14fdf64382f49a5145d85ea9` |
+| *Eastern Phoebe* / after Audubon, etched/aquatinted by Havell | [The Met 918310](https://www.metmuseum.org/art/collection/search/918310) | `cb7b365922d0911b9c9d1b980886f6a082487886445872d4c31e778f8e67d157` |
+| *Ursa Major* / Sidney Hall, 1825 | [Library of Congress 2002695502](https://www.loc.gov/item/2002695502/) | `b4ebde4d58f29077f4412456d72565dc3d8d8f24be27db41136bf9d0c07b0715` |
+| *Leo Major and Leo Minor* / Sidney Hall, 1825 | [Library of Congress 2011645257](https://www.loc.gov/item/2011645257/) | `374fe515e26ac6d4fae24bc2c5e7f2499d4a24294a9c4a06afcf91f6e2958c82` |
+
+**Primary-source verification, 2026-12-08:** each Met Collection API record had a matching object ID, true public-domain flag and official JPEG. Their source records include original credits and artist/engraver role; [Met Open Access](https://www.metmuseum.org/policies/image-resources) makes specifically marked objects available under CC0. The Iris Suziana candidate lacked the flag and image, so was excluded. Both [Urania's Mirror](https://www.loc.gov/pictures/item/2013645050/) cards were published in 1825; their individual LOC item records explicitly report no known restrictions on U.S. publication (other countries' law may differ). The U.S. public-domain basis is their historical publication; the LOC rights advisory is preserved separately and is **not** asserted to be CC0. Other candidate cards without a retrievable image were not included. The on-panel credit distinguishes the institutions. The historical star cards are decorative historical artifacts, not real astronomy data.
+
+The original bounded JPEG bytes and their source/rights records remain unchanged. For the two LOC scans only, explicit source display rectangles [128,108,936,673] and [15,36,700,1012] encompass the complete printed cards and exclude modern digitization backing/calibration strips; no printed attribution or celestial detail is removed. This is in-memory cropping of the verified originals, not additional cached artwork. All sixteen artwork records accompany subsequent host releases.
+
+[Actual six natural-history curator previews](samples/natural-history/). Reproduce the native plates and final samples with:
+
+```sh
+go run ./cmd/export-museum-samples -natural -captions -out internal/paperdesk/museum_assets
+go run ./cmd/export-museum-samples -natural -context-plates -out internal/paperdesk/museum_assets
+python3 tools/rasterize_samples.py internal/paperdesk/museum_assets/{frankfort-rose,erica-fulgida,whip-poor-will,eastern-phoebe,ursa-major,leo-major}-{caption,context}.svg
+go run ./cmd/export-museum-samples -natural -curator -out samples/natural-history
+```

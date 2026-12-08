@@ -1,0 +1,52 @@
+{
+  "objectID": 918310,
+  "title": "Pewee or Pewit Flycatcher. Muscicapa fusca [current name: Eastern Phoebe. Sayornis phoebe], from \"The Birds of America,\" plate CXX",
+  "artistDisplayName": "John James Audubon",
+  "objectDate": "1827–38",
+  "objectURL": "https://www.metmuseum.org/art/collection/search/918310",
+  "accessionNumber": "2024.587.11",
+  "creditLine": "Gift of Dr. and Mrs. Michael and Elyn Stubblefield, 2024",
+  "isPublicDomain": true,
+  "primaryImageSmall": "https://images.metmuseum.org/CRDImages/dp/web-large/DP-46584-002.jpg",
+  "medium": "Hand-colored etching, aquatint and engraving",
+  "culture": "",
+  "period": "",
+  "constituents": [
+    {
+      "constituentID": 161635,
+      "role": "Artist",
+      "name": "After John James Audubon",
+      "constituentULAN_URL": "http://vocab.getty.edu/page/ulan/500016578",
+      "constituentWikidata_URL": "https://www.wikidata.org/wiki/Q182882",
+      "gender": ""
+    },
+    {
+      "constituentID": 164572,
+      "role": "Etcher",
+      "name": "Etched and aquatinted by Robert Havell Jr.",
+      "constituentULAN_URL": "http://vocab.getty.edu/page/ulan/500015081",
+      "constituentWikidata_URL": "https://www.wikidata.org/wiki/Q2157495",
+      "gender": ""
+    },
+    {
+      "constituentID": 164572,
+      "role": "Printer",
+      "name": "Robert Havell Jr.",
+      "constituentULAN_URL": "http://vocab.getty.edu/page/ulan/500015081",
+      "constituentWikidata_URL": "https://www.wikidata.org/wiki/Q2157495",
+      "gender": ""
+    },
+    {
+      "constituentID": 161635,
+      "role": "Publisher",
+      "name": "John James Audubon",
+      "constituentULAN_URL": "http://vocab.getty.edu/page/ulan/500016578",
+      "constituentWikidata_URL": "https://www.wikidata.org/wiki/Q182882",
+      "gender": ""
+    }
+  ],
+  "displayArtist": "After John James Audubon",
+  "apiURL": "https://collectionapi.metmuseum.org/public/collection/v1/objects/918310",
+  "sha256": "cb7b365922d0911b9c9d1b980886f6a082487886445872d4c31e778f8e67d157",
+  "retrievedDate": "2026-12-08"
+}
