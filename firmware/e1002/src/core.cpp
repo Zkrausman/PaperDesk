@@ -139,10 +139,15 @@ void Engine::tick(Millis now) {
             if (!stats_.panelFault && result==State::success) {
                 ++stats_.fullCompletions; confirmedValid_=true;
                 std::swap(buffers_.inflight,buffers_.confirmed);
+                lastFullCompletion_=now;
                 nextRefresh_=later(now,policy_.refreshGap);
-                persistConfirmed();
+                // Daily maintenance uses the already-verified frame. No cache
+                // access or flash write is needed unless a prior save failed.
+                if(maintenanceActive_)++stats_.maintenanceCompletions;
+                if(!maintenanceActive_||cacheDirty_)persistConfirmed();
                 if (pendingValid_ && !std::memcmp(buffers_.pending,buffers_.confirmed,kFrameSize)) pendingValid_=false;
             }
+            maintenanceActive_=false;
         }
     }
     if (fetchActive_) {
@@ -167,10 +172,17 @@ void Engine::tick(Millis now) {
             fetchActive_=true;fetchExpired_=false;fetchDeadline_=later(now,policy_.fetchTimeout);
         } else fetchFailed(now);
     }
-    if (!panelActive_ && pendingValid_ && now>=nextRefresh_) {
-        std::swap(buffers_.pending,buffers_.inflight); pendingValid_=false;
+    if (!panelActive_ && now>=nextRefresh_) {
+        const bool maintenance=!pendingValid_ && confirmedValid_ && now-lastFullCompletion_>=kMaintenanceInterval;
+        if (!pendingValid_ && !maintenance) return;
+        // A newly fetched candidate takes priority at the maintenance boundary.
+        // The maintenance copy never aliases the confirmed or receive buffer.
+        if (maintenance) std::memcpy(buffers_.inflight,buffers_.confirmed,kFrameSize);
+        else { std::swap(buffers_.pending,buffers_.inflight); pendingValid_=false; }
         if (!panel_.startFull(buffers_.inflight,kFrameSize)) { latchFault(); return; }
+        maintenanceActive_=maintenance;
         panelActive_=true; panelDeadline_=later(now,policy_.refreshTimeout); ++stats_.fullStarts;
+        if (maintenance) ++stats_.maintenanceStarts;
     }
 }
 
@@ -179,6 +191,7 @@ Millis Engine::idleSleep(Millis now) const {
     now=std::max(now,lastNow_);
     Millis deadline=nextFetch_;
     if (pendingValid_) deadline=std::min(deadline,nextRefresh_);
+    if (confirmedValid_) deadline=std::min(deadline,std::max(nextRefresh_,later(lastFullCompletion_,kMaintenanceInterval)));
     return deadline>now ? std::min(deadline-now,policy_.maxIdleSleep) : 0;
 }
 } // namespace paperdesk

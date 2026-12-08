@@ -175,3 +175,30 @@ func TestDeviceAddressAndTokenBounds(t *testing.T) {
 		t.Fatal("negative elapsed accepted")
 	}
 }
+
+func TestStorageClearFrame(t *testing.T) {
+	frame := StorageClearFrame()
+	if e := ValidateFrame(frame); e != nil {
+		t.Fatal(e)
+	}
+	for _, packed := range frame[FrameHeaderSize:] {
+		if packed != 0x11 {
+			t.Fatalf("not all white: %02x", packed)
+		}
+	}
+	if !bytes.Equal(frame, StorageClearFrame()) {
+		t.Fatal("clear frame is nondeterministic")
+	}
+	im := image.NewPaletted(image.Rect(0, 0, CanvasWidth, CanvasHeight), photoPalette)
+	for i := range im.Pix {
+		im.Pix[i] = 1
+	}
+	var buf bytes.Buffer
+	if e := png.Encode(&buf, im); e != nil {
+		t.Fatal(e)
+	}
+	packed, e := PackFramePNG(buf.Bytes())
+	if e != nil || !bytes.Equal(frame, packed) {
+		t.Fatal("clear does not match ordinary all-white frame", e)
+	}
+}

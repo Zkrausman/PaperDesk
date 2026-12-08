@@ -1,6 +1,6 @@
 # PaperDesk
 
-PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. It makes no cloud requests and M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files. M4 adds a checksummed device frame format, an isolated read-only LAN feed, and compiled ESP32-S3 firmware with host-tested cache, retry and refresh policy.
+PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. It makes no cloud requests and M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files. M4 adds a checksummed device frame format, an isolated read-only LAN feed, and compiled ESP32-S3 firmware with host-tested cache, retry and refresh policy. M5 adds conservative daily maintenance refresh and an explicit all-white storage-clear workflow.
 
 ## Run locally
 
@@ -25,8 +25,8 @@ The app listens on loopback by default. `go run . -addr 127.0.0.1:8081` selects 
 - The SVG frame is generated locally, then PNG export rasterizes it to exactly 800×480 and maps every output pixel to one of six palette colors. The palette values are preview inks; physical pigment calibration still needs hardware.
 - The default agenda, calendar, and postcards are synthetic. Imported local files are optional; PaperDesk never reads a live calendar or account.
 - `Next page` advances the rotation manually. Enable rotation preview to advance automatically in the open browser, using elapsed monotonic time. It starts from the selected page and skips missed slots; manual selection resets the interval. A five-minute minimum and 24-hour maximum apply. There is no clock widget, background server scheduler or device timer.
-- The setup simulator validates a local profile and scene, then explicitly skips USB communication and firmware flashing. There is no physical device connection in M1–M4 verification.
-- The refresh model is full-screen only. A single refresh runs at a time; requests received while it is busy coalesce to one latest-frame request. M4 includes a firmware adapter and host-simulated refresh policy; actual panel behavior remains unverified.
+- The setup simulator validates a local profile and scene, then explicitly skips USB communication and firmware flashing. There is no physical device connection in M1–M5 verification.
+- The refresh model is full-screen only. A single refresh runs at a time; requests received while it is busy coalesce to one latest-frame request. M4 includes a firmware adapter and host-simulated refresh policy. M5 refreshes the last verified frame at a 24-hour elapsed maintenance boundary, even offline, while respecting cooldown and fault handling. Actual panel behavior remains unverified.
 
 ## M2 workspace and editor
 
@@ -66,12 +66,14 @@ Useful official references:
 - [Seeed reTerminal E1002 product page and refresh note](https://www.seeedstudio.com/reTerminal-E1002-p-6533.html)
 - [Seeed Arduino cookbook: E1002 palette, memory, and refresh behavior](https://wiki.seeedstudio.com/reterminal_e10xx_with_arduino_peripherals/)
 - [Seeed Arduino cookbook: display setup and board profile](https://wiki.seeedstudio.com/reterminal_e10xx_with_arduino/)
+- [Seeed official E-Series firmware hub (recovery and self-test reference)](https://seeed-projects.github.io/OSHW-reTerminal-Series-E-D/)
 
 ## Roadmap
 
 - **M2 — editor and rotation (implemented; browser acceptance pending):** template-based slot placement, local persistence, page ordering, and an opt-in timed browser preview.
 - **M3 — local gallery and calendar (implemented; browser acceptance pending):** local JPEG/PNG photo imports and read-only ICS snapshots, with bounded supported recurrence and stale status. Live account sync requires separate explicit authorization.
 - **M4 — firmware (compiled; physical acceptance pending):** deterministic PDK1 frames; local read-only LAN feed and playlist; portable host simulation; ESP32-S3 adapter with dual-slot cache, retry/backoff, full-refresh spacing and safe fault behavior. No hardware flashed.
+- **M5 — longevity (host-tested; physical acceptance pending):** a daily full maintenance refresh of the last verified frame, respecting cooldown and fault latch, plus an explicit local white-frame workflow for extended storage. See [firmware storage instructions](firmware/README.md#clear-the-screen-for-extended-storage-local-explicit).
 
 M4 uses the official Seeed GxEPD2 fork and verified GDEP073E01 E1002 wiring, OPI PSRAM, and a 32 MB flash target. See the [firmware walkthrough and checklist](firmware/README.md), [actual build and test evidence](firmware/verification.md), and [panel orientation test frame](samples/m4/panel-check.png). The editor's PNG export can be packed with `go run ./cmd/pack-frame`, then served with `go run ./cmd/device-feed`; the editor remains loopback-only by default. The candidate needs physical testing before production use.
 

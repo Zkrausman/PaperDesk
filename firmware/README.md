@@ -1,4 +1,4 @@
-# PaperDesk M4 — E1002 device candidate
+# PaperDesk M4–M5 — E1002 device candidate
 
 This is a compiled ESP32-S3 firmware candidate plus portable firmware core and native host simulation. No device was connected, flashed, or measured. The browser preview remains local; the separate device feed exposes only validated frames.
 
@@ -7,6 +7,12 @@ This is a compiled ESP32-S3 firmware candidate plus portable firmware core and n
 Seeed's [E1002 hardware guide](https://wiki.seeedstudio.com/getting_started_with_reterminal_e1002/) specifies ESP32-S3, 8 MB PSRAM, 32 MB flash and a 7.3-inch 800×480 Spectra 6 panel. The [Arduino display cookbook](https://wiki.seeedstudio.com/reterminal_e10xx_with_arduino/) identifies the GDEP073E01/ED2208 six-color panel and gives the HSPI connection (`SCK=7`, `MOSI=9`, `CS=10`, `DC=11`, `RST=12`, `BUSY=13`), 2 MHz SPI, rotation zero, paged buffer and full-window drawing sequence. PaperDesk uses these settings and the official Seeed GxEPD2 fork with the `GxEPD2_730c_GDEP073E01` panel class. The Seeed_GFX alternative also exists (board combo 521), but is not mixed with this adapter.
 
 The pinned [vendor panel source](https://github.com/Seeed-Projects/Seeed_GxEPD2/blob/1100ea37c16b910fd79152f4250c13d802b9c20b/src/epd7c/GxEPD2_730c_GDEP073E01.cpp) uses an active-low busy signal and a 45-second wait; the [base driver](https://github.com/Seeed-Projects/Seeed_GxEPD2/blob/1100ea37c16b910fd79152f4250c13d802b9c20b/src/GxEPD2_EPD.cpp) reports a timeout without a failure return. PaperDesk's callback therefore waits cooperatively while BUSY is low and marks a prolonged wait as failed. The core has its own 180-second supervision deadline. Actual BUSY timing, board pin behavior, stable colors, and panel hibernation still require a physical acceptance run. A cold refresh can be slower than normal; a conservative fault on prolonged BUSY is preferable to repeatedly driving an uncertain panel.
+
+### Longevity guidance (M5)
+
+Seeed's [E1002 screen life warning](https://wiki.seeedstudio.com/getting_started_with_reterminal_e1002/) recommends refreshing the display daily when possible, clearing its content for extended storage, and avoiding frequent refreshes during debugging. PaperDesk therefore suppresses duplicate content between maintenance cycles and schedules one full maintenance refresh after 24 elapsed hours since the last accepted full refresh. The same last verified frame is reused even when disconnected; a newer valid candidate takes precedence. The daily trigger is a best-effort start time, not a guarantee of completed refresh within 24 hours if the panel is busy, faulted, offline without a verified frame, or powered off. Physical longevity benefit remains untested.
+
+The [official reTerminal E-Series Firmware Hub](https://seeed-projects.github.io/OSHW-reTerminal-Series-E-D/) is the vendor reference for compatible demo/self-test and recovery workflows. Verify the selected model, availability, and recovery prerequisites before using it on a device. Seeed describes a five-second green-button clear on the factory firmware; PaperDesk does not implement that factory button action.
 
 ## Compile and simulate locally
 
@@ -63,12 +69,13 @@ The cache uses two alternating fixed-size LittleFS records (`paperdesk-a.pdc` an
 | Situation | Behavior |
 |---|---|
 | Boot | Recover valid cache, wait at least 5 minutes before driving the display; fetch can run immediately. This avoids assuming when a previously interrupted panel refresh occurred. |
-| Valid fetched frame | Latest frame replaces the single pending candidate. Exact-byte identical frames are suppressed, including when already in flight. |
+| Valid fetched frame | Latest frame replaces the single pending candidate. Exact-byte identical frames are suppressed between maintenance cycles, including when already in flight. |
 | Refresh | One immutable full-frame operation at a time; after accepted completion, wait at least another 5 minutes. Never request partial refresh. |
+| Daily maintenance | At 24 elapsed hours from the last accepted full completion, if idle and cooldown permits, refresh the newest valid pending frame or re-drive the last confirmed frame even offline. A successful normal or maintenance completion resets the deadline. No verified frame means no automatic clear or maintenance. Delayed wakes do one overdue refresh; no catch-up cycles. A clean-cache maintenance cycle performs no cache I/O; a dirty cache is retried once after an accepted completion. |
 | Invalid or unreachable feed | Preserve confirmed cache and latest valid pending frame; exponentially retry after 1, 2, 4, 8 and 15 minutes, capped at 15. Success resets backoff; normal poll interval is 5 minutes. |
 | Fetch timeout | 30-second core deadline; adapter uses finite connect/read waits and cooperative cancellation. The buffer is retained until the worker exits; a late result is ignored. No overlap or forced task kill. |
 | BUSY / panel timeout | A vendor wait ≥45 seconds is flagged without resetting or forcing power-off while BUSY is asserted. Overall supervision faults after 180 seconds. No further panel operations are scheduled, no late completion is cached, and no forced reset or sleep is initiated; a deliberate reboot is required. No physical success is inferred merely from a return value: the adapter checks BUSY idle and a plausible busy interval. |
-| Idle | The radio is powered down after the fetch worker finishes. The panel is hibernated after an accepted driver sequence; the application requests timed light sleep only when neither worker is active and no fault is latched. The monotonic timer retains elapsed scheduling; no NTP or clock widget is used. |
+| Idle | The radio is powered down after the fetch worker finishes. The panel is hibernated after an accepted driver sequence; the application requests timed light sleep only when neither worker is active and no fault is latched. The monotonic timer retains elapsed scheduling; idle wake includes the maintenance deadline independently of network polling. No NTP or clock widget is used. |
 
 Five 192,020-byte frame buffers (960,100 bytes total) are allocated in PSRAM: receive, pending, in-flight, confirmed, and journal scratch. A separate 16 KB vendor page buffer avoids a large internal-RAM framebuffer. If PSRAM allocation or setup fails, no frame is driven. Static compile memory does not represent measured runtime heap usage, sleep current, battery life, radio availability or panel quality. An unresponsive panel intentionally prevents sleep; this fail-closed behavior can consume more power and requires physical investigation. The cache mounts without automatic formatting by default: if not mounted, online display operation is possible, but persistence is unavailable and reported. Initializing a blank/unmountable filesystem is an explicit optional choice in private config, only after accepting the consequences.
 
@@ -100,7 +107,7 @@ The default command without `-addr` listens on loopback for local checks. A repe
 firmware/tools/build-esp32.sh --configured
 ```
 
-5. **Physical action, not executed here:** identify the E1002 through the official device guide and verify its flash/PSRAM configuration and USB connection. Back up factory firmware/settings and any data first using the vendor-supported recovery path. Flashing a new partition table/application can replace that layout and its data even without a full-flash erase. Only after the owner explicitly decides to install this candidate, use the isolated Arduino CLI with the same FQBN and configured artifacts. Select the actual serial port on the machine; do not use the placeholder blindly. No `EraseFlash=all` or full-chip erase is requested.
+5. **Physical action, not executed here:** identify the E1002 through the official device guide and verify its flash/PSRAM configuration and USB connection. Back up factory firmware/settings and any data first using the vendor-supported recovery path. Consult the [official firmware hub](https://seeed-projects.github.io/OSHW-reTerminal-Series-E-D/) for compatible recovery and self-test options before changing firmware. Flashing a new partition table/application can replace that layout and its data even without a full-flash erase. Only after the owner explicitly decides to install this candidate, use the isolated Arduino CLI with the same FQBN and configured artifacts. Select the actual serial port on the machine; do not use the placeholder blindly. No `EraseFlash=all` or full-chip erase is requested.
 
 ```sh
 .paperdesk/toolchain/bin/arduino-cli --config-file .paperdesk/toolchain/arduino-cli.yaml upload \
@@ -110,6 +117,25 @@ firmware/tools/build-esp32.sh --configured
 
 6. After boot, wait through the five-minute hold. Look for the generic serial status messages and the actual displayed orientation test. No display clock is shown. If the panel remains busy or fails qualification, stop before attempting another refresh. Do not repeatedly reset or power-cycle while the panel is busy.
 
+## Clear the screen for extended storage (local, explicit)
+
+This workflow sends an ordinary all-white PDK1 frame through the existing local feed rather than introducing a device administrative command. It uses the same full-refresh cooldown, unchanged-frame behavior, cache validation and BUSY fault rules as any content. Physical clearing and power-off are pending hardware acceptance.
+
+1. Generate the blank frame to a separate, explicitly named path. The command rejects use with `-in`, requires `-out`, and refuses to replace an existing file without `-replace`.
+
+```sh
+go run ./cmd/pack-frame -clear-for-storage -out .paperdesk/device/storage-clear.pdk
+```
+
+2. Stop the normal feed/playlist on the computer. Start the local feed again using **only** the white frame and the same configured private IPv4, port, and token. For example, replace the placeholder IP with the actual configured one:
+
+```sh
+go run ./cmd/device-feed -addr 192.168.1.10:8081 -token-file .paperdesk/device/feed-token -frame .paperdesk/device/storage-clear.pdk
+```
+
+3. Keep the device connected to the local network. Allow normal polling, retry backoff, and the five-minute post-refresh cooldown; do not power-cycle or repeatedly press refresh. If a preceding frame is still in flight, the white candidate waits. Wait for the accepted full-refresh serial status and verify the actual panel is uniformly white and idle. If the verified frame was already white, no extra refresh is required merely to repeat the request. An offline/busy/faulted device cannot be cleared by this feed until it recovers safely; the command does not override the fault latch. The separate five-second green-button procedure in Seeed's owner guide applies only to factory firmware.
+4. After visually confirming the white image and that the panel is idle, switch the device off for storage using the hardware power switch and stop the clear feed. Do not resume the normal playlist first. A successfully cached blank frame is the last-good frame on an offline reboot; if cache saving failed, the older cache may still be recovered. The clear workflow changes displayed content; it does not securely erase flash, the older journal slot, original photos, workspace, or calendar data. Restore the ordinary feed before the next use when desired.
+
 ## Physical acceptance checklist (all pending)
 
 - [ ] Confirm this is the E1002 (not E1001/E1003/E1004), actual 32 MB flash, 8 MB OPI PSRAM and matching panel wiring; recoverable stock firmware/settings backup exists before flashing.
@@ -117,8 +143,10 @@ firmware/tools/build-esp32.sh --configured
 - [ ] Confirm the configured feed supplies only the intended local frame and rejects an incorrect token; no external lookups/redirects.
 - [ ] Display `panel-check.png`: 800×480 landscape without mirrored or swapped rows, distinct top-left/right markers and all six labeled inks in proper order. Judge physical pigments versus preview rather than treating preview RGB as calibrated ink.
 - [ ] Measure wall time of normal and cold full refresh, BUSY behavior, apparent image quality and hibernate completion. Confirm no partial refresh or overlap and wait ≥5 minutes measured from accepted completion. Investigate any timeout once the physical BUSY line is safely idle.
-- [ ] Publish a new frame and compare visible change; identical fetches should produce no full refresh. Cycle a playlist and verify that cooldown/polling safely coalesce or skip missed slots.
+- [ ] Publish a new frame and compare visible change; identical fetches should produce no extra refresh before daily maintenance. Cycle a playlist and verify that cooldown/polling safely coalesce or skip missed slots.
+- [ ] Leave a known valid image in service through the 24-hour elapsed maintenance boundary, both with the feed unchanged and disconnected. Verify exactly one full maintenance start/completion, no repeated rapid refresh, and a restarted daily interval. Confirm a newer valid pending frame takes precedence. Record the actual elapsed and BUSY durations; the host simulator is not evidence of panel longevity.
+- [ ] Execute the explicit local storage-clear workflow using the single all-white frame. Verify uniformly white output, accepted completion and idle panel before powering off; ensure the normal playlist was stopped. Confirm no new admin route and no forced refresh during cooldown or fault.
 - [ ] After accepted cache commit, disconnect Wi-Fi or stop the feed. Confirm the visible image is retained, retries back off, and reconnect offers latest valid frame. Try invalid/truncated feed and confirm it cannot alter the current visible/cached frame.
 - [ ] With approval, test a controlled cache write interruption or recovery after device shutdown **while panel is idle**, recover the valid earlier slot, and verify no unexpected data loss. Do not deliberately interrupt a physical waveform; the host simulation already covers interrupted logical refresh.
 - [ ] Verify mount/format behavior on the actual partition and battery/power-switch behavior. Measure idle current, radio-on duration, light-sleep wake, panel hibernation, and battery life with external instrumentation before making any power claims.
-- [ ] Verify serial/USB recovery and rollback to stock on the actual board. Retain source, configured binary and token privately.
+- [ ] Verify serial/USB recovery and rollback to stock on the actual board using the [official firmware hub](https://seeed-projects.github.io/OSHW-reTerminal-Series-E-D/) and applicable E1002 self-test/recovery option after backup and owner authorization. Retain source, configured binary and token privately.

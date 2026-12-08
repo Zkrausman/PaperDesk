@@ -38,13 +38,7 @@ func PackFramePNG(data []byte) ([]byte, error) {
 	if e != nil {
 		return nil, e
 	}
-	out := make([]byte, FrameWireSize)
-	copy(out, "PDK1")
-	out[4] = 1
-	out[5] = 1
-	binary.BigEndian.PutUint16(out[6:8], CanvasWidth)
-	binary.BigEndian.PutUint16(out[8:10], CanvasHeight)
-	binary.BigEndian.PutUint32(out[12:16], FramePayloadSize)
+	out := newFrame()
 	table := make(map[color.NRGBA]uint8, len(photoPalette))
 	for i, c := range photoPalette {
 		table[color.NRGBAModel.Convert(c).(color.NRGBA)] = uint8(i)
@@ -66,6 +60,27 @@ func PackFramePNG(data []byte) ([]byte, error) {
 	}
 	binary.BigEndian.PutUint32(out[16:20], crc32.ChecksumIEEE(out[FrameHeaderSize:]))
 	return out, nil
+}
+
+// StorageClearFrame is an ordinary all-white PDK1 frame. It does not
+// introduce a device command or bypass the normal refresh and cache policy.
+func StorageClearFrame() []byte {
+	out := newFrame()
+	for i := FrameHeaderSize; i < len(out); i++ {
+		out[i] = 0x11
+	}
+	binary.BigEndian.PutUint32(out[16:20], crc32.ChecksumIEEE(out[FrameHeaderSize:]))
+	return out
+}
+func newFrame() []byte {
+	out := make([]byte, FrameWireSize)
+	copy(out, "PDK1")
+	out[4] = 1
+	out[5] = 1
+	binary.BigEndian.PutUint16(out[6:8], CanvasWidth)
+	binary.BigEndian.PutUint16(out[8:10], CanvasHeight)
+	binary.BigEndian.PutUint32(out[12:16], FramePayloadSize)
+	return out
 }
 func ValidateFrame(data []byte) error {
 	if len(data) != FrameWireSize {

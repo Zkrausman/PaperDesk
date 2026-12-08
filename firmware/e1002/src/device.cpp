@@ -172,8 +172,10 @@ std::uint8_t* allocations[5]{};
 Stats previous{};
 void report(const Stats& s){
     if(s.fetchErrors!=previous.fetchErrors)Serial.println("PaperDesk: fetch unavailable or invalid; retry scheduled");
-    if(s.fullStarts!=previous.fullStarts)Serial.println("PaperDesk: full refresh started");
-    if(s.fullCompletions!=previous.fullCompletions)Serial.println("PaperDesk: full refresh completed (driver reports idle)");
+    if(s.maintenanceStarts!=previous.maintenanceStarts)Serial.println("PaperDesk: daily maintenance full refresh started");
+    else if(s.fullStarts!=previous.fullStarts)Serial.println("PaperDesk: full refresh started");
+    if(s.maintenanceCompletions!=previous.maintenanceCompletions)Serial.println("PaperDesk: daily maintenance full refresh completed (driver reports idle)");
+    else if(s.fullCompletions!=previous.fullCompletions)Serial.println("PaperDesk: full refresh completed (driver reports idle)");
     if(s.cacheErrors!=previous.cacheErrors)Serial.println("PaperDesk: cache not persisted");
     if(s.panelFault&&!previous.panelFault)Serial.println("PaperDesk: panel fault latched; further refreshes disabled");
     previous=s;

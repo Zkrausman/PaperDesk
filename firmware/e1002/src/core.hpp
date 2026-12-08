@@ -8,6 +8,7 @@ constexpr std::size_t kHeaderSize = 20, kPayloadSize = kWidth * kHeight / 2;
 constexpr std::size_t kFrameSize = kHeaderSize + kPayloadSize;
 constexpr std::size_t kCacheHeaderSize = 20;
 using Millis = std::uint64_t;
+constexpr Millis kMaintenanceInterval = 24ULL * 60 * 60 * 1000;
 
 std::uint32_t crc32(const std::uint8_t* data, std::size_t size);
 bool validFrame(const std::uint8_t* data, std::size_t size);
@@ -78,6 +79,7 @@ struct Buffers {
 struct Stats {
     std::uint32_t fetchAttempts = 0, fetchErrors = 0, invalidFrames = 0;
     std::uint32_t fullStarts = 0, fullCompletions = 0, cacheWrites = 0, cacheErrors = 0;
+    std::uint32_t maintenanceStarts = 0, maintenanceCompletions = 0;
     bool recoveredCache = false, panelFault = false;
 };
 class Engine {
@@ -100,8 +102,8 @@ private:
     Transport& transport_; Panel& panel_; Cache& cache_; Buffers buffers_; Policy policy_;
     Stats stats_{};
     bool ready_ = false, pendingValid_ = false, confirmedValid_ = false, cacheDirty_ = false;
-    bool fetchActive_ = false, fetchExpired_ = false, panelActive_ = false;
-    Millis lastNow_ = 0, nextFetch_ = 0, nextRefresh_ = 0;
+    bool fetchActive_ = false, fetchExpired_ = false, panelActive_ = false, maintenanceActive_ = false;
+    Millis lastNow_ = 0, nextFetch_ = 0, nextRefresh_ = 0, lastFullCompletion_ = 0;
     Millis fetchDeadline_ = 0, panelDeadline_ = 0, retryDelay_ = 0;
 };
 } // namespace paperdesk
