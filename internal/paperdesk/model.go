@@ -132,7 +132,7 @@ func LegacyConfig() Config {
 func DefaultConfig() Config {
 	c := LegacyConfig()
 	c.Scenes = []Scene{
-		{ID: "weather", Kind: "weather", Title: "The week ahead", Accent: blue, Widgets: []string{"weather"}, WeatherUnit: "C"},
+		{ID: "weather", Kind: "weather", Title: "The week ahead", Accent: blue, Widgets: []string{"weather"}, WeatherUnit: "F"},
 		{ID: "ambient", Kind: "ambient", Title: "Quiet horizon", Accent: green, Widgets: []string{"ambient"}, ArtStyle: "horizon"},
 		{ID: "generative", Kind: "generative", Title: "Edition of the day", Accent: red, Widgets: []string{"generative"}, ArtStyle: "geometry"},
 		{ID: "astronomy", Kind: "astronomy", Title: "Sun and moon", Accent: blue, Widgets: []string{"astronomy"}},

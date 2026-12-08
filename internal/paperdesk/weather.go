@@ -29,17 +29,25 @@ type WeatherSnapshot struct {
 	Place     string       `json:"place"`
 	Zone      string       `json:"zone"`
 	IssuedAt  time.Time    `json:"issuedAt"`
+	StartDate string       `json:"startDate,omitempty"`
 	Synthetic bool         `json:"synthetic"`
 	Days      []WeatherDay `json:"days"`
 }
 type WeatherStatus struct {
-	Revision  string     `json:"revision,omitempty"`
-	Available bool       `json:"available"`
-	Stale     bool       `json:"stale"`
-	Empty     bool       `json:"empty"`
-	Synthetic bool       `json:"synthetic"`
-	IssuedAt  *time.Time `json:"issuedAt,omitempty"`
-	Place     string     `json:"place,omitempty"`
+	LastSuccessFromSaved  bool       `json:"lastSuccessFromSaved,omitempty"`
+	Checking              bool       `json:"checking,omitempty"`
+	Provider              string     `json:"provider,omitempty"`
+	Problem               string     `json:"problem,omitempty"`
+	LastAttempt           *time.Time `json:"lastAttempt,omitempty"`
+	LastSuccessfulRefresh *time.Time `json:"lastSuccessfulRefresh,omitempty"`
+	NextAttempt           *time.Time `json:"nextAttempt,omitempty"`
+	Revision              string     `json:"revision,omitempty"`
+	Available             bool       `json:"available"`
+	Stale                 bool       `json:"stale"`
+	Empty                 bool       `json:"empty"`
+	Synthetic             bool       `json:"synthetic"`
+	IssuedAt              *time.Time `json:"issuedAt,omitempty"`
+	Place                 string     `json:"place,omitempty"`
 }
 
 func ParseWeather(data []byte) (WeatherSnapshot, error) {
@@ -71,7 +79,10 @@ func ParseWeather(data []byte) (WeatherSnapshot, error) {
 	if len(w.Days) > 7 {
 		return w, errors.New("forecast may contain up to seven days")
 	}
-	start := w.IssuedAt.In(loc)
+	start, e := w.startDay(loc)
+	if e != nil {
+		return w, e
+	}
 	for i, day := range w.Days {
 		if day.Date != start.AddDate(0, 0, i).Format("2006-01-02") {
 			return w, errors.New("forecast dates must be consecutive starting on the issue date in the specified zone")
@@ -90,14 +101,40 @@ func ParseWeather(data []byte) (WeatherSnapshot, error) {
 	}
 	return w, nil
 }
+
+// Explicit startDate permits provider forecast windows that begin the day
+// after issuance. Manual snapshots without it retain the original schema.
+func (w WeatherSnapshot) startDay(loc *time.Location) (time.Time, error) {
+	issueDate := w.IssuedAt.In(loc).Format("2006-01-02")
+	issue, e := time.Parse("2006-01-02", issueDate)
+	if e != nil {
+		return time.Time{}, e
+	}
+	if w.StartDate == "" {
+		return issue, nil
+	}
+	start, e := time.Parse("2006-01-02", w.StartDate)
+	if e != nil || start.Before(issue) || start.After(issue.AddDate(0, 0, 7)) {
+		return time.Time{}, errors.New("forecast start date must be within seven civil days after issuance")
+	}
+	return start, nil
+}
 func (w WeatherSnapshot) Status(now time.Time) WeatherStatus {
 	loc, _ := calendarZone(w.Zone)
 	if loc == nil {
 		return WeatherStatus{Empty: true}
 	}
-	stale := now.Before(w.IssuedAt) || now.Sub(w.IssuedAt) >= WeatherStaleAfter || now.In(loc).Format("2006-01-02") != w.IssuedAt.In(loc).Format("2006-01-02")
+	start, e := w.startDay(loc)
+	stale := e != nil || now.Before(w.IssuedAt) || now.Sub(w.IssuedAt) >= WeatherStaleAfter || now.In(loc).Format("2006-01-02") != start.Format("2006-01-02")
+	empty := true
+	for _, day := range w.Days {
+		if day.HighC != nil || day.LowC != nil || day.Rain != nil {
+			empty = false
+			break
+		}
+	}
 	encoded, _ := json.Marshal(w)
-	return WeatherStatus{Revision: fmt.Sprintf("%x", sha256.Sum256(encoded)), Available: true, Stale: stale, Empty: len(w.Days) == 0, Synthetic: w.Synthetic, IssuedAt: timePointer(w.IssuedAt), Place: w.Place}
+	return WeatherStatus{Revision: fmt.Sprintf("%x", sha256.Sum256(encoded)), Available: true, Stale: stale, Empty: empty, Synthetic: w.Synthetic, IssuedAt: timePointer(w.IssuedAt), Place: w.Place}
 }
 
 type WeatherStore struct {

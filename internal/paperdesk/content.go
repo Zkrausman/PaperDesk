@@ -12,11 +12,12 @@ type LocalContent struct {
 	Photos   *PhotoLibrary
 	Calendar *CalendarStore
 	Weather  *WeatherStore
+	Office   *OfficeStore
 	now      func() time.Time
 }
 
 func NewLocalContent(root string) *LocalContent {
-	return &LocalContent{NewPhotoLibrary(filepath.Join(root, "photos")), NewCalendarStore(filepath.Join(root, "calendar.json")), NewWeatherStore(filepath.Join(root, "weather.json")), time.Now}
+	return &LocalContent{NewPhotoLibrary(filepath.Join(root, "photos")), NewCalendarStore(filepath.Join(root, "calendar.json")), NewWeatherStore(filepath.Join(root, "weather.json")), NewOfficeStore(root), time.Now}
 }
 func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, error) {
 	if err := ValidateScene(scene); err != nil {
@@ -37,7 +38,20 @@ func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, erro
 		return png, "image/png", e
 	}
 	if scene.Kind == "astronomy" {
-		svg, e := RenderAstronomy(scene, c.now())
+		city := ""
+		if scene.SkyLatitude == nil && scene.SkyLongitude == nil && scene.SkyZone == "" {
+			p, e := c.Office.Profile()
+			if e != nil {
+				return nil, "", e
+			}
+			if p.Configured {
+				scene.SkyLatitude = &p.Latitude
+				scene.SkyLongitude = &p.Longitude
+				scene.SkyZone = p.Zone
+				city = p.City
+			}
+		}
+		svg, e := renderAstronomy(scene, c.now(), city)
 		return []byte(svg), "image/svg+xml; charset=utf-8", e
 	}
 	if scene.Kind == "generative" {
@@ -45,11 +59,12 @@ func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, erro
 		return []byte(svg), "image/svg+xml; charset=utf-8", e
 	}
 	if scene.Kind == "weather" {
-		w, e := c.Weather.Snapshot()
+		now := c.now()
+		w, status, e := c.WeatherState(now)
 		if e != nil {
 			return nil, "", e
 		}
-		svg, e := RenderWeather(scene, w, c.now())
+		svg, e := renderWeather(scene, w, now, status)
 		return []byte(svg), "image/svg+xml; charset=utf-8", e
 	}
 	var view *AgendaView
@@ -63,6 +78,21 @@ func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, erro
 	svg, err := RenderSVGWithAgenda(scene, view)
 	return []byte(svg), "image/svg+xml; charset=utf-8", err
 }
+func (c *LocalContent) WeatherState(now time.Time) (*WeatherSnapshot, WeatherStatus, error) {
+	if _, e := c.Office.Profile(); e != nil {
+		return nil, WeatherStatus{}, e
+	}
+	if w, status, active := c.Office.State(now); active {
+		return w, status, nil
+	}
+	w, e := c.Weather.Snapshot()
+	status := WeatherStatus{Empty: true, Provider: "manual"}
+	if w != nil {
+		status = w.Status(now)
+		status.Provider = "manual"
+	}
+	return w, status, e
+}
 func (c *LocalContent) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/content", func(w http.ResponseWriter, _ *http.Request) {
 		photos, e := c.Photos.List()
@@ -75,26 +105,61 @@ func (c *LocalContent) routes(mux *http.ServeMux) {
 			writeError(w, 500, e.Error())
 			return
 		}
-		weather, e := c.Weather.Status(c.now())
+		_, weather, e := c.WeatherState(c.now())
 		if e != nil {
 			writeError(w, 500, "forecast unavailable")
+			return
+		}
+		profile, e := c.Office.Profile()
+		if e != nil {
+			writeError(w, 500, "office profile unavailable")
 			return
 		}
 		writeJSON(w, 200, struct {
 			Photos   []PhotoInfo    `json:"photos"`
 			Calendar CalendarStatus `json:"calendar"`
 			Weather  WeatherStatus  `json:"weather"`
-		}{photos, calendar, weather})
+			Office   OfficeProfile  `json:"office"`
+		}{photos, calendar, weather, profile})
 	})
 	mux.HandleFunc("GET /api/weather/status", func(w http.ResponseWriter, _ *http.Request) {
-		status, e := c.Weather.Status(c.now())
+		_, status, e := c.WeatherState(c.now())
 		if e != nil {
 			writeError(w, 500, "forecast unavailable")
 			return
 		}
 		writeJSON(w, 200, status)
 	})
+	mux.HandleFunc("GET /api/office", func(w http.ResponseWriter, _ *http.Request) {
+		p, e := c.Office.Profile()
+		if e != nil {
+			writeError(w, 500, "office profile unavailable")
+			return
+		}
+		writeJSON(w, 200, p)
+	})
+	mux.HandleFunc("PUT /api/office", func(w http.ResponseWriter, r *http.Request) {
+		var p OfficeProfile
+		if e := decodeJSON(w, r, &p); e != nil {
+			writeError(w, 400, "invalid office profile JSON")
+			return
+		}
+		if e := ValidateOfficeProfile(p); e != nil {
+			writeError(w, 422, e.Error())
+			return
+		}
+		saved, e := c.Office.Set(p)
+		if e != nil {
+			writeError(w, 500, "office profile could not be saved")
+			return
+		}
+		writeJSON(w, 200, saved)
+	})
 	mux.HandleFunc("POST /api/weather", func(w http.ResponseWriter, r *http.Request) {
+		if _, _, active := c.Office.State(c.now()); active {
+			writeError(w, 409, "select manual forecast mode in the office location settings first")
+			return
+		}
 		data, e := readUpload(w, r, MaxWeatherBytes)
 		if e != nil {
 			writeError(w, 400, e.Error())
@@ -105,6 +170,7 @@ func (c *LocalContent) routes(mux *http.ServeMux) {
 			writeError(w, 422, e.Error())
 			return
 		}
+		status.Provider = "manual"
 		writeJSON(w, 200, status)
 	})
 	mux.HandleFunc("GET /api/photos/{id}/thumbnail", func(w http.ResponseWriter, r *http.Request) {

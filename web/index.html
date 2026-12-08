@@ -51,7 +51,7 @@
 
           <section class="rotation-card" aria-labelledby="import-label">
             <div class="section-label" id="import-label">LOCAL CONTENT</div>
-            <p class="rotation-note">Files stay on this computer. No accounts or network services.</p>
+            <p class="rotation-note">Local files stay on this computer. Optional public NWS forecast uses only your selected city-level coordinates.</p>
             <div id="photo-controls" hidden>
               <label class="field-label interval-label" for="photo-files">Import JPEG or PNG photos</label>
               <input type="file" id="photo-files" accept="image/jpeg,image/png" multiple>
@@ -65,14 +65,32 @@
               <input id="photo-interval" type="number" min="5" max="1440" value="30" class="select-input">
               <div class="m2-actions"><button class="quiet-button" id="photo-next">Next photo</button><span id="photo-position"></span></div>
             </div>
+            <div id="office-controls" hidden>
+              <div class="field-label interval-label">Shared office location</div>
+              <label class="field-label interval-label" for="office-city">City / region (not street address)</label>
+              <input class="text-input" id="office-city" maxlength="32" autocomplete="off" placeholder="City, State">
+              <label class="field-label interval-label" for="office-zip">US ZIP (optional, stored locally)</label>
+              <input class="text-input" id="office-zip" maxlength="5" inputmode="numeric" autocomplete="off">
+              <label class="field-label interval-label" for="office-lat">City-center latitude (north +)</label>
+              <input class="select-input" id="office-lat" type="number" step="0.01" min="-90" max="90">
+              <label class="field-label interval-label" for="office-lon">City-center longitude (east +)</label>
+              <input class="select-input" id="office-lon" type="number" step="0.01" min="-180" max="180">
+              <label class="field-label interval-label" for="office-zone">IANA timezone</label>
+              <input class="text-input" id="office-zone" maxlength="80" autocomplete="off" placeholder="America/New_York">
+              <label class="field-label interval-label" for="office-provider">Forecast source</label>
+              <select class="select-input" id="office-provider"><option value="manual">Manual local file (offline)</option><option value="nws">US National Weather Service (free online)</option></select>
+              <p class="rotation-note">NWS sends only coordinates rounded to 0.01° to api.weather.gov; no key, ZIP or account. Applies to all weather and shared astronomy pages.</p>
+              <div class="m2-actions"><button class="quiet-button" id="office-save">Save office location</button><button class="quiet-button" id="office-clear">Clear / go offline</button></div>
+              <p class="rotation-note" id="office-status" aria-live="polite"></p>
+            </div>
             <div id="weather-controls" hidden>
-              <label class="field-label interval-label" for="weather-file">Local forecast JSON (32 KiB max)</label>
+              <div id="weather-manual"><label class="field-label interval-label" for="weather-file">Local forecast JSON (32 KiB max)</label>
               <input id="weather-file" type="file" accept=".json,application/json">
-              <button class="quiet-button" id="weather-import">Import forecast</button>
+              <button class="quiet-button" id="weather-import">Import forecast</button></div>
               <label class="field-label interval-label" for="weather-unit">Temperature</label>
-              <select id="weather-unit" class="select-input"><option value="C">Celsius</option><option value="F">Fahrenheit</option></select>
+              <select id="weather-unit" class="select-input"><option value="F">Fahrenheit</option><option value="C">Celsius</option></select>
               <p class="rotation-note" id="weather-status" aria-live="polite"></p>
-              <p class="rotation-note">No location guessed or forecast service connected. Import an explicit local file.</p>
+              <p class="rotation-note">NWS precipitation is the maximum reported day/night period probability, not a summed daily chance.</p>
             </div>
             <div id="ambient-controls" hidden>
               <label class="field-label interval-label" for="art-style">Original artwork</label>
@@ -86,14 +104,14 @@
               <input class="select-input" id="edition-date" type="date" min="1970-01-01" max="2100-12-31">
               <p class="rotation-note">Original deterministic artwork, changes once per UTC day when date is blank.</p>
             </div>
-            <div id="astronomy-controls" hidden>
+            <div id="astronomy-controls" hidden><p class="rotation-note" id="sky-location-status"></p><details><summary class="field-label">Optional page-specific location override</summary>
               <label class="field-label interval-label" for="sky-latitude">Latitude (north +, south −)</label>
               <input class="select-input" type="number" step="any" min="-90" max="90" id="sky-latitude" placeholder="Explicit latitude">
               <label class="field-label interval-label" for="sky-longitude">Longitude (east +, west −)</label>
               <input class="select-input" type="number" step="any" min="-180" max="180" id="sky-longitude" placeholder="Explicit longitude">
               <label class="field-label interval-label" for="sky-zone">IANA timezone</label>
               <input class="text-input" id="sky-zone" autocomplete="off" placeholder="e.g. Europe/London" maxlength="80">
-              <div class="m2-actions"><button class="quiet-button" id="sky-apply">Apply location</button><button class="quiet-button" id="sky-clear">Clear location</button></div>
+              <div class="m2-actions"><button class="quiet-button" id="sky-apply">Apply override</button><button class="quiet-button" id="sky-clear">Use shared location</button></div></details>
               <label class="field-label interval-label" for="sky-date">Sky date (empty = local day)</label>
               <input class="select-input" id="sky-date" type="date" min="1970-01-01" max="2100-12-31">
               <p class="rotation-note">Approximate sun and lunar phase calculations, no network. Sky artwork is illustrative, not a star map.</p>
@@ -177,7 +195,7 @@
           <div class="toast" id="toast" role="status" aria-live="polite"></div>
         </section>
       </main>
-      <footer class="app-footer"><span>PAPERDESK <b>·</b> M10 STUDIO</span><span>LOCAL ONLY <b>·</b> LOCAL FILES ONLY · NO ACCOUNTS</span></footer>
+      <footer class="app-footer"><span>PAPERDESK <b>·</b> M11 STUDIO</span><span>LOCAL ONLY <b>·</b> OPTIONAL PUBLIC NWS · NO ACCOUNTS</span></footer>
     </div>
   </body>
 </html>

@@ -15,3 +15,12 @@ test("weather frame invalidates only on revision, freshness, unit or scene",()=>
  assert.notEqual(key,weatherFrameKey({...scene,weatherUnit:"F"},status));
  assert.equal(null,weatherFrameKey({kind:"ambient"},status));
 });
+test("NWS status and frame keys distinguish failure and changed city, not check time",()=>{
+ const scene={id:"weather",kind:"weather",weatherUnit:"F"};
+ const status={provider:"nws",place:"Demo Harbor",available:true,revision:"1",stale:true,problem:"nws-rate-limited",lastSuccessfulRefresh:"2026-12-08T08:00:00Z",lastSuccessFromSaved:true};
+ assert.match(weatherStatusText(status),/NWS public forecast · STALE · last good forecast · provider rate limited · Last saved check 2026-12-08 08:00 UTC/);
+ assert.equal(weatherFrameKey(scene,status),weatherFrameKey(scene,{...status,lastSuccessfulRefresh:"2026-12-08T09:00:00Z"}));
+ assert.notEqual(weatherFrameKey(scene,status),weatherFrameKey(scene,{...status,place:"New Town"}));
+ assert.notEqual(weatherFrameKey(scene,status),weatherFrameKey(scene,{...status,problem:"nws-invalid-data"}));
+ assert.notEqual(weatherFrameKey(scene,status),weatherFrameKey(scene,{...status,provider:"manual"}));
+});

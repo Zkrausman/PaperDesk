@@ -23,3 +23,12 @@ test("museum fixed selection remains stable while daily selection advances",()=>
  assert.equal(dailyFrameKey({...s,museumWork:"great-wave"},a),dailyFrameKey({...s,museumWork:"great-wave"},b));
  assert.notEqual(dailyFrameKey(s,a),dailyFrameKey({...s,museumCaption:false},a));
 });
+test("shared location affects astronomy's day and city, explicit overrides are independent",()=>{
+ const s={id:"sky",kind:"astronomy"};
+ const a=new Date("2026-12-09T00:10:00Z"), b=new Date("2026-12-09T05:01:00Z");
+ const p={configured:true,latitude:10.12,longitude:-20.57,city:"Demo Harbor",zone:"America/New_York"};
+ assert.notEqual(dailyFrameKey(s,a,p),dailyFrameKey(s,b,p));
+ assert.notEqual(dailyFrameKey(s,a,p),dailyFrameKey(s,a,{...p,city:"Another city"}));
+ const override={...s,skyLatitude:0,skyLongitude:0,skyZone:"UTC"};
+ assert.equal(dailyFrameKey(override,a,p),dailyFrameKey(override,a,{...p,latitude:20,city:"Another city"}));
+});

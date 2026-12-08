@@ -27,7 +27,7 @@ func main() {
 	if dir, err := os.UserConfigDir(); err == nil {
 		defaultData = filepath.Join(dir, "PaperDesk", "imports")
 	}
-	dataPath := flag.String("data", defaultData, "private local photo and calendar import directory")
+	dataPath := flag.String("data", defaultData, "private local imports and office profile directory")
 	calendarFile := flag.String("calendar-ics", "", "explicit local .ics subscription file (Linux)")
 	calendarZone := flag.String("calendar-zone", "", "explicit IANA timezone for local ICS subscription")
 	calendarRefresh := flag.Duration("calendar-refresh", paperdesk.DefaultCalendarRefresh, "local ICS check interval (1m–1h)")
@@ -41,6 +41,9 @@ func main() {
 	}
 
 	content := paperdesk.NewLocalContent(*dataPath)
+	if _, err := content.Office.Profile(); err != nil {
+		log.Fatal(err)
+	}
 	refreshSpecified := false
 	flag.Visit(func(f *flag.Flag) {
 		if f.Name == "calendar-refresh" {
@@ -66,6 +69,14 @@ func main() {
 	if err != nil {
 		log.Fatalf("listen on %s: %v", *addr, err)
 	}
+	if tcp, ok := listener.Addr().(*net.TCPAddr); !ok || !tcp.IP.IsLoopback() {
+		_ = listener.Close()
+		log.Fatal("editor must listen on loopback; use the separate local device feed for LAN access")
+	}
+	officeCtx, cancelOffice := context.WithCancel(context.Background())
+	officeDone := make(chan struct{})
+	go func() { defer close(officeDone); content.Office.Run(officeCtx) }()
+	defer func() { cancelOffice(); <-officeDone }()
 	server := &http.Server{
 		Handler:           paperdesk.NewContentHandler(webFiles, store, content),
 		ReadHeaderTimeout: 5 * time.Second,

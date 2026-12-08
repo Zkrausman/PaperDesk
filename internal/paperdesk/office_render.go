@@ -37,6 +37,14 @@ func displayTemp(v *float64, unit string) string {
 	return fmt.Sprintf("%d°", int(math.Round(n)))
 }
 func RenderWeather(s Scene, w *WeatherSnapshot, now time.Time) (string, error) {
+	status := WeatherStatus{Provider: "manual"}
+	if w != nil {
+		status = w.Status(now)
+		status.Provider = "manual"
+	}
+	return renderWeather(s, w, now, status)
+}
+func renderWeather(s Scene, w *WeatherSnapshot, now time.Time, ws WeatherStatus) (string, error) {
 	if e := ValidateScene(s); e != nil {
 		return "", e
 	}
@@ -52,15 +60,27 @@ func RenderWeather(s Scene, w *WeatherSnapshot, now time.Time) (string, error) {
 	status := "NO FORECAST · Select a local JSON snapshot"
 	footer := "No weather location or provider configured"
 	var days []WeatherDay
+	if ws.Provider == "nws" {
+		status = ws.Place + " · NWS FORECAST PENDING"
+		if ws.Problem != "" {
+			status = ws.Place + " · NWS UNAVAILABLE"
+		}
+		footer = "Location selected · No verified NWS forecast"
+	}
 	if w != nil {
-		ws := w.Status(now)
 		days = w.Days
 		status = w.Place + "  ·  LOCAL FORECAST"
+		if ws.Provider == "nws" {
+			status = w.Place + "  ·  NWS FORECAST"
+		}
 		if ws.Synthetic {
 			status = w.Place + "  ·  SYNTHETIC DEMO"
 		}
 		if ws.Stale {
 			status += "  ·  STALE"
+			if ws.Problem != "" {
+				status += " · CHECK FAILED"
+			}
 		}
 		if ws.Empty {
 			status += "  ·  NO DAILY DATA"
@@ -80,7 +100,8 @@ func RenderWeather(s Scene, w *WeatherSnapshot, now time.Time) (string, error) {
 		dayLabel, dateLabel := "—", "—"
 		if w != nil {
 			loc, _ := calendarZone(w.Zone)
-			dayDate := w.IssuedAt.In(loc).AddDate(0, 0, i)
+			start, _ := w.startDay(loc)
+			dayDate := start.AddDate(0, 0, i)
 			dayLabel = strings.ToUpper(dayDate.Format("Mon"))
 			dateLabel = dayDate.Format("Jan 02")
 			if i < len(days) {
@@ -105,7 +126,11 @@ func RenderWeather(s Scene, w *WeatherSnapshot, now time.Time) (string, error) {
 			line(&b, x+15, 358, x+83, 358, 1, black)
 		}
 		officeText(&b, cx, 391, 23, black, "middle", "Georgia,serif", rain)
-		label(&b, cx, 411, black, "middle", "RAIN")
+		rainLabel := "RAIN"
+		if ws.Provider == "nws" {
+			rainLabel = "PRECIP MAX"
+		}
+		label(&b, cx, 411, black, "middle", rainLabel)
 	}
 	line(&b, 32, 432, 768, 432, 2, black)
 	label(&b, 34, 454, black, "start", footer)

@@ -28,7 +28,7 @@ let rotationTimer;
 let anchor = 0;
 let anchorIndex = 0;
 let frameReady = false;
-let library = {photos:[],calendar:{available:false},weather:{available:false}};
+let library = {photos:[],calendar:{available:false},weather:{available:false},office:{version:1,configured:false,weatherProvider:"manual"}};
 let photoIndex=0;
 const photoStates=new Map();
 let importing=false;
@@ -53,10 +53,10 @@ function paintPhotoList(scene) {
  const i=selected.indexOf(photo.id);if(i>=0){for(const [delta,glyph] of [[-1,"↑"],[1,"↓"]]){const b=document.createElement("button");b.type="button";b.textContent=glyph;b.disabled=i+delta<0||i+delta>=selected.length;b.setAttribute("aria-label",`Move photo ${i+1} ${delta<0?"earlier":"later"}`);b.addEventListener("click",()=>{[scene.photoIds[i],scene.photoIds[i+delta]]=[scene.photoIds[i+delta],scene.photoIds[i]];changed();resetPhoto();paintPhotoList(scene);requestRender();});row.append(b);}}list.append(row);});
 }
 function paintContent(scene) {
- const gallery=scene.kind==="gallery";$("#photo-controls").hidden=!gallery;$("#calendar-controls").hidden=scene.kind!=="agenda";
+ const gallery=scene.kind==="gallery";$("#office-controls").hidden=!["weather","astronomy"].includes(scene.kind);if(!$("#office-controls").hidden)paintOffice();$("#photo-controls").hidden=!gallery;$("#calendar-controls").hidden=scene.kind!=="agenda";
  $("#weather-controls").hidden=scene.kind!=="weather";$("#ambient-controls").hidden=scene.kind!=="ambient";$("#generative-controls").hidden=scene.kind!=="generative";$("#astronomy-controls").hidden=scene.kind!=="astronomy";$("#museum-controls").hidden=scene.kind!=="museum";
  if(scene.kind==="museum"){$("#museum-work").value=scene.museumWork;$("#museum-caption").checked=!!scene.museumCaption;}
- if(scene.kind==="astronomy"){ $("#sky-latitude").value=scene.skyLatitude??"";$("#sky-longitude").value=scene.skyLongitude??"";$("#sky-zone").value=scene.skyZone||"";$("#sky-date").value=scene.skyDate||"";}
+ if(scene.kind==="astronomy"){paintSkyLocation(scene); $("#sky-latitude").value=scene.skyLatitude??"";$("#sky-longitude").value=scene.skyLongitude??"";$("#sky-zone").value=scene.skyZone||"";$("#sky-date").value=scene.skyDate||"";}
  if(scene.kind==="generative"){$("#edition-style").value=scene.artStyle;$("#edition-date").value=scene.artDate||"";}
  if(scene.kind==="weather"){$("#weather-unit").value=scene.weatherUnit;paintWeatherStatus();}
  if(scene.kind==="ambient")$("#art-style").value=scene.artStyle;
@@ -95,9 +95,41 @@ async function checkCalendarStatus(){
 setInterval(checkCalendarStatus,60000);
 
 let dailyRefreshKey=null;
-setInterval(()=>{if(!workspace)return;const key=dailyFrameKey(activeScene(),new Date());if(key!==null && key!==dailyRefreshKey)requestRender();},60000);
+setInterval(()=>{if(!workspace)return;const key=dailyFrameKey(activeScene(),new Date(),library.office);if(key!==null && key!==dailyRefreshKey)requestRender();},60000);
 let weatherRefreshKey=null,weatherEpoch=0,weatherPollActive=false;
-function paintWeatherStatus(){ $("#weather-status").textContent=weatherStatusText(library.weather); }
+function paintWeatherStatus(){ $("#weather-status").textContent=weatherStatusText(library.weather);$("#weather-manual").hidden=library.office?.weatherProvider==="nws"; }
+function paintSkyLocation(scene){
+ const p=library.office;
+ $("#sky-location-status").textContent=scene.skyLatitude!=null?"Using page-specific override.":p?.configured?`Using shared location · ${p.city} · ${p.zone}`:"Shared location not set; sunrise/sunset unavailable.";
+}
+function paintOffice(){
+ const p=library.office||{weatherProvider:"manual"};
+ $("#office-city").value=p.city||"";$("#office-zip").value=p.postalCode||"";
+ $("#office-lat").value=p.configured?p.latitude:"";$("#office-lon").value=p.configured?p.longitude:"";$("#office-zone").value=p.zone||"";
+ $("#office-provider").value=p.weatherProvider||"manual";
+ $("#office-status").textContent=p.configured?`Saved locally · ${p.city} · ${p.zone}`:"No location saved.";
+}
+let officeSaving=false;
+async function saveOffice(clear=false){
+ if(!workspace||importing||officeSaving)return;
+ let p={version:1,configured:false,latitude:0,longitude:0,weatherProvider:"manual"};
+ if(!clear){
+  const city=$("#office-city").value.trim(),postalCode=$("#office-zip").value.trim(),latRaw=$("#office-lat").value,lonRaw=$("#office-lon").value,zone=$("#office-zone").value.trim();
+  const latitude=Number(latRaw),longitude=Number(lonRaw);
+  if(!city||!latRaw||!lonRaw||!zone||zone==="Local"||!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180||(postalCode&&!/^\d{5}$/.test(postalCode)))return announce("Enter city, explicit coordinates, valid timezone, and optional five-digit ZIP.");
+  try{new Intl.DateTimeFormat("en",{timeZone:zone});}catch{return announce("Enter a valid IANA timezone.");}
+  p={version:1,configured:true,city,postalCode,latitude,longitude,zone,weatherProvider:$("#office-provider").value};
+ }
+ officeSaving=true;weatherEpoch++;$("#office-save").disabled=true;$("#office-clear").disabled=true;
+ try{
+  const response=await fetch("/api/office",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(p)});
+  const saved=await response.json();if(!response.ok)throw new Error(saved.error||"Location save failed");
+  library.office=saved;paintOffice();
+  if(activeScene()?.kind==="astronomy")paintSkyLocation(activeScene());
+  try{const st=await fetch("/api/weather/status",{cache:"no-store"});if(st.ok)library.weather=await st.json();else throw new Error("Unavailable");}catch{library.weather={provider:saved.weatherProvider,place:saved.city,available:false};}
+  paintWeatherStatus();requestRender();announce(clear?"Office location cleared; live weather off.":"Office location saved.");
+ }catch(e){announce(e.message);}finally{officeSaving=false;weatherEpoch++;$("#office-save").disabled=false;$("#office-clear").disabled=false;}
+}
 async function importWeather(){
  if(importing||!workspace)return;
  const file=$("#weather-file").files[0];
@@ -109,14 +141,21 @@ async function importWeather(){
  finally{weatherEpoch++;importing=false;$("#weather-import").disabled=false;$("#weather-file").value="";paintWeatherStatus();requestRender();}
 }
 async function checkWeatherStatus(){
- if(!workspace||importing||weatherPollActive)return;
- if(activeScene()?.kind!=="weather")return;
+ if(!workspace||importing||officeSaving||weatherPollActive)return;
+ if(!["weather","astronomy"].includes(activeScene()?.kind))return;
  weatherPollActive=true;const epoch=weatherEpoch;
  try{
+ const profileResponse=await fetch("/api/office",{cache:"no-store"});
+ if(!profileResponse.ok)throw new Error("Office location unavailable");
+ const profile=await profileResponse.json();
+ if(importing||officeSaving||epoch!==weatherEpoch)return;
+ const changedProfile=JSON.stringify(library.office)!==JSON.stringify(profile);library.office=profile;
+ if(changedProfile){paintOffice();if(activeScene()?.kind==="astronomy"){paintSkyLocation(activeScene());requestRender();}}
+ if(activeScene()?.kind!=="weather")return;
  const response=await fetch("/api/weather/status",{cache:"no-store"});
  if(!response.ok)throw new Error("Forecast status unavailable");
  const status=await response.json();
- if(importing||epoch!==weatherEpoch)return;
+ if(importing||officeSaving||epoch!==weatherEpoch)return;
  library.weather=status;paintWeatherStatus();
  const key=weatherFrameKey(activeScene(),status);
  if(key!==null&&(key!==weatherRefreshKey||!frameReady))requestRender();
@@ -180,7 +219,7 @@ function addPage(kind) {
   if (scenes.length>=8) { announce("A workspace supports up to eight pages."); return; }
   let n=1; while(scenes.some(s=>s.id===`${kind}-${n}`)) n++;
   const id=`${kind}-${n}`; const titles={agenda:"New dashboard",gallery:"New gallery",weather:"The week ahead",ambient:"Quiet horizon",generative:"Edition of the day",astronomy:"Sun and moon",museum:"Personal museum"}; const page={id,kind,title:titles[kind],accent:"#39769B",widgets:kind==="agenda"?["agenda","calendar","gallery"]:[kind]};
- if(kind==="weather")page.weatherUnit="C";if(kind==="ambient")page.artStyle="horizon";if(kind==="generative")page.artStyle="geometry";if(kind==="museum"){page.museumWork="daily";page.museumCaption=true;}
+ if(kind==="weather")page.weatherUnit="F";if(kind==="ambient")page.artStyle="horizon";if(kind==="generative")page.artStyle="geometry";if(kind==="museum"){page.museumWork="daily";page.museumCaption=true;}
   if (kind==="agenda") page.template="classic";
   scenes.push(page); config.rotation.pageIds.push(id); changed(); selectPage(id); paintPages();
 }
@@ -329,7 +368,7 @@ async function requestRender() {
   const scene = structuredClone(activeScene());
   agendaRefreshKey=calendarFrameKey(scene,library.calendar,new Date());
   weatherRefreshKey=weatherFrameKey(scene,library.weather);
-  dailyRefreshKey=dailyFrameKey(scene,new Date());
+  dailyRefreshKey=dailyFrameKey(scene,new Date(),library.office);
   if (!scene || scene.title.trim() === "") {
     $("#preview-feedback").textContent="Add a page title to render this frame.";
     return;
@@ -501,6 +540,8 @@ $("#interval").addEventListener("change", (event) => {
 
 $("#save-workspace").addEventListener("click",saveWorkspace);
 $("#new-agenda").addEventListener("click",()=>{if(workspace)addPage("agenda");});
+$("#office-save").addEventListener("click",()=>saveOffice());
+$("#office-clear").addEventListener("click",()=>saveOffice(true));
 $("#new-weather").addEventListener("click",()=>{if(workspace)addPage("weather");});
 $("#new-ambient").addEventListener("click",()=>{if(workspace)addPage("ambient");});
 $("#weather-import").addEventListener("click",importWeather);
@@ -516,7 +557,7 @@ $("#sky-apply").addEventListener("click",()=>{
  const lat=Number(latRaw),lon=Number(lonRaw);
  if(!latRaw||!lonRaw||!zone||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||zone==="Local")return announce("Enter explicit valid latitude, longitude and IANA timezone.");
  try{new Intl.DateTimeFormat("en",{timeZone:zone});}catch{return announce("Enter a valid IANA timezone.");}
- Object.assign(s,{skyLatitude:lat,skyLongitude:lon,skyZone:zone});changed();requestRender();
+ Object.assign(s,{skyLatitude:lat,skyLongitude:lon,skyZone:zone});paintSkyLocation(s);changed();requestRender();
 });
 $("#sky-clear").addEventListener("click",()=>{const s=activeScene();if(s?.kind==="astronomy"){delete s.skyLatitude;delete s.skyLongitude;delete s.skyZone;changed();paintContent(s);requestRender();}});
 $("#sky-date").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="astronomy"){s.skyDate=e.target.value;changed();requestRender();}});

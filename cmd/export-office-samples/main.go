@@ -67,6 +67,7 @@ func run(out string) error {
 		return e
 	}
 	s := paperdesk.DefaultConfig().Scenes
+	s[0].WeatherUnit = "C" // M7 historical sample uses Celsius; office default is Fahrenheit.
 	for _, v := range []struct {
 		name    string
 		now     time.Time

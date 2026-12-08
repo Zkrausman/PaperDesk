@@ -180,7 +180,8 @@ func skyDay(s Scene, now time.Time) (time.Time, error) {
 	}
 	return now.In(loc), nil
 }
-func RenderAstronomy(s Scene, now time.Time) (string, error) {
+func RenderAstronomy(s Scene, now time.Time) (string, error) { return renderAstronomy(s, now, "") }
+func renderAstronomy(s Scene, now time.Time, city string) (string, error) {
 	if e := ValidateScene(s); e != nil {
 		return "", e
 	}
@@ -206,6 +207,7 @@ func RenderAstronomy(s Scene, now time.Time) (string, error) {
 	rect(&b, 0, 0, 800, 9, s.Accent)
 	label(&b, 32, 39, s.Accent, "start", "PAPERDESK   /   ASTRONOMY")
 	label(&b, 768, 39, black, "end", day.Format("02 Jan 2006")+"  ·  "+zone)
+
 	officeText(&b, 32, 94, titleFontSize(s.Title), black, "start", "Georgia,serif", s.Title)
 	line(&b, 32, 112, 768, 112, 2, black)
 	rect(&b, 32, 131, 400, 282, blue)
@@ -254,6 +256,9 @@ func RenderAstronomy(s Scene, now time.Time) (string, error) {
 	label(&b, 620, 271, black, "start", "SUNSET")
 	officeText(&b, 620, 306, 27, blue, "start", "Georgia,serif", format(times.Set))
 	label(&b, 458, 334, black, "start", times.State)
+	if city != "" {
+		officeText(&b, 458, 361, 13, black, "start", "Arial,sans-serif", city)
+	}
 	if s.SkyLatitude == nil {
 		officeText(&b, 458, 365, 13, black, "start", "Arial,sans-serif", "Set location + zone in the editor.")
 	}
