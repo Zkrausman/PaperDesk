@@ -1,0 +1,191 @@
+package paperdesk
+
+import (
+	"bytes"
+	"encoding/json"
+	"encoding/xml"
+	"io/fs"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"strings"
+	"testing"
+	"testing/fstest"
+)
+
+func testHandler() http.Handler {
+	web := fstest.MapFS{
+		"web/index.html": &fstest.MapFile{Data: []byte("<!doctype html><title>PaperDesk test</title>")},
+	}
+	return NewHandler(fs.FS(web))
+}
+
+func postJSON(handler http.Handler, path string, body []byte) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	result := httptest.NewRecorder()
+	handler.ServeHTTP(result, req)
+	return result
+}
+
+func TestRenderAPIProducesExactSizeSafeSVG(t *testing.T) {
+	handler := testHandler()
+	scene := DefaultConfig().Scenes[0]
+	encoded, err := json.Marshal(scene)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := postJSON(handler, "/api/render", encoded)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, body=%s", response.Code, response.Body.String())
+	}
+	if got := response.Header().Get("Content-Type"); !strings.HasPrefix(got, "image/svg+xml") {
+		t.Fatalf("Content-Type = %q", got)
+	}
+	var svg struct {
+		XMLName xml.Name `xml:"svg"`
+		Width   string   `xml:"width,attr"`
+		Height  string   `xml:"height,attr"`
+	}
+	if err := xml.Unmarshal(response.Body.Bytes(), &svg); err != nil {
+		t.Fatalf("render is not valid XML: %v", err)
+	}
+	if svg.Width != "800" || svg.Height != "480" {
+		t.Fatalf("frame dimensions = %sx%s", svg.Width, svg.Height)
+	}
+	if strings.Contains(response.Body.String(), "%!") {
+		t.Fatal("frame contains a formatting error")
+	}
+	if !strings.Contains(response.Body.String(), "CALENDAR · SAMPLE") || !strings.Contains(response.Body.String(), "TODAY'S AGENDA") {
+		t.Fatal("agenda frame omitted its synthetic calendar or agenda")
+	}
+}
+
+func TestEverySampleFrameUsesOnlyTheSixPaletteInks(t *testing.T) {
+	allowed := make(map[string]bool)
+	for _, ink := range Palette() {
+		allowed[strings.ToUpper(ink.Hex)] = true
+	}
+	colorLiteral := regexp.MustCompile(`(?i)#[0-9a-f]{6}`)
+	for _, scene := range DefaultConfig().Scenes {
+		t.Run(scene.ID, func(t *testing.T) {
+			svg, err := RenderSVG(scene)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(svg, "%!") {
+				t.Fatal("frame contains a formatting error")
+			}
+			again, err := RenderSVG(scene)
+			if err != nil || again != svg {
+				t.Fatal("same scene did not render deterministically")
+			}
+			var root struct {
+				Width  string `xml:"width,attr"`
+				Height string `xml:"height,attr"`
+			}
+			if err := xml.Unmarshal([]byte(svg), &root); err != nil {
+				t.Fatalf("invalid SVG: %v", err)
+			}
+			if root.Width != "800" || root.Height != "480" {
+				t.Fatalf("dimensions = %sx%s", root.Width, root.Height)
+			}
+			for _, hex := range colorLiteral.FindAllString(svg, -1) {
+				if !allowed[strings.ToUpper(hex)] {
+					t.Errorf("frame uses non-palette ink %s", hex)
+				}
+			}
+		})
+	}
+}
+
+func TestConfigRouteReportsLocalPreviewOnly(t *testing.T) {
+	handler := testHandler()
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/config", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d", response.Code)
+	}
+	var cfg Config
+	if err := json.Unmarshal(response.Body.Bytes(), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Device.Width != 800 || cfg.Device.Height != 480 || cfg.Device.PartialRefreshSupported || cfg.Device.PhysicalDeviceConnected {
+		t.Fatalf("device preview profile = %#v", cfg.Device)
+	}
+	if cfg.Rotation.IntervalMinutes != 30 || cfg.Rotation.PhysicalUpdatesEnabled || strings.Contains(cfg.Rotation.Advancement, "clock timer") {
+		t.Fatalf("rotation model = %#v", cfg.Rotation)
+	}
+}
+
+func TestRenderAPIRejectsBadAndOversizedInput(t *testing.T) {
+	handler := testHandler()
+	for _, body := range [][]byte{
+		[]byte(`{"id":"agenda","kind":"agenda","title":"x","accent":"#D85045","widgets":["agenda"],"extra":"no"}`),
+		[]byte(`{"id":"agenda"`),
+		bytes.Repeat([]byte(" "), maxJSONBody+1),
+	} {
+		response := postJSON(handler, "/api/render", body)
+		if response.Code != http.StatusBadRequest {
+			t.Errorf("bad input status = %d, want 400; body=%s", response.Code, response.Body.String())
+		}
+	}
+	badScene := DefaultConfig().Scenes[0]
+	badScene.Accent = "#ABCDEF"
+	encoded, _ := json.Marshal(badScene)
+	response := postJSON(handler, "/api/render", encoded)
+	if response.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid scene status = %d, want 422", response.Code)
+	}
+}
+
+func TestRenderAPIRequiresJSONAndEscapesPageTitle(t *testing.T) {
+	handler := testHandler()
+	req := httptest.NewRequest(http.MethodPost, "/api/render", strings.NewReader("{}"))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, req)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("missing content type status = %d", response.Code)
+	}
+
+	scene := DefaultConfig().Scenes[0]
+	scene.Title = `<svg onload="alert(1)">`
+	encoded, _ := json.Marshal(scene)
+	response = postJSON(handler, "/api/render", encoded)
+	if response.Code != http.StatusOK {
+		t.Fatalf("escaped title status = %d", response.Code)
+	}
+	if strings.Contains(response.Body.String(), `<svg onload=`) || !strings.Contains(response.Body.String(), `&lt;svg onload=`) {
+		t.Fatal("page title was not escaped in SVG text")
+	}
+}
+
+func TestSetupSimulatorNeverClaimsPhysicalFlash(t *testing.T) {
+	handler := testHandler()
+	response := postJSON(handler, "/api/setup-simulation", []byte(`{"sceneId":"agenda"}`))
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d; body=%s", response.Code, response.Body.String())
+	}
+	var result struct {
+		Steps                  []string `json:"steps"`
+		PhysicalFlashAttempted bool     `json:"physicalFlashAttempted"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.PhysicalFlashAttempted || len(result.Steps) != 4 || !strings.Contains(result.Steps[3], "skipped") {
+		t.Fatalf("setup simulation misrepresented flashing: %#v", result)
+	}
+}
+
+func TestLocalStaticPageAndSecurityHeaders(t *testing.T) {
+	handler := testHandler()
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "PaperDesk test") {
+		t.Fatalf("root response status=%d body=%s", response.Code, response.Body.String())
+	}
+	if !strings.Contains(response.Header().Get("Content-Security-Policy"), "connect-src 'self'") {
+		t.Fatal("local-only connect policy missing")
+	}
+}

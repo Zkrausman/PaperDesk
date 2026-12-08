@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f2ec">
+    <title>PaperDesk · Local e-paper studio</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="PaperDesk home">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>Paper<span class="brand-light">Desk</span></span>
+        </a>
+        <div class="topbar-context"><span class="local-dot"></span>LOCAL WORKSPACE <span class="context-divider">/</span> E1002 STUDIO</div>
+        <button class="top-button" id="setup-open" type="button">Setup simulator <span aria-hidden="true">↗</span></button>
+      </header>
+
+      <main class="workspace">
+        <aside class="editor-panel" aria-label="Dashboard editor">
+          <div class="panel-heading">
+            <div class="eyebrow">DESIGN WORKSPACE</div>
+            <h1>Your pages</h1>
+            <p>Build a quiet screen for a colorful e-paper display.</p>
+          </div>
+
+          <section class="pages-section" aria-labelledby="pages-label">
+            <div class="section-label" id="pages-label">PAGES <span id="page-count">02</span></div>
+            <div class="page-list" id="page-list"></div>
+          </section>
+
+          <section class="edit-section" aria-labelledby="edit-label">
+            <div class="section-label" id="edit-label">PAGE DETAILS</div>
+            <label class="field-label" for="page-title">Page title</label>
+            <input id="page-title" class="text-input" type="text" maxlength="48" autocomplete="off">
+
+            <div class="field-row"><span class="field-label">Accent ink</span><span class="subtle-label">SIX COLOR PALETTE</span></div>
+            <div class="swatch-row" id="swatches" role="group" aria-label="Choose an accent ink"></div>
+
+            <div class="field-row widget-heading"><span class="field-label">Widgets</span><span class="subtle-label">SYNTHETIC DATA</span></div>
+            <div class="widget-list" id="widget-list"></div>
+          </section>
+
+          <section class="rotation-card" aria-labelledby="rotation-label">
+            <div class="rotation-top">
+              <div><div class="section-label" id="rotation-label">PAGE ROTATION</div><div class="rotation-note">A schedule model, with no clock.</div></div>
+              <span class="rotation-icon" aria-hidden="true">↻</span>
+            </div>
+            <label for="interval" class="field-label interval-label">Preview interval</label>
+            <select id="interval" class="select-input">
+              <option value="15">Every 15 minutes</option>
+              <option value="30" selected>Every 30 minutes</option>
+              <option value="60">Every hour</option>
+            </select>
+            <div class="rotation-foot"><span class="safe-mark">✓</span> Full refresh only · ≥5 min floor</div>
+          </section>
+
+          <div class="sidebar-footer"><span class="footer-lock" aria-hidden="true">▣</span> Saved in this browser session <span class="not-yet">· persistence in M2</span></div>
+        </aside>
+
+        <section class="preview-area" aria-label="Display preview">
+          <div class="preview-header">
+            <div>
+              <div class="eyebrow">CANVAS PREVIEW <span class="live-pill"><span></span> LIVE</span></div>
+              <h2 id="preview-title">A calmer Monday</h2>
+            </div>
+            <div class="preview-actions">
+              <button class="quiet-button" id="advance" type="button" title="Advance the schedule preview manually">Next page <span aria-hidden="true">→</span></button>
+              <button class="download-button" id="download" type="button"><span aria-hidden="true">↓</span> Download PNG</button>
+            </div>
+          </div>
+
+          <div class="device-stage">
+            <div class="device-meta"><span><i class="device-dot"></i> SEEED reTERMINAL E1002</span><span>800 × 480 <b>·</b> SIX COLOR</span></div>
+            <div class="device-shell">
+              <div class="device-screen"><img id="frame" alt="800 by 480 six-color e-paper preview"></div>
+              <div class="device-bottom"><span class="device-button"></span><span class="device-name">reTerminal <b>E1002</b></span><span class="device-led"></span></div>
+            </div>
+            <div class="preview-caption"><span><b>SIMULATED</b> · A browser-rendered frame</span><span>NO DEVICE CONNECTED</span></div>
+          </div>
+
+          <div class="status-grid">
+            <article class="status-card palette-card">
+              <div class="status-title">DEVICE INKS <span>06</span></div>
+              <div class="palette-strip" id="palette-strip"></div>
+              <p>Each exported pixel is mapped to one of these six colors.</p>
+            </article>
+            <article class="status-card refresh-card">
+              <div class="status-title">REFRESH MODEL <span class="model-chip">FULL ONLY</span></div>
+              <div class="refresh-copy"><strong>One frame at a time.</strong><span>Busy-time updates collapse to the latest frame.</span></div>
+              <p id="refresh-fact">Typical refresh timing varies by color mode and panel temperature.</p>
+            </article>
+          </div>
+
+          <section class="simulator-result" id="simulator-result" hidden aria-live="polite">
+            <div class="sim-head"><div><div class="eyebrow">LOCAL SETUP SIMULATOR</div><h3>Preview setup complete</h3></div><button type="button" id="sim-close" aria-label="Close setup simulator">×</button></div>
+            <ol id="sim-steps"></ol>
+            <div class="sim-stop"><span>PHYSICAL FLASH</span><b>NOT RUN</b><small>No device or USB connection is present.</small></div>
+          </section>
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        </section>
+      </main>
+      <footer class="app-footer"><span>PAPERDESK <b>·</b> M1 PROTOTYPE</span><span>LOCAL ONLY <b>·</b> NO CALENDAR OR ACCOUNT DATA</span></footer>
+    </div>
+  </body>
+</html>

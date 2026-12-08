@@ -1,0 +1,123 @@
+package paperdesk
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"mime"
+	"net/http"
+)
+
+const maxJSONBody = 64 << 10
+
+func NewHandler(embedded fs.FS) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/config", handleConfig)
+	mux.HandleFunc("POST /api/render", handleRender)
+	mux.HandleFunc("POST /api/setup-simulation", handleSetupSimulation)
+	web, err := fs.Sub(embedded, "web")
+	if err != nil {
+		panic(err)
+	}
+	mux.Handle("/", http.FileServer(http.FS(web)))
+	return securityHeaders(mux)
+}
+
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+		next.ServeHTTP(w, r)
+	})
+}
+
+func handleConfig(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, DefaultConfig())
+}
+
+func handleRender(w http.ResponseWriter, r *http.Request) {
+	var scene Scene
+	if err := decodeJSON(w, r, &scene); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	svg, err := RenderSVG(scene)
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = io.WriteString(w, svg)
+}
+
+func handleSetupSimulation(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		SceneID string `json:"sceneId"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	cfg := DefaultConfig()
+	found := false
+	for _, scene := range cfg.Scenes {
+		if req.SceneID == scene.ID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		writeError(w, http.StatusUnprocessableEntity, "unknown page for setup simulation")
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Steps                  []string `json:"steps"`
+		PhysicalFlashAttempted bool     `json:"physicalFlashAttempted"`
+	}{
+		Steps: []string{
+			"Local E1002 profile selected: 800 × 480, six-color palette.",
+			"Scene validated and rendered to a downloadable preview frame.",
+			"Refresh policy checked: full-frame only; device refreshes are serialized.",
+			"Physical flashing skipped: no device or USB connection is present in this simulator.",
+		},
+		PhysicalFlashAttempted: false,
+	})
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		return errors.New("content type must be application/json")
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBody)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(dst); err != nil {
+		return err
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return errors.New("request must contain one JSON value")
+		}
+		return err
+	}
+	return nil
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, struct {
+		Error string `json:"error"`
+	}{Error: message})
+}
