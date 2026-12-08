@@ -183,7 +183,20 @@
             <input id="interval" class="select-input" type="number" min="5" max="1440" step="1" value="60" aria-label="Rotation interval in minutes">
             <div class="m2-actions"><button class="quiet-button" id="move-page-up">↑ Earlier</button><button class="quiet-button" id="move-page-down">↓ Later</button></div>
             <div class="m2-actions"><label><input type="checkbox" id="rotation-enabled"> Enable rotation preview</label><button class="quiet-button" id="rotation-toggle">Start</button></div>
-            <div class="rotation-foot"><span class="safe-mark">✓</span> Full refresh only · ≥5 min floor</div>
+            <div class="adaptive-settings">
+              <label class="adaptive-mode"><input type="checkbox" id="adaptive-enabled"> Adaptive scenes by time / daylight</label>
+              <div id="adaptive-controls" hidden>
+                <label class="field-label interval-label" for="adaptive-zone">Schedule timezone</label>
+                <input class="text-input" id="adaptive-zone" maxlength="80" placeholder="office or IANA timezone">
+                <label class="field-label interval-label" for="adaptive-fallback">Fallback page</label>
+                <select class="select-input" id="adaptive-fallback"></select>
+                <div class="field-label interval-label">PRIORITY RULES · first match wins</div>
+                <div id="adaptive-rules"></div>
+                <div class="m2-actions"><button class="quiet-button" id="adaptive-add">+ Rule</button><button class="quiet-button" id="adaptive-test">Test now</button></div>
+                <p class="rotation-note" id="adaptive-status" role="status">Daylight rules use only the saved office location. If unavailable, fallback applies.</p>
+                <p class="rotation-note">A rule selects a candidate; the preview keeps the current page for at least the interval above. No unattended device publishing.</p>
+              </div>
+            </div><div class="rotation-foot"><span class="safe-mark">✓</span> Full refresh only · ≥5 min floor</div>
           </section>
 
           <div class="sidebar-footer"><span class="footer-lock" aria-hidden="true">▣</span> <span id="save-status">Loading workspace…</span> <button class="quiet-button" id="save-workspace">Save</button></div>
@@ -278,7 +291,7 @@
         </section>
       </main>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
-      <footer class="app-footer"><span>PAPERDESK <b>·</b> M16 STUDIO</span><span>LOCAL ONLY <b>·</b> OPTIONAL PUBLIC FORECAST & SKY · NO ACCOUNTS</span></footer>
+      <footer class="app-footer"><span>PAPERDESK <b>·</b> M17 STUDIO</span><span>LOCAL ONLY <b>·</b> OPTIONAL PUBLIC FORECAST & SKY · NO ACCOUNTS</span></footer>
     </div>
   </body>
 </html>

@@ -122,6 +122,7 @@ func (c *LocalContent) WeatherState(now time.Time) (*WeatherSnapshot, WeatherSta
 	return w, status, e
 }
 func (c *LocalContent) routes(mux *http.ServeMux, store *WorkspaceStore) {
+	c.adaptiveRoute(mux)
 	mux.HandleFunc("GET /api/content", func(w http.ResponseWriter, _ *http.Request) {
 		photos, e := c.Photos.List()
 		if e != nil {

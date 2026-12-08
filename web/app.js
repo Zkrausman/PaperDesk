@@ -1,3 +1,4 @@
+import { minimumCheckMs,timeMinutes,formatMinutes,canSelectAdaptive,validAdaptive,afterPageRemoved } from "/adaptive-scenes.mjs";
 import { compositionPreset,validComposition,moveWidget,newWidget,compositionFile } from "/widget-studio.mjs";
 import { VirtualDevice } from "/virtual-device.mjs";
 import { HEIGHT, WIDTH, quantizeRGBA } from "/quantize.mjs";
@@ -29,6 +30,7 @@ let workspace;
 let dirty = false;
 let saving = false;
 let rotationTimer;
+let adaptiveGeneration=0,adaptiveLastChange=0,adaptiveLastCheck=-Infinity,adaptiveBusy=false;
 let anchor = 0;
 let anchorIndex = 0;
 let frameReady = false;
@@ -231,16 +233,74 @@ function changed() { dirty = true; frameReady = false; $("#save-status").textCon
 function markSettingsChanged() { dirty = true; $("#save-status").textContent = "Unsaved changes"; }
 function setRotationRunning(running) {
   clearInterval(rotationTimer); rotationTimer = undefined;
+  const generation=++adaptiveGeneration;adaptiveLastChange=performance.now();adaptiveLastCheck=-Infinity;adaptiveBusy=false;
   $("#rotation-toggle").textContent = running ? "Pause" : "Start";
   $("#rotation-toggle").disabled = !config.rotation.enabled;
   if (!running || !config.rotation.enabled) return;
   anchor = performance.now(); anchorIndex = config.rotation.pageIds.indexOf(activeId);
+  if(config.rotation.adaptive){
+    rotationTimer=setInterval(()=>{if(performance.now()-adaptiveLastCheck>=minimumCheckMs)checkAdaptive(generation,true);},1000);
+    checkAdaptive(generation,true);return;
+  }
   rotationTimer = setInterval(() => {
     const id = pageAtElapsed(config.rotation, Math.max(0, performance.now()-anchor), anchorIndex);
     if (id !== activeId) selectPage(id, false);
   }, 1000);
 }
 function restartRotation() { if (rotationTimer !== undefined) setRotationRunning(true); }
+function adaptivePageOptions(select,value){select.replaceChildren();for(const id of config.rotation.pageIds){const option=document.createElement("option");option.value=id;option.textContent=scenes.find(s=>s.id===id)?.title||id;select.append(option);}select.value=value;}
+function paintAdaptive(){
+ const a=config?.rotation?.adaptive;
+ $("#adaptive-enabled").checked=!!a;$("#adaptive-controls").hidden=!a;if(!a)return;
+ $("#adaptive-zone").value=a.zone;adaptivePageOptions($("#adaptive-fallback"),a.fallback);
+ const root=$("#adaptive-rules");root.replaceChildren();
+ for(const [i,rule] of a.rules.entries()){
+  const div=document.createElement("div");div.className="adaptive-rule";
+  const heading=document.createElement("div");heading.className="adaptive-rule-head";const label=document.createElement("strong");label.textContent=`RULE ${i+1}`;heading.append(label);
+  for(const [delta,glyph] of [[-1,"↑"],[1,"↓"]]){const b=document.createElement("button");b.type="button";b.className="quiet-button";b.textContent=glyph;b.disabled=i+delta<0||i+delta>=a.rules.length;b.setAttribute("aria-label",`Move rule ${i+1} ${delta<0?"earlier":"later"}`);b.addEventListener("click",()=>{const next=structuredClone(a);[next.rules[i],next.rules[i+delta]]=[next.rules[i+delta],next.rules[i]];applyAdaptive(next);});heading.append(b);}
+  const del=document.createElement("button");del.type="button";del.className="quiet-button";del.textContent="×";del.disabled=a.rules.length===1;del.setAttribute("aria-label",`Remove rule ${i+1}`);del.addEventListener("click",()=>{const next=structuredClone(a);next.rules.splice(i,1);applyAdaptive(next);});heading.append(del);div.append(heading);
+  const page=document.createElement("select");page.className="select-input";page.setAttribute("aria-label",`Rule ${i+1} page`);adaptivePageOptions(page,rule.pageId);div.append(page);
+  page.addEventListener("change",()=>changeRule(i,{pageId:page.value}));
+  const mode=document.createElement("select");mode.className="select-input";mode.setAttribute("aria-label",`Rule ${i+1} mode`);
+  for(const [value,text] of [["time","Fixed local time window"],["daylight","Sun above horizon"],["dark","Sun below horizon"]]){const option=document.createElement("option");option.value=value;option.textContent=text;mode.append(option);}mode.value=rule.mode;
+  mode.addEventListener("change",()=>changeRule(i,{mode:mode.value,start:mode.value==="time"?540:0,end:mode.value==="time"?1020:0}));div.append(mode);
+  if(rule.mode==="time"){
+   const times=document.createElement("div");times.className="adaptive-times";
+   for(const [key,text] of [["start","Start"],["end","End"]]){const l=document.createElement("label");l.textContent=text;const input=document.createElement("input");input.type="time";input.className="select-input";input.value=formatMinutes(rule[key]);input.addEventListener("change",()=>{const n=timeMinutes(input.value);if(n===null)return paintAdaptive();changeRule(i,{[key]:n});});l.append(input);times.append(l);}
+   div.append(times);
+  }
+  const days=document.createElement("div");days.className="adaptive-days";
+  for(const [day,name] of ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].entries()){
+   const l=document.createElement("label");const c=document.createElement("input");c.type="checkbox";c.checked=!!(rule.days&(1<<day));c.addEventListener("change",()=>changeRule(i,{days:c.checked?rule.days|(1<<day):rule.days&~(1<<day)}));l.append(c,document.createTextNode(name));days.append(l);
+  }div.append(days);root.append(div);
+ }
+ $("#adaptive-add").disabled=a.rules.length>=8;
+}
+function applyAdaptive(next){
+ if(next&&!validAdaptive(next,config.rotation.pageIds)){announce("Invalid timezone, time window, page, or day selection.");paintAdaptive();return;}
+ if(next)config.rotation.adaptive=next;else delete config.rotation.adaptive;
+ markSettingsChanged();paintAdaptive();restartRotation();
+}
+function changeRule(index,patch){const next=structuredClone(config.rotation.adaptive);next.rules[index]={...next.rules[index],...patch};applyAdaptive(next);}
+async function checkAdaptive(generation,automatic){
+ if(!config.rotation.adaptive||automatic&&(adaptiveBusy||generation!==adaptiveGeneration))return;
+ const schedule=structuredClone(config.rotation.adaptive),pageIds=[...config.rotation.pageIds];
+ if(automatic){adaptiveBusy=true;adaptiveLastCheck=performance.now();}
+ try{
+  const response=await fetch("/api/adaptive-preview",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({schedule,pageIds})});
+  const result=await response.json();if(!response.ok)throw Error(result.error||"Rule evaluation unavailable");
+  if(generation!==adaptiveGeneration||JSON.stringify(config.rotation.adaptive)!==JSON.stringify(schedule)||!config.rotation.pageIds.includes(result.pageId))return;
+  const title=scenes.find(s=>s.id===result.pageId)?.title||result.pageId;
+  let line=`${title} · ${result.rule>=0?"rule "+(result.rule+1):"fallback"} · ${result.daylight==="unknown"?"daylight location unavailable":result.daylight}`;
+  if(automatic&&result.pageId!==activeId){
+   if(canSelectAdaptive(adaptiveLastChange,performance.now(),config.rotation.intervalMinutes)){adaptiveLastChange=performance.now();selectPage(result.pageId,false);line+=" · preview selected";}
+   else line+=" · holding current page until interval";
+  }
+  $("#adaptive-status").textContent=line;
+ }catch(error){if(generation===adaptiveGeneration)$("#adaptive-status").textContent="Rule check failed · holding current page.";}
+ finally{if(automatic&&generation===adaptiveGeneration)adaptiveBusy=false;}
+}
+
 function paintLayout(scene) {
   const slots = $("#layout-slots"); slots.replaceChildren();
   $("#template").value = scene.template || "";
@@ -412,7 +472,7 @@ function addPage(kind) {
 }
 function removePage() {
   if (scenes.length<=1) {announce("Keep at least one page.");return;}
-  photoStates.delete(activeId); scenes=scenes.filter(s=>s.id!==activeId); config.rotation.pageIds=config.rotation.pageIds.filter(id=>id!==activeId); changed(); selectPage(config.rotation.pageIds[0]);
+  photoStates.delete(activeId); scenes=scenes.filter(s=>s.id!==activeId); config.rotation.pageIds=config.rotation.pageIds.filter(id=>id!==activeId); if(config.rotation.adaptive)config.rotation.adaptive=afterPageRemoved(config.rotation.adaptive,config.rotation.pageIds); changed(); selectPage(config.rotation.pageIds[0]);
 }
 function movePage(direction) {
   const ids=config.rotation.pageIds; const index=ids.indexOf(activeId), next=index+direction;
@@ -594,6 +654,7 @@ function syncEditor() {
   paintLayout(scene);
   paintContent(scene);
   paintWidgetStudio(scene);
+  paintAdaptive();
 }
 
 async function requestRender() {
@@ -872,6 +933,11 @@ $("#delete-page").addEventListener("click",()=>{if(workspace)removePage();});
 $("#move-page-up").addEventListener("click",()=>{if(workspace)movePage(-1);});
 $("#move-page-down").addEventListener("click",()=>{if(workspace)movePage(1);});
 $("#template").addEventListener("change",e=>{if(!workspace)return; const scene=activeScene(); scene.template=e.target.value; changed(); paintLayout(scene); requestRender();});
+$("#adaptive-enabled").addEventListener("change",e=>{if(!workspace)return;if(e.target.checked){applyAdaptive({zone:"office",fallback:config.rotation.pageIds[0],rules:[{pageId:activeId,mode:"daylight",days:127,start:0,end:0}]});}else applyAdaptive(undefined);});
+$("#adaptive-zone").addEventListener("change",e=>{const a=config.rotation.adaptive;if(a)applyAdaptive({...a,zone:e.target.value.trim()});});
+$("#adaptive-fallback").addEventListener("change",e=>{const a=config.rotation.adaptive;if(a)applyAdaptive({...a,fallback:e.target.value});});
+$("#adaptive-add").addEventListener("click",()=>{const a=config.rotation.adaptive;if(a&&a.rules.length<8)applyAdaptive({...a,rules:[...a.rules,{pageId:activeId,mode:"time",days:127,start:540,end:1020}]});});
+$("#adaptive-test").addEventListener("click",()=>{if(workspace)checkAdaptive(adaptiveGeneration,false);});
 $("#rotation-enabled").addEventListener("change",e=>{if(!workspace)return; config.rotation.enabled=e.target.checked; markSettingsChanged(); setRotationRunning(config.rotation.enabled);});
 $("#rotation-toggle").addEventListener("click",()=>{if(workspace)setRotationRunning(rotationTimer===undefined);});
 $("#photo-import").addEventListener("click",importPhotos);

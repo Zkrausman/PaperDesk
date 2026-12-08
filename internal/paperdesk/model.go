@@ -76,13 +76,14 @@ type DeviceProfile struct {
 }
 
 type RotationModel struct {
-	Enabled                bool     `json:"enabled"`
-	PageIDs                []string `json:"pageIds"`
-	IntervalMinutes        int      `json:"intervalMinutes"`
-	MinimumIntervalMinutes int      `json:"minimumIntervalMinutes"`
-	FullRefreshOnly        bool     `json:"fullRefreshOnly"`
-	PhysicalUpdatesEnabled bool     `json:"physicalUpdatesEnabled"`
-	Advancement            string   `json:"advancement"`
+	Adaptive               *AdaptiveSchedule `json:"adaptive,omitempty"`
+	Enabled                bool              `json:"enabled"`
+	PageIDs                []string          `json:"pageIds"`
+	IntervalMinutes        int               `json:"intervalMinutes"`
+	MinimumIntervalMinutes int               `json:"minimumIntervalMinutes"`
+	FullRefreshOnly        bool              `json:"fullRefreshOnly"`
+	PhysicalUpdatesEnabled bool              `json:"physicalUpdatesEnabled"`
+	Advancement            string            `json:"advancement"`
 }
 
 type Config struct {
@@ -313,7 +314,7 @@ func ValidateRotation(model RotationModel, scenes []Scene) error {
 		}
 		seen[id] = true
 	}
-	return nil
+	return validateAdaptive(model.Adaptive, model.PageIDs)
 }
 
 // RefreshGate is the future device-side commit boundary. It allows only one

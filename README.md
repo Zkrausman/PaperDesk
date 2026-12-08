@@ -375,3 +375,18 @@ python3 tools/rasterize_samples.py samples/m16/*.svg
 ```
 
 Native specs, migration/reopen and embedded handler tests plus JS composition validation; physical device and desktop/mobile browser interaction still unverified.
+
+## M17 — Adaptive scenes
+
+Under Page Rotation, enable **Adaptive scenes by time / daylight**. Set the timezone to the configured office profile or an explicit IANA zone (e.g. UTC). Pick a fallback page and up to eight ordered rules. Each rule chooses a page, selected weekdays and either a fixed local time window, sun above the apparent horizon, or sun below it; the first match wins. Fixed windows are half-open; overnight windows belong to the weekday on which they start. The same civil rule applies to both occurrences of a repeated DST hour. Daylight uses the existing NOAA approximate solar calculation at the explicitly configured office coordinates, including polar day/night, not cloud cover or exact observed sunrise. Unconfigured/invalid location skips daylight rules and uses the fallback when no fixed rule matches. With the office timezone selected and no office location, fallback is immediate. No new provider request is required.
+
+**Test now** evaluates without changing the displayed page. Enable rotation preview to apply the latest candidate: the browser checks at most once a minute, keeps the currently selected page for at least the saved 5–1440-minute interval using monotonic time, and skips old missed changes rather than replaying them. A failed local evaluation holds the current preview. Manual preview selection resets the interval. Deleting a selected page removes its adaptive references and repairs fallback. Workspace v7 migrates v6 without modifying existing classic rotation. The existing physical firmware cooldown, maintenance and no-overlap policy remains independent. This is an editor preview scheduler, not an unattended publisher to the device feed.
+
+Example schedule with generic 0°/0° test coordinates (not an owner's location) selected and rendered the actual morning custom composition at 08:00 UTC, daylight geometric edition at 12:00, and approximate astronomy at 22:00 on 2026-12-08. See `samples/m17/` and regenerate with:
+
+```sh
+go run ./cmd/export-adaptive-samples
+python3 tools/rasterize_samples.py samples/m17/*.svg
+```
+
+Tests exercise first-match priority, overnight boundaries, DST repeated hour, polar daylight/dark, missing location, invalid rules and stored-document migration; the embedded app handler and monotonic cadence helper are tested offline. Native Windows runtime, browser click-through and physical device acceptance remain pending.
