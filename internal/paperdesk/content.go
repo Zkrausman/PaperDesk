@@ -53,7 +53,7 @@ func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, erro
 		return []byte(svg), "image/svg+xml; charset=utf-8", e
 	}
 	if scene.Kind == "museum" {
-		png, e := RenderMuseum(scene, c.now())
+		png, e := c.renderMuseum(scene, nil)
 		return png, "image/png", e
 	}
 	if scene.Kind == "astronomy" && scene.SkyView == "tonight" {

@@ -23,6 +23,7 @@ type WeatherDay struct {
 	HighC *float64 `json:"highC"`
 	LowC  *float64 `json:"lowC"`
 	Rain  *int     `json:"rainPercent"`
+	Theme string   `json:"theme,omitempty"`
 }
 type WeatherSnapshot struct {
 	Version   int          `json:"version"`
@@ -96,6 +97,9 @@ func ParseWeather(data []byte) (WeatherSnapshot, error) {
 		if day.HighC != nil && day.LowC != nil && *day.HighC < *day.LowC {
 			return w, errors.New("high temperature cannot be below low")
 		}
+		if !weatherThemeKnown(day.Theme) {
+			return w, errors.New("forecast theme must be clear, wind, rain, snow or omitted")
+		}
 		if day.Rain != nil && (*day.Rain < 0 || *day.Rain > 100) {
 			return w, errors.New("rain probability must be 0–100 or null")
 		}
@@ -129,7 +133,7 @@ func (w WeatherSnapshot) Status(now time.Time) WeatherStatus {
 	stale := e != nil || now.Before(w.IssuedAt) || now.Sub(w.IssuedAt) >= WeatherStaleAfter || now.In(loc).Format("2006-01-02") != start.Format("2006-01-02")
 	empty := true
 	for _, day := range w.Days {
-		if day.HighC != nil || day.LowC != nil || day.Rain != nil {
+		if day.HighC != nil || day.LowC != nil || day.Rain != nil || day.Theme != "" {
 			empty = false
 			break
 		}

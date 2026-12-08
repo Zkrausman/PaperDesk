@@ -25,9 +25,10 @@ type MuseumInfo struct {
 	Credit     string `json:"credit"`
 }
 type MuseumSelection struct {
-	Catalog  []MuseumInfo `json:"catalog"`
-	Selected *MuseumInfo  `json:"selected,omitempty"`
-	Fallback bool         `json:"fallback"`
+	Catalog         []MuseumInfo `json:"catalog"`
+	Selected        *MuseumInfo  `json:"selected,omitempty"`
+	Fallback        bool         `json:"fallback"`
+	SelectionReason string       `json:"selectionReason,omitempty"`
 }
 
 func museumInfo(w MuseumWork) (MuseumInfo, error) {
@@ -52,7 +53,10 @@ func museumSelection(selection, collection string, now time.Time, caption, conte
 	if e != nil {
 		return MuseumSelection{}, e
 	}
-	result := MuseumSelection{Catalog: []MuseumInfo{}}
+	return museumSelectionResolved(candidates, "", caption, context)
+}
+func museumSelectionResolved(candidates []MuseumWork, reason string, caption, context bool) (MuseumSelection, error) {
+	result := MuseumSelection{Catalog: []MuseumInfo{}, SelectionReason: reason}
 	for _, w := range museumWorks {
 		if info, e := museumInfo(w); e == nil {
 			result.Catalog = append(result.Catalog, info)
@@ -88,7 +92,12 @@ func (c *LocalContent) museumRoute(mux *http.ServeMux) {
 		if selection == "" {
 			selection = "daily"
 		}
-		result, e := museumSelection(selection, q.Get("collection"), c.now(), q.Get("caption") == "true", q.Get("context") == "true")
+		candidates, reason, e := c.museumDecision(selection, q.Get("collection"), c.now())
+		if e != nil {
+			writeError(w, 422, e.Error())
+			return
+		}
+		result, e := museumSelectionResolved(candidates, reason, q.Get("caption") == "true", q.Get("context") == "true")
 		if e != nil {
 			writeError(w, 422, e.Error())
 			return

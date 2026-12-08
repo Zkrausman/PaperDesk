@@ -7,7 +7,7 @@ import { HEIGHT, WIDTH, quantizeRGBA } from "/quantize.mjs";
 import { pageAtElapsed, photoAtElapsed } from "/rotation.mjs";
 import { calendarStatusText, calendarFrameKey } from "/calendar-status.mjs";
 
-import { dailyFrameKey } from "/daily-frame.mjs";
+import { dailyFrameKey,museumSelectionKey } from "/daily-frame.mjs";
 import { skyStatusText, skyFrameKey } from "/sky-status.mjs";
 import {roles,originalTheme,maxCustomThemes,validateTheme,contrastRatio,effectiveTheme,deleteThemeReference,editorAppearance,themeFile} from "/theme-studio.mjs";
 import { weatherStatusText, weatherFrameKey } from "/weather-status.mjs";
@@ -118,8 +118,8 @@ function customWeatherKey(scene,status){
  const key=weatherFrameKey(customDataScene(scene,"weather"),status);if(!key||scene?.kind!=="custom"||!status?.zone)return key;
  try{return JSON.stringify([key,new Intl.DateTimeFormat("en-CA",{timeZone:status.zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())]);}catch{return key;}
 }
-let museumEpoch=0,museumCatalog=null;
-async function paintMuseum(scene){
+let museumEpoch=0,museumCatalog=null,museumSelectedKey=null,museumWeatherPolling=false;
+async function paintMuseum(scene,refresh=false){
  const version=++museumEpoch;const selection=scene.museumWork,collection=scene.museumCollection||"all";
  $("#museum-work").value=selection;$("#museum-collection").value=collection;$("#museum-collection").disabled=selection!=="daily";
  $("#museum-context").checked=!!scene.museumContext;$("#museum-caption").checked=!!scene.museumCaption;$("#museum-caption").disabled=!!scene.museumContext;
@@ -138,7 +138,9 @@ async function paintMuseum(scene){
   $("#museum-selected-credit").textContent=w?w.credit+" · The Met / public domain (CC0)":"";
   const link=$("#museum-source");link.hidden=!w||!/^https:\/\/www\.metmuseum\.org\/art\/collection\/search\/\d+$/.test(w.source);
   if(!link.hidden)link.href=w.source;else link.removeAttribute("href");
-  $("#museum-status").textContent=result.fallback?"Offline fallback · "+(w?"verified alternate artwork":"no verified art available"):"Verified bundled artwork · offline ready";
+  $("#museum-status").textContent=(result.fallback?"Offline fallback · "+(w?"verified alternate artwork":"no verified art available"):"Verified bundled artwork · offline ready")+(result.selectionReason?" · "+result.selectionReason:"");
+  const key=museumSelectionKey(scene,result),previous=museumSelectedKey;museumSelectedKey=key;
+  if(refresh&&previous!==null&&key!==previous)requestRender();
  }catch(error){if(version===museumEpoch&&activeId===scene.id){$("#museum-selected-title").textContent="Local museum unavailable";for(const id of ["museum-selected-artist","museum-selected-context","museum-selected-credit"])$("#"+id).textContent="";$("#museum-source").hidden=true;$("#museum-status").textContent="Could not verify the local cache.";}}
 }
 function paintContent(scene) {
@@ -184,7 +186,12 @@ async function checkCalendarStatus(){
 setInterval(checkCalendarStatus,60000);
 
 let dailyRefreshKey=null;
-setInterval(()=>{if(!workspace)return;const scene=activeScene(),key=activeDailyKey(scene);if(key!==null && key!==dailyRefreshKey){if(scene.kind==="museum")paintMuseum(scene);requestRender();}},60000);
+setInterval(async()=>{if(!workspace)return;const scene=activeScene(),key=activeDailyKey(scene);
+ if(key!==null&&key!==dailyRefreshKey){if(scene.kind==="museum")paintMuseum(scene);requestRender();}
+ else if(scene?.kind==="museum"&&scene.museumWork==="daily"&&scene.museumCollection==="woodblock"&&!museumWeatherPolling){
+  museumWeatherPolling=true;try{await paintMuseum(scene,true);}finally{museumWeatherPolling=false;}
+ }
+},60000);
 let weatherRefreshKey=null,weatherEpoch=0,weatherPollActive=false;
 function paintWeatherStatus(){ $("#weather-status").textContent=weatherStatusText(library.weather);$("#weather-manual").hidden=library.office?.weatherProvider==="nws"; }
 function activeDailyKey(s){

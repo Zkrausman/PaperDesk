@@ -38,6 +38,10 @@ var museumWorks = []MuseumWork{
 	{"water-pitcher", 437881, "Young Woman with a Water Pitcher", "europe", "Dutch Golden Age", "Oil on canvas", "Window light turns a quiet morning ritual into a study of the domestic interior."},
 	{"oxbow", 10497, "The Oxbow", "america", "American Romantic landscape", "Oil on canvas", "Storm-struck woods overlook farmland; the river's bend divides the landscape."},
 	{"harvesters", 435809, "The Harvesters", "europe", "Netherlandish Renaissance", "Oil on oak", "Harvest labor and midday rest fill a summer landscape from a cycle of the seasons."},
+	{"red-fuji", 55736, "South Wind, Clear Sky", "woodblock", "Edo-period Japan", "Woodblock print", "A dawn-red Mount Fuji rises above tiny trees and patterned clouds."},
+	{"shono-rain", 36967, "Sudden Shower in Shōno", "woodblock", "Edo-period Japan", "Woodblock print", "Bands of slanting rain sweep across travelers and trees on the Tōkaidō road."},
+	{"kanbara-snow", 36937, "Snowy Evening at Kanbara", "woodblock", "Edo-period Japan", "Woodblock print", "Snow softens the slopes and rooftops as small figures travel in the evening."},
+	{"ryogoku-twilight", 45294, "Twilight Moon at Ryōgoku Bridge", "woodblock", "Edo-period Japan", "Woodblock print", "The bridge supports cut across the moonlit river, framing the boats and clouds."},
 }
 
 func MuseumWorks() []MuseumWork { return append([]MuseumWork(nil), museumWorks...) }
@@ -50,7 +54,7 @@ func museumWorkKnown(id string) bool {
 	return false
 }
 func museumCollectionKnown(id string) bool {
-	return id == "" || id == "all" || id == "japan" || id == "europe" || id == "america"
+	return id == "" || id == "all" || id == "japan" || id == "europe" || id == "america" || id == "woodblock"
 }
 func museumCandidates(selection, collection string, now time.Time) ([]MuseumWork, error) {
 	if !museumCollectionKnown(collection) {
@@ -66,7 +70,7 @@ func museumCandidates(selection, collection string, now time.Time) ([]MuseumWork
 	}
 	var group []MuseumWork
 	for _, work := range museumWorks {
-		if collection == "" || collection == "all" || work.Collection == collection {
+		if (collection == "" || collection == "all") && work.Collection != "woodblock" || work.Collection == collection || collection == "woodblock" && work.ID == "ejiri" {
 			group = append(group, work)
 		}
 	}
@@ -91,6 +95,7 @@ type museumRecord struct {
 	Title        string `json:"title"`
 	Artist       string `json:"artistDisplayName"`
 	Date         string `json:"objectDate"`
+	Period       string `json:"period"`
 	PublicDomain bool   `json:"isPublicDomain"`
 	SHA256       string `json:"sha256"`
 	URL          string `json:"objectURL"`
@@ -104,8 +109,11 @@ func museumSource(work MuseumWork) (museumRecord, []byte, error) {
 	if e != nil {
 		return rec, nil, e
 	}
-	if e = json.Unmarshal(meta, &rec); e != nil || rec.ObjectID != work.ObjectID || !rec.PublicDomain || rec.Artist == "" || rec.Date == "" || rec.Title == "" {
+	if e = json.Unmarshal(meta, &rec); e != nil || rec.ObjectID != work.ObjectID || !rec.PublicDomain || rec.Artist == "" || (rec.Date == "" && rec.Period == "") || rec.Title == "" {
 		return rec, nil, errors.New("museum artwork record is not verified")
+	}
+	if rec.Date == "" {
+		rec.Date = rec.Period
 	}
 	data, e := museumAssets.ReadFile(prefix + ".jpg")
 	if e != nil {
@@ -152,6 +160,9 @@ func renderMuseum(s Scene, now time.Time, t *Theme) ([]byte, error) {
 	if e != nil {
 		return nil, e
 	}
+	return renderMuseumResolved(s, candidates, t)
+}
+func renderMuseumResolved(s Scene, candidates []MuseumWork, t *Theme) ([]byte, error) {
 	return renderMuseumCandidates(candidates, func(work MuseumWork, fallback bool) ([]byte, error) { return renderMuseumWork(s, work, t, fallback) }, func() ([]byte, error) { return museumOfflineFrame(t) })
 }
 func renderMuseumCandidates(candidates []MuseumWork, render func(MuseumWork, bool) ([]byte, error), offline func() ([]byte, error)) ([]byte, error) {

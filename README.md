@@ -427,3 +427,38 @@ go run ./cmd/export-museum-samples -curator -out samples/m19
 ### M15–M19 portable host update
 
 From the clean M19 commit: `python3 tools/build_host_release.py --milestone m19 --verify`. This produces two reproducibility-checked host archives and receipt at `.paperdesk/releases/m19/`, independent of the previous M14 outputs. No archive contains actual owner configuration, photos, contact information, calendar files or provider cache. Linux native startup and Windows cross-compilation are distinct; native Windows runner, browser interaction and real display tests remain outstanding. No firmware changes are necessary for these host-only features; the portable firmware host simulation is the source of verified cooldown, cache and refresh behavior.
+
+## Weather in Woodblock — optional museum collection
+
+In **Personal museum**, select **Daily selection (UTC)** and **Weather in Woodblock**. The existing six-work default rotation and original Japanese-print collection are unchanged. The five-print thematic collection reuses the existing Ejiri image and has four additional individually verified Met Open Access images. Any of the ten bundled works may also be pinned individually. The renderer uses the same bounded, digest-verified gallery source and caption/curator compositor; no new runtime network call or separate image cache is required.
+
+| Theme | Work | Official object / API |
+|---|---|---|
+| Clear | Hokusai, *South Wind, Clear Sky* (Red Fuji) | [55736](https://www.metmuseum.org/art/collection/search/55736) · [API](https://collectionapi.metmuseum.org/public/collection/v1/objects/55736) |
+| Wind | Hokusai, *Ejiri in Suruga Province* (existing local asset) | [56988](https://www.metmuseum.org/art/collection/search/56988) · [API](https://collectionapi.metmuseum.org/public/collection/v1/objects/56988) |
+| Rain | Hiroshige, *Sudden Shower in Shōno* | [36967](https://www.metmuseum.org/art/collection/search/36967) · [API](https://collectionapi.metmuseum.org/public/collection/v1/objects/36967) |
+| Snow | Hiroshige, *A Snowy Evening at Kanbara Station* | [36937](https://www.metmuseum.org/art/collection/search/36937) · [API](https://collectionapi.metmuseum.org/public/collection/v1/objects/36937) |
+| Twilight | Hiroshige, *Twilight Moon at Ryōgoku Bridge* | [45294](https://www.metmuseum.org/art/collection/search/45294) · [API](https://collectionapi.metmuseum.org/public/collection/v1/objects/45294) |
+
+**Source receipt (2026-12-08).** The four new API records declared `isPublicDomain: true`, with matching object IDs and official Met image URLs. The [Met Open Access policy](https://www.metmuseum.org/hubs/open-access) makes these specifically identified public-domain images available under CC0. JPEGs and per-object metadata retain their official credits, source URLs, accession numbers and SHA-256; the new images were verified to be distinct from all previously cached images. The Twilight Moon record lacks an object-specific date; its official Edo period is shown instead of inventing a date. All ten source records are included in subsequent portable package licenses.
+
+| Object | Cached JPEG SHA-256 |
+|---|---|
+| 55736 | `925c55c9cfa69b5bd5ca7c38ad031805cc143129d1e5096f40b3aca771a86981` |
+| 36967 | `b01fb0509a37bf4469e2a8c4a0d8110273b8ea14c796fee59ebbe9dd1d7b8a0b` |
+| 36937 | `9d1e4facf00c154de1531d3678dbcbac7ce3cb40c7766bf25ab7816e0e0ee48f` |
+| 45294 | `1a89135d000e69b31fdda2aaf99e611055c6a94b41b0b4bfee4d34f9c3f3024d` |
+
+**Selection policy.** The host uses only the already verified fresh, nonsynthetic weather cache for the current civil date. Optional manual daily forecast field `theme` is one of `clear`, `wind`, `rain`, `snow`, or omitted. The existing NWS parser derives this thematic hint from explicit short-forecast words; day/night hints choose snow, rain, wind, then clear in that order. Ambiguous phrases may remain unknown, and neither precipitation probability nor temperatures are used to invent rain/snow. This is an artistic selection based on a daily forecast, not a claim about current observed weather. For a clear forecast at a matching explicitly configured office location and timezone, approximate evening solar geometry within 45 minutes of sunset selects Twilight Moon. If the weather is missing, stale, synthetic, failed, or has no explicit theme, the normal five-work daily UTC rotation applies. A pinned selection does not depend on weather. A cache fault still uses the existing visibly labeled verified alternative/no-art fallback.
+
+The actual local render-content API and museum details route share the same candidate selection, including physical theme rendering. The browser checks the selected artwork while the collection is active once a minute and refreshes the *editor preview* only when visual identity changes (normal daily rollover also applies); actual device timing remains the independent full-refresh gate. There is no new automatic device publishing or clock widget. No fresh provider data was requested to test the feature; test weather snapshots are temporary fixtures only.
+
+Native contact sheet: [Weather in Woodblock](samples/woodblock/contact-sheet.png). Reproduce the optional sample with:
+
+```sh
+go run ./cmd/export-woodblock-samples -plate
+python3 tools/rasterize_samples.py samples/woodblock/contact-sheet-plate.svg
+go run ./cmd/export-woodblock-samples
+```
+
+Focused Go tests (including embedded editor entry point, fresh/stale selection, native renderer, NWS classification, source and palette validation) and JavaScript tests cover the new behavior. Browser click-through, native Windows runtime, broader race tests and rebuilt portable archives are deferred; existing M19 packages retain their exact previous commit and checksums. No firmware changes or physical device work.

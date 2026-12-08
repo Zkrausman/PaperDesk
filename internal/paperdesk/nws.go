@@ -113,12 +113,13 @@ type nwsValue struct {
 	Value *float64 `json:"value"`
 }
 type nwsPeriod struct {
-	Start       time.Time       `json:"startTime"`
-	End         time.Time       `json:"endTime"`
-	Daytime     *bool           `json:"isDaytime"`
-	Temperature json.RawMessage `json:"temperature"`
-	Unit        string          `json:"temperatureUnit"`
-	Precip      nwsValue        `json:"probabilityOfPrecipitation"`
+	Start         time.Time       `json:"startTime"`
+	End           time.Time       `json:"endTime"`
+	Daytime       *bool           `json:"isDaytime"`
+	Temperature   json.RawMessage `json:"temperature"`
+	Unit          string          `json:"temperatureUnit"`
+	ShortForecast string          `json:"shortForecast"`
+	Precip        nwsValue        `json:"probabilityOfPrecipitation"`
 }
 type nwsForecast struct {
 	Properties struct {
@@ -225,6 +226,10 @@ func (f nwsForecast) snapshot(p OfficeProfile, now time.Time) (WeatherSnapshot, 
 		seen[i][j] = true
 		matched = true
 		d := &w.Days[i]
+		theme := forecastWeatherTheme(period.ShortForecast)
+		if weatherThemeRank(theme) > weatherThemeRank(d.Theme) {
+			d.Theme = theme
+		}
 		if j == 0 {
 			d.HighC = v
 		} else {

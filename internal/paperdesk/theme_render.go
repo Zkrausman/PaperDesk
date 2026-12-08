@@ -276,7 +276,7 @@ func (c *LocalContent) RenderWithTheme(s Scene, photoIndex int, t *Theme) ([]byt
 		return nil, "", errors.New("photo index requires selected photos")
 	}
 	if s.Kind == "museum" {
-		b, e := renderMuseum(s, c.now(), t)
+		b, e := c.renderMuseum(s, t)
 		return b, "image/png", e
 	}
 	s.themeActive = true

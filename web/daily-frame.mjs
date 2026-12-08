@@ -15,3 +15,9 @@ export function dailyFrameKey(scene,now,office) {
   if(scene?.kind!=="generative")return null;
   return JSON.stringify([scene.id,scene.artStyle,scene.accent,scene.artDate||now.toISOString().slice(0,10)]);
 }
+
+// Only visual identity changes require a fresh preview. A changed explanatory
+// weather reason alone is metadata, not another display frame.
+export function museumSelectionKey(scene,result){
+ return JSON.stringify([scene.id,scene.museumWork,scene.museumCollection||"all",!!scene.museumContext,!!scene.museumCaption,result.selected?.id||null,!!result.fallback]);
+}

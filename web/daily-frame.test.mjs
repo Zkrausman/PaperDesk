@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {dailyFrameKey} from "./daily-frame.mjs";
+import {dailyFrameKey,museumSelectionKey} from "./daily-frame.mjs";
 test("daily art changes at UTC midnight, pinned art does not",()=>{
  const s={id:"daily",kind:"generative",artStyle:"woodblock",accent:"#588469"};
  const a=new Date("2026-12-08T00:00:00Z"), b=new Date("2026-12-08T23:59:59Z"), c=new Date("2026-12-09T00:00:00Z");
@@ -36,4 +36,11 @@ test("shared location affects astronomy's day and city, explicit overrides are i
 test("museum curator layout and daily collection are separate native frame inputs",()=>{
  const d=new Date("2026-12-08T12:00:00Z"),s={id:"museum",kind:"museum",museumWork:"daily",museumCaption:true,accent:"#39769B"};
  const key=dailyFrameKey(s,d);assert.notEqual(dailyFrameKey({...s,museumContext:true},d),key);assert.notEqual(dailyFrameKey({...s,museumCollection:"japan"},d),key);
+});
+
+test("woodblock polling keys only visible artwork and fallback",()=>{
+ const scene={id:"museum",museumWork:"daily",museumCollection:"woodblock",museumContext:true};
+ const a={selected:{id:"ejiri"},fallback:false,selectionReason:"wind"};
+ assert.equal(museumSelectionKey(scene,a),museumSelectionKey(scene,{...a,selectionReason:"updated forecast"}));
+ assert.notEqual(museumSelectionKey(scene,a),museumSelectionKey(scene,{...a,selected:{id:"red-fuji"}}));
 });

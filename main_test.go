@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Exercise the production embedded assets and same handler constructed by main,
@@ -148,5 +149,83 @@ func TestPhotoCurationEntryPoint(t *testing.T) {
 	rendered, err := png.Decode(w.Body)
 	if err != nil || rendered.Bounds().Dx() != 800 || rendered.Bounds().Dy() != 480 {
 		t.Fatalf("not native PNG: %v", err)
+	}
+}
+
+func TestWoodblockEditorEntryPoint(t *testing.T) {
+	store, e := paperdesk.OpenWorkspace(filepath.Join(t.TempDir(), "workspace.json"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	content := paperdesk.NewLocalContent(t.TempDir())
+	handler := paperdesk.NewContentHandler(webFiles, store, content)
+	now := time.Now().UTC().Truncate(time.Second)
+	upload := func(at time.Time) {
+		w := paperdesk.WeatherSnapshot{Version: 1, Place: "Forecast fixture", Zone: "UTC", IssuedAt: at, Days: []paperdesk.WeatherDay{{Date: at.Format("2006-01-02"), Theme: "snow"}}}
+		data, e := json.Marshal(w)
+		if e != nil {
+			t.Fatal(e)
+		}
+		req := httptest.NewRequest("POST", "/api/weather", bytes.NewReader(data))
+		req.Header.Set("Content-Type", "application/octet-stream")
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, req)
+		if rr.Code != 200 {
+			t.Fatalf("upload: %d %s", rr.Code, rr.Body)
+		}
+	}
+	selectWork := func() paperdesk.MuseumSelection {
+		req := httptest.NewRequest("GET", "/api/museum?work=daily&collection=woodblock&context=true", nil)
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, req)
+		var selection paperdesk.MuseumSelection
+		if rr.Code != 200 {
+			t.Fatalf("museum: %d %s", rr.Code, rr.Body)
+		}
+		if e := json.Unmarshal(rr.Body.Bytes(), &selection); e != nil {
+			t.Fatal(e)
+		}
+		return selection
+	}
+	render := func(s paperdesk.Scene, theme *paperdesk.Theme) []byte {
+		data, e := json.Marshal(map[string]any{"scene": s, "photoIndex": 0, "theme": theme})
+		if e != nil {
+			t.Fatal(e)
+		}
+		req := httptest.NewRequest("POST", "/api/render-content", bytes.NewReader(data))
+		req.Header.Set("Content-Type", "application/json")
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, req)
+		if rr.Code != 200 || rr.Header().Get("Content-Type") != "image/png" {
+			t.Fatalf("render: %d %s", rr.Code, rr.Body)
+		}
+		return rr.Body.Bytes()
+	}
+	upload(now)
+	result := selectWork()
+	if len(result.Catalog) != 10 || result.Selected == nil || result.Selected.ID != "kanbara-snow" || !strings.Contains(result.SelectionReason, "snow") {
+		t.Fatalf("unexpected fresh result %+v", result)
+	}
+	s := paperdesk.DefaultConfig().Scenes[4]
+	s.MuseumWork = "daily"
+	s.MuseumCollection = "woodblock"
+	s.MuseumContext = true
+	pinned := s
+	pinned.MuseumWork = result.Selected.ID
+	if !bytes.Equal(render(s, nil), render(pinned, nil)) {
+		t.Fatal("cached forecast and native renderer disagree")
+	}
+	th := paperdesk.ThemePresets()[0]
+	if !bytes.Equal(render(s, &th), render(pinned, &th)) {
+		t.Fatal("themed native renderer disagrees")
+	}
+	upload(now.Add(-24 * time.Hour))
+	result = selectWork()
+	if result.Selected == nil || !strings.Contains(result.SelectionReason, "daily rotation") {
+		t.Fatalf("stale fallback %+v", result)
+	}
+	pinned.MuseumWork = result.Selected.ID
+	if !bytes.Equal(render(s, nil), render(pinned, nil)) {
+		t.Fatal("stale metadata and fallback render disagree")
 	}
 }
