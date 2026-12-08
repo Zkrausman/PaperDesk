@@ -3,6 +3,8 @@ import { HEIGHT, WIDTH, quantizeRGBA } from "/quantize.mjs";
 import { pageAtElapsed, photoAtElapsed } from "/rotation.mjs";
 import { calendarStatusText, calendarFrameKey } from "/calendar-status.mjs";
 
+import { weatherStatusText, weatherFrameKey } from "/weather-status.mjs";
+
 const $ = (selector) => document.querySelector(selector);
 const titleInput = $("#page-title");
 const frame = $("#frame");
@@ -25,7 +27,7 @@ let rotationTimer;
 let anchor = 0;
 let anchorIndex = 0;
 let frameReady = false;
-let library = {photos:[],calendar:{available:false}};
+let library = {photos:[],calendar:{available:false},weather:{available:false}};
 let photoIndex=0;
 const photoStates=new Map();
 let importing=false;
@@ -50,9 +52,12 @@ function paintPhotoList(scene) {
  const i=selected.indexOf(photo.id);if(i>=0){for(const [delta,glyph] of [[-1,"↑"],[1,"↓"]]){const b=document.createElement("button");b.type="button";b.textContent=glyph;b.disabled=i+delta<0||i+delta>=selected.length;b.setAttribute("aria-label",`Move photo ${i+1} ${delta<0?"earlier":"later"}`);b.addEventListener("click",()=>{[scene.photoIds[i],scene.photoIds[i+delta]]=[scene.photoIds[i+delta],scene.photoIds[i]];changed();resetPhoto();paintPhotoList(scene);requestRender();});row.append(b);}}list.append(row);});
 }
 function paintContent(scene) {
- const gallery=scene.kind==="gallery";$("#photo-controls").hidden=!gallery;$("#calendar-controls").hidden=gallery;
+ const gallery=scene.kind==="gallery";$("#photo-controls").hidden=!gallery;$("#calendar-controls").hidden=scene.kind!=="agenda";
+ $("#weather-controls").hidden=scene.kind!=="weather";$("#ambient-controls").hidden=scene.kind!=="ambient";
+ if(scene.kind==="weather"){$("#weather-unit").value=scene.weatherUnit;paintWeatherStatus();}
+ if(scene.kind==="ambient")$("#art-style").value=scene.artStyle;
  if(gallery){$("#photo-fit").value=scene.photoFit||"cover";$("#photo-dither").value=scene.photoDither||"ordered";$("#photo-interval").value=scene.photoIntervalMinutes||30;paintPhotoList(scene);paintPhotoPosition();}
- else {$("#use-calendar").checked=!!scene.useCalendar;$("#calendar-date").value=scene.calendarDate||"";paintCalendarStatus();}
+ else if(scene.kind==="agenda") {$("#use-calendar").checked=!!scene.useCalendar;$("#calendar-date").value=scene.calendarDate||"";paintCalendarStatus();}
 }
 let calendarEpoch=0;
 let calendarPollActive=false;
@@ -85,6 +90,35 @@ async function checkCalendarStatus(){
 }
 setInterval(checkCalendarStatus,60000);
 
+let weatherRefreshKey=null,weatherEpoch=0,weatherPollActive=false;
+function paintWeatherStatus(){ $("#weather-status").textContent=weatherStatusText(library.weather); }
+async function importWeather(){
+ if(importing||!workspace)return;
+ const file=$("#weather-file").files[0];
+ if(!file)return announce("Choose a local forecast JSON first.");
+ if(file.size>32768)return announce("Forecast must be at most 32 KiB.");
+ importing=true;$("#weather-import").disabled=true;weatherEpoch++;
+ try{library.weather=await upload("/api/weather",file);announce("Local forecast imported.");}
+ catch(e){announce(e.message);}
+ finally{weatherEpoch++;importing=false;$("#weather-import").disabled=false;$("#weather-file").value="";paintWeatherStatus();requestRender();}
+}
+async function checkWeatherStatus(){
+ if(!workspace||importing||weatherPollActive)return;
+ if(activeScene()?.kind!=="weather")return;
+ weatherPollActive=true;const epoch=weatherEpoch;
+ try{
+ const response=await fetch("/api/weather/status",{cache:"no-store"});
+ if(!response.ok)throw new Error("Forecast status unavailable");
+ const status=await response.json();
+ if(importing||epoch!==weatherEpoch)return;
+ library.weather=status;paintWeatherStatus();
+ const key=weatherFrameKey(activeScene(),status);
+ if(key!==null&&(key!==weatherRefreshKey||!frameReady))requestRender();
+ }catch{if(!importing&&epoch===weatherEpoch)$("#weather-status").textContent="Forecast status unavailable · last preview may be out of date.";}
+ finally{weatherPollActive=false;}
+}
+setInterval(checkWeatherStatus,60000);
+
 function changed() { dirty = true; frameReady = false; $("#save-status").textContent = "Unsaved changes"; }
 function markSettingsChanged() { dirty = true; $("#save-status").textContent = "Unsaved changes"; }
 function setRotationRunning(running) {
@@ -104,7 +138,7 @@ function paintLayout(scene) {
   $("#template").value = scene.template || "";
   $("#template").disabled = scene.kind !== "agenda";
   slots.dataset.layout = scene.template || "original"; slots.dataset.count = String(scene.widgets.length);
-  if (scene.kind !== "agenda") { slots.textContent = "Full-page gallery"; return; }
+  if (scene.kind !== "agenda") { slots.textContent = `Full-page ${scene.kind}`; return; }
   const names = {agenda:"Agenda", calendar:"Calendar", gallery:"Gallery"};
   function move(from,to) {
     if (from === to || from < 0 || to < 0 || from >= scene.widgets.length || to >= scene.widgets.length) return;
@@ -139,7 +173,8 @@ async function saveWorkspace() {
 function addPage(kind) {
   if (scenes.length>=8) { announce("A workspace supports up to eight pages."); return; }
   let n=1; while(scenes.some(s=>s.id===`${kind}-${n}`)) n++;
-  const id=`${kind}-${n}`; const page={id,kind,title:kind==="agenda"?"New dashboard":"New gallery",accent:"#39769B",widgets:kind==="agenda"?["agenda","calendar","gallery"]:["gallery"]};
+  const id=`${kind}-${n}`; const titles={agenda:"New dashboard",gallery:"New gallery",weather:"The week ahead",ambient:"Quiet horizon"}; const page={id,kind,title:titles[kind],accent:"#39769B",widgets:kind==="agenda"?["agenda","calendar","gallery"]:[kind]};
+ if(kind==="weather")page.weatherUnit="C";if(kind==="ambient")page.artStyle="horizon";
   if (kind==="agenda") page.template="classic";
   scenes.push(page); config.rotation.pageIds.push(id); changed(); selectPage(id); paintPages();
 }
@@ -185,7 +220,7 @@ function paintPages() {
     cardTitle.textContent = scene.title;
     const cardMeta = document.createElement("span");
     cardMeta.className = "page-card-meta";
-    cardMeta.textContent = scene.kind === "gallery" ? "Gallery page" : "Agenda page";
+    cardMeta.textContent = ({gallery:"Photo gallery",agenda:"Optional agenda",weather:"Seven-day forecast",ambient:"Ambient art"})[scene.kind];
     copy.append(cardTitle, cardMeta);
     const arrow = document.createElement("span");
     arrow.className = "page-arrow";
@@ -222,6 +257,7 @@ function paintSwatches(scene) {
 
 function paintWidgets(scene) {
   widgetList.replaceChildren();
+  if(scene.kind!=="agenda" && scene.kind!=="gallery"){widgetList.textContent="Full-page design";return;}
   const labels = [
     ["agenda", "Agenda"],
     ["calendar", "Calendar"],
@@ -286,6 +322,7 @@ async function requestRender() {
   $("#preview-feedback").textContent="Rendering local preview…";
   const scene = structuredClone(activeScene());
   agendaRefreshKey=calendarFrameKey(scene,library.calendar,new Date());
+  weatherRefreshKey=weatherFrameKey(scene,library.weather);
   if (!scene || scene.title.trim() === "") {
     $("#preview-feedback").textContent="Add a page title to render this frame.";
     return;
@@ -457,6 +494,11 @@ $("#interval").addEventListener("change", (event) => {
 
 $("#save-workspace").addEventListener("click",saveWorkspace);
 $("#new-agenda").addEventListener("click",()=>{if(workspace)addPage("agenda");});
+$("#new-weather").addEventListener("click",()=>{if(workspace)addPage("weather");});
+$("#new-ambient").addEventListener("click",()=>{if(workspace)addPage("ambient");});
+$("#weather-import").addEventListener("click",importWeather);
+$("#weather-unit").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="weather"){s.weatherUnit=e.target.value;changed();requestRender();}});
+$("#art-style").addEventListener("change",e=>{const s=activeScene();if(s?.kind==="ambient"){s.artStyle=e.target.value;changed();requestRender();}});
 $("#new-gallery").addEventListener("click",()=>{if(workspace)addPage("gallery");});
 $("#delete-page").addEventListener("click",()=>{if(workspace)removePage();});
 $("#move-page-up").addEventListener("click",()=>{if(workspace)movePage(-1);});

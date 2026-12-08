@@ -272,7 +272,7 @@ func TestContentRoutesAndDurability(t *testing.T) {
 	if e = json.Unmarshal(r.Body.Bytes(), &view); r.Code != 200 || e != nil || len(view.Items) != 4 || view.Stale {
 		t.Fatal(view, r.Code, e)
 	}
-	config := DefaultConfig()
+	config := LegacyConfig()
 	gallery := config.Scenes[1]
 	gallery.PhotoIDs = []string{info.ID}
 	gallery.PhotoFit = "cover"
@@ -310,6 +310,7 @@ func TestContentRoutesAndDurability(t *testing.T) {
 	}
 	w := store.Get()
 	w.Scenes = []Scene{agenda, gallery}
+	w.Rotation = config.Rotation
 	if _, e = store.Save(w); e != nil {
 		t.Fatal(e)
 	}

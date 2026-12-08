@@ -1,0 +1,88 @@
+// Export fixed synthetic office previews. Does not read personal files.
+package main
+
+import (
+	"bytes"
+	"flag"
+	"fmt"
+	"os"
+	"paperdesk/internal/paperdesk"
+	"path/filepath"
+	"time"
+)
+
+func main() {
+	out := flag.String("out", "samples/m7", "output directory")
+	flag.Parse()
+	if e := run(*out); e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		os.Exit(1)
+	}
+}
+func write(path string, svg string) error {
+	if old, e := os.ReadFile(path); e == nil {
+		if bytes.Equal(old, []byte(svg)) {
+			fmt.Println(path)
+			return nil
+		}
+		return fmt.Errorf("refusing to overwrite %s", path)
+	} else if !os.IsNotExist(e) {
+		return e
+	}
+	f, e := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+	if e != nil {
+		return e
+	}
+	_, e = f.WriteString(svg)
+	closeErr := f.Close()
+	if e != nil {
+		return e
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	fmt.Println(path)
+	return nil
+}
+func run(out string) error {
+	if e := os.MkdirAll(out, 0755); e != nil {
+		return e
+	}
+	data, e := os.ReadFile("internal/paperdesk/testdata/office-weather.json")
+	if e != nil {
+		return e
+	}
+	w, e := paperdesk.ParseWeather(data)
+	if e != nil {
+		return e
+	}
+	s := paperdesk.DefaultConfig().Scenes
+	for _, v := range []struct {
+		name    string
+		now     time.Time
+		weather *paperdesk.WeatherSnapshot
+	}{{"weather", w.IssuedAt, &w}, {"weather-stale", w.IssuedAt.Add(13 * time.Hour), &w}, {"weather-empty", w.IssuedAt, nil}} {
+		svg, e := paperdesk.RenderWeather(s[0], v.weather, v.now)
+		if e != nil {
+			return e
+		}
+		if e = write(filepath.Join(out, v.name+".svg"), svg); e != nil {
+			return e
+		}
+	}
+	for _, style := range []string{"horizon", "grove"} {
+		a := s[1]
+		a.ArtStyle = style
+		if style == "grove" {
+			a.Title = "Autumn grove"
+		}
+		svg, e := paperdesk.RenderSVG(a)
+		if e != nil {
+			return e
+		}
+		if e = write(filepath.Join(out, style+".svg"), svg); e != nil {
+			return e
+		}
+	}
+	return nil
+}

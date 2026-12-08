@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "place": "Illustration Coast",
+  "zone": "UTC",
+  "issuedAt": "2026-12-08T08:00:00Z",
+  "synthetic": true,
+  "days": [
+    {"date":"2026-12-08","highC":12,"lowC":4,"rainPercent":10},
+    {"date":"2026-12-09","highC":11,"lowC":3,"rainPercent":25},
+    {"date":"2026-12-10","highC":8,"lowC":2,"rainPercent":85},
+    {"date":"2026-12-11","highC":7,"lowC":1,"rainPercent":65},
+    {"date":"2026-12-12","highC":9,"lowC":0,"rainPercent":15},
+    {"date":"2026-12-13","highC":13,"lowC":4,"rainPercent":5},
+    {"date":"2026-12-14","highC":14,"lowC":null,"rainPercent":null}
+  ]
+}

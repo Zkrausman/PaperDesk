@@ -45,6 +45,8 @@ type Scene struct {
 	PhotoIntervalMinutes int      `json:"photoIntervalMinutes,omitempty"`
 	UseCalendar          bool     `json:"useCalendar,omitempty"`
 	CalendarDate         string   `json:"calendarDate,omitempty"`
+	WeatherUnit          string   `json:"weatherUnit,omitempty"`
+	ArtStyle             string   `json:"artStyle,omitempty"`
 }
 
 type DeviceProfile struct {
@@ -82,7 +84,8 @@ func Palette() []Ink {
 	return append([]Ink(nil), inks...)
 }
 
-func DefaultConfig() Config {
+// LegacyConfig retains the original synthetic examples for existing exports.
+func LegacyConfig() Config {
 	return Config{
 		Device: DeviceProfile{
 			Name:                    "Seeed reTerminal E1002",
@@ -119,6 +122,17 @@ func DefaultConfig() Config {
 	}
 }
 
+func DefaultConfig() Config {
+	c := LegacyConfig()
+	c.Scenes = []Scene{
+		{ID: "weather", Kind: "weather", Title: "The week ahead", Accent: blue, Widgets: []string{"weather"}, WeatherUnit: "C"},
+		{ID: "ambient", Kind: "ambient", Title: "Quiet horizon", Accent: green, Widgets: []string{"ambient"}, ArtStyle: "horizon"},
+	}
+	c.Rotation.PageIDs = []string{"weather", "ambient"}
+	c.Rotation.IntervalMinutes = 60
+	return c
+}
+
 func ValidateScene(scene Scene) error {
 	if scene.ID == "" || len(scene.ID) > 48 {
 		return errors.New("page id must contain 1–48 characters")
@@ -128,10 +142,10 @@ func ValidateScene(scene Scene) error {
 			return errors.New("page id must use lowercase letters, numbers or hyphens")
 		}
 	}
-	if scene.Kind != "agenda" && scene.Kind != "gallery" {
-		return errors.New("kind must be agenda or gallery")
+	if scene.Kind != "agenda" && scene.Kind != "gallery" && scene.Kind != "weather" && scene.Kind != "ambient" {
+		return errors.New("unsupported page kind")
 	}
-	if (scene.ID == "agenda" || scene.ID == "gallery") && scene.Kind != scene.ID {
+	if (scene.ID == "agenda" || scene.ID == "gallery" || scene.ID == "weather" || scene.ID == "ambient") && scene.Kind != scene.ID {
 		return errors.New("kind must match the selected page id")
 	}
 	if scene.Template != "" {
@@ -166,7 +180,7 @@ func ValidateScene(scene Scene) error {
 	}
 	seen := make(map[string]bool, len(scene.Widgets))
 	for _, widget := range scene.Widgets {
-		if widget != "agenda" && widget != "calendar" && widget != "gallery" {
+		if widget != "agenda" && widget != "calendar" && widget != "gallery" && !(scene.Kind == "weather" && widget == "weather") && !(scene.Kind == "ambient" && widget == "ambient") {
 			return fmt.Errorf("unsupported widget %q", widget)
 		}
 		if seen[widget] {
@@ -176,6 +190,23 @@ func ValidateScene(scene Scene) error {
 	}
 	if scene.Kind == "gallery" && (len(scene.Widgets) != 1 || !seen["gallery"]) {
 		return errors.New("gallery page must contain only the gallery widget")
+	}
+	if (scene.Kind == "weather" || scene.Kind == "ambient") && (len(scene.Widgets) != 1 || !seen[scene.Kind]) {
+		return errors.New("office page must contain only its matching widget")
+	}
+	if scene.Kind == "weather" {
+		if scene.WeatherUnit != "C" && scene.WeatherUnit != "F" {
+			return errors.New("weather unit must be C or F")
+		}
+	} else if scene.WeatherUnit != "" {
+		return errors.New("weather settings require a weather page")
+	}
+	if scene.Kind == "ambient" {
+		if scene.ArtStyle != "horizon" && scene.ArtStyle != "grove" {
+			return errors.New("unknown ambient art style")
+		}
+	} else if scene.ArtStyle != "" {
+		return errors.New("art style requires an ambient page")
 	}
 	if len(scene.PhotoIDs) > MaxPhotos {
 		return errors.New("gallery supports up to 32 photos")

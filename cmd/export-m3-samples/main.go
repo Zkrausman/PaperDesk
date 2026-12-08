@@ -41,7 +41,7 @@ func run(out, fixture string) error {
 	if err != nil {
 		return err
 	}
-	gallery := paperdesk.DefaultConfig().Scenes[1]
+	gallery := paperdesk.LegacyConfig().Scenes[1]
 	gallery.PhotoIDs = []string{photo.ID}
 	gallery.PhotoIntervalMinutes = 30
 	gallery.PhotoFit = "cover"
@@ -72,7 +72,7 @@ func run(out, fixture string) error {
 	if err != nil {
 		return err
 	}
-	agenda := paperdesk.DefaultConfig().Scenes[0]
+	agenda := paperdesk.LegacyConfig().Scenes[0]
 	agenda.Title = "A winter studio day"
 	agenda.Accent = "#39769B"
 	agenda.Template = "mirror"

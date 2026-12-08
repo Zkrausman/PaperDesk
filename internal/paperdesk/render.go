@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -20,6 +21,12 @@ func RenderSVG(scene Scene) (string, error) { return RenderSVGWithAgenda(scene, 
 func RenderSVGWithAgenda(scene Scene, agenda *AgendaView) (string, error) {
 	if err := ValidateScene(scene); err != nil {
 		return "", err
+	}
+	if scene.Kind == "weather" {
+		return RenderWeather(scene, nil, time.Time{})
+	}
+	if scene.Kind == "ambient" {
+		return renderAmbient(scene)
 	}
 	if scene.UseCalendar && agenda == nil {
 		return "", fmt.Errorf("import a local calendar before rendering this page")

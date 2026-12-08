@@ -19,7 +19,7 @@ func TestWorkspaceRoundTripConflictAndRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := s.Get()
+	w := legacyWorkspace()
 	w.Scenes[0].Title = "My desk"
 	w.Scenes[0].Template = "mirror"
 	w.Scenes[0].Widgets = []string{"calendar", "agenda", "gallery"}
@@ -60,7 +60,7 @@ func TestWorkspaceRoundTripConflictAndRestart(t *testing.T) {
 	}
 }
 func TestWorkspaceMigrationAndBounds(t *testing.T) {
-	w := DefaultWorkspace()
+	w := legacyWorkspace()
 	w.Version = 1
 	w.Revision = 3
 	w.Scenes[0].Title = "Legacy"
@@ -163,7 +163,7 @@ func TestLayoutSlotsAndWidgetOrder(t *testing.T) {
 	if _, err := LayoutSlots("bogus", 2); err == nil {
 		t.Fatal("unknown template")
 	}
-	a := DefaultConfig().Scenes[0]
+	a := LegacyConfig().Scenes[0]
 	a.Template = "mirror"
 	a.Widgets = []string{"gallery", "calendar", "agenda"}
 	first, err := RenderSVG(a)
@@ -178,7 +178,7 @@ func TestLayoutSlotsAndWidgetOrder(t *testing.T) {
 }
 
 func TestVersionTwoMigrationPreservesM2(t *testing.T) {
-	w := DefaultWorkspace()
+	w := legacyWorkspace()
 	w.Version = 2
 	w.Revision = 15
 	w.Scenes[0].Template = "mirror"
@@ -194,4 +194,9 @@ func TestVersionTwoMigrationPreservesM2(t *testing.T) {
 	if e != nil || migrated.Version != WorkspaceVersion || migrated.Revision != 15 || migrated.Scenes[0].Template != "mirror" || migrated.Scenes[0].Widgets[0] != "gallery" || !migrated.Rotation.Enabled || migrated.Rotation.IntervalMinutes != 19 || migrated.Rotation.PageIDs[0] != "gallery" || migrated.Scenes[0].UseCalendar || len(migrated.Scenes[1].PhotoIDs) != 0 {
 		t.Fatalf("unexpected migration: %+v %v", migrated, e)
 	}
+}
+
+func legacyWorkspace() Workspace {
+	c := LegacyConfig()
+	return Workspace{WorkspaceVersion, 0, c.Scenes, c.Rotation}
 }

@@ -17,7 +17,7 @@ func main() {
 	if err := os.MkdirAll(*outDir, 0o755); err != nil {
 		fatal(err)
 	}
-	scenes := paperdesk.DefaultConfig().Scenes
+	scenes := paperdesk.LegacyConfig().Scenes
 	if *m2 {
 		base := scenes[0]
 		mirror := base

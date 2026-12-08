@@ -11,11 +11,12 @@ import (
 type LocalContent struct {
 	Photos   *PhotoLibrary
 	Calendar *CalendarStore
+	Weather  *WeatherStore
 	now      func() time.Time
 }
 
 func NewLocalContent(root string) *LocalContent {
-	return &LocalContent{NewPhotoLibrary(filepath.Join(root, "photos")), NewCalendarStore(filepath.Join(root, "calendar.json")), time.Now}
+	return &LocalContent{NewPhotoLibrary(filepath.Join(root, "photos")), NewCalendarStore(filepath.Join(root, "calendar.json")), NewWeatherStore(filepath.Join(root, "weather.json")), time.Now}
 }
 func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, error) {
 	if err := ValidateScene(scene); err != nil {
@@ -30,6 +31,14 @@ func (c *LocalContent) Render(scene Scene, photoIndex int) ([]byte, string, erro
 	}
 	if photoIndex != 0 {
 		return nil, "", errors.New("photo index requires selected photos")
+	}
+	if scene.Kind == "weather" {
+		w, e := c.Weather.Snapshot()
+		if e != nil {
+			return nil, "", e
+		}
+		svg, e := RenderWeather(scene, w, c.now())
+		return []byte(svg), "image/svg+xml; charset=utf-8", e
 	}
 	var view *AgendaView
 	if scene.UseCalendar {
@@ -54,10 +63,37 @@ func (c *LocalContent) routes(mux *http.ServeMux) {
 			writeError(w, 500, e.Error())
 			return
 		}
+		weather, e := c.Weather.Status(c.now())
+		if e != nil {
+			writeError(w, 500, "forecast unavailable")
+			return
+		}
 		writeJSON(w, 200, struct {
 			Photos   []PhotoInfo    `json:"photos"`
 			Calendar CalendarStatus `json:"calendar"`
-		}{photos, calendar})
+			Weather  WeatherStatus  `json:"weather"`
+		}{photos, calendar, weather})
+	})
+	mux.HandleFunc("GET /api/weather/status", func(w http.ResponseWriter, _ *http.Request) {
+		status, e := c.Weather.Status(c.now())
+		if e != nil {
+			writeError(w, 500, "forecast unavailable")
+			return
+		}
+		writeJSON(w, 200, status)
+	})
+	mux.HandleFunc("POST /api/weather", func(w http.ResponseWriter, r *http.Request) {
+		data, e := readUpload(w, r, MaxWeatherBytes)
+		if e != nil {
+			writeError(w, 400, e.Error())
+			return
+		}
+		status, e := c.Weather.Import(data, c.now())
+		if e != nil {
+			writeError(w, 422, e.Error())
+			return
+		}
+		writeJSON(w, 200, status)
 	})
 	mux.HandleFunc("GET /api/photos/{id}/thumbnail", func(w http.ResponseWriter, r *http.Request) {
 		data, e := c.Photos.Thumbnail(r.PathValue("id"))

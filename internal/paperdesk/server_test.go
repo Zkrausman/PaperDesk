@@ -30,7 +30,7 @@ func postJSON(handler http.Handler, path string, body []byte) *httptest.Response
 
 func TestRenderAPIProducesExactSizeSafeSVG(t *testing.T) {
 	handler := testHandler()
-	scene := DefaultConfig().Scenes[0]
+	scene := LegacyConfig().Scenes[0]
 	encoded, err := json.Marshal(scene)
 	if err != nil {
 		t.Fatal(err)
@@ -67,7 +67,7 @@ func TestEverySampleFrameUsesOnlyTheSixPaletteInks(t *testing.T) {
 		allowed[strings.ToUpper(ink.Hex)] = true
 	}
 	colorLiteral := regexp.MustCompile(`(?i)#[0-9a-f]{6}`)
-	for _, scene := range DefaultConfig().Scenes {
+	for _, scene := range append(LegacyConfig().Scenes, DefaultConfig().Scenes...) {
 		t.Run(scene.ID, func(t *testing.T) {
 			svg, err := RenderSVG(scene)
 			if err != nil {
@@ -113,7 +113,7 @@ func TestConfigRouteReportsLocalPreviewOnly(t *testing.T) {
 	if cfg.Device.Width != 800 || cfg.Device.Height != 480 || cfg.Device.PartialRefreshSupported || cfg.Device.PhysicalDeviceConnected {
 		t.Fatalf("device preview profile = %#v", cfg.Device)
 	}
-	if cfg.Rotation.IntervalMinutes != 30 || cfg.Rotation.PhysicalUpdatesEnabled || strings.Contains(cfg.Rotation.Advancement, "clock timer") {
+	if cfg.Rotation.IntervalMinutes != 60 || cfg.Rotation.PhysicalUpdatesEnabled || strings.Contains(cfg.Rotation.Advancement, "clock timer") {
 		t.Fatalf("rotation model = %#v", cfg.Rotation)
 	}
 }
@@ -130,7 +130,7 @@ func TestRenderAPIRejectsBadAndOversizedInput(t *testing.T) {
 			t.Errorf("bad input status = %d, want 400; body=%s", response.Code, response.Body.String())
 		}
 	}
-	badScene := DefaultConfig().Scenes[0]
+	badScene := LegacyConfig().Scenes[0]
 	badScene.Accent = "#ABCDEF"
 	encoded, _ := json.Marshal(badScene)
 	response := postJSON(handler, "/api/render", encoded)
@@ -148,7 +148,7 @@ func TestRenderAPIRequiresJSONAndEscapesPageTitle(t *testing.T) {
 		t.Fatalf("missing content type status = %d", response.Code)
 	}
 
-	scene := DefaultConfig().Scenes[0]
+	scene := LegacyConfig().Scenes[0]
 	scene.Title = `<svg onload="alert(1)">`
 	encoded, _ := json.Marshal(scene)
 	response = postJSON(handler, "/api/render", encoded)

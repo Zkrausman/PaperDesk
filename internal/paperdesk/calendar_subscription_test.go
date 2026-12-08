@@ -385,7 +385,7 @@ func TestSubscriptionPeriodicLoopAndPrivacyRoutes(t *testing.T) {
 	if st := subStatus(t, s, now); st.Revision != 2 || st.Stale {
 		t.Fatal(st)
 	}
-	scene := DefaultConfig().Scenes[0]
+	scene := LegacyConfig().Scenes[0]
 	scene.UseCalendar = true
 	scene.CalendarDate = "2026-12-08"
 	scene.Template = "mirror"

@@ -47,7 +47,7 @@ func run(out string) error {
 		return err
 	}
 	defer store.CloseSubscription()
-	scene := paperdesk.DefaultConfig().Scenes[0]
+	scene := paperdesk.LegacyConfig().Scenes[0]
 	scene.Title = "A changing studio day"
 	scene.Accent = "#39769B"
 	scene.Template = "mirror"

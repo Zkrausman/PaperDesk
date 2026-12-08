@@ -25,7 +25,7 @@ func TestDeviceProfileMatchesE1002PreviewBounds(t *testing.T) {
 }
 
 func TestValidateSceneRejectsInvalidOrOversizedInputs(t *testing.T) {
-	valid := DefaultConfig().Scenes[0]
+	valid := LegacyConfig().Scenes[0]
 	tests := []struct {
 		name string
 		edit func(*Scene)
@@ -55,7 +55,7 @@ func TestValidateSceneRejectsInvalidOrOversizedInputs(t *testing.T) {
 }
 
 func TestValidateRotationEnforcesSafeFullRefreshSchedule(t *testing.T) {
-	cfg := DefaultConfig()
+	cfg := LegacyConfig()
 	if err := ValidateRotation(cfg.Rotation, cfg.Scenes); err != nil {
 		t.Fatalf("default rotation: %v", err)
 	}

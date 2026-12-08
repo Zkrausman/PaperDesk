@@ -1,6 +1,6 @@
 # PaperDesk
 
-PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. It makes no cloud requests and M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files. M4 adds a checksummed device frame format, an isolated read-only LAN feed, and compiled ESP32-S3 firmware with host-tested cache, retry and refresh policy. M5 adds conservative daily maintenance refresh and an explicit all-white storage-clear workflow. M6 adds a periodically verified, read-only subscription to one explicitly selected local ICS file.
+PaperDesk is a local-first browser editor and e-paper frame emulator for the Seeed reTerminal E1002. M1 includes two editable sample pages, synthetic agenda/calendar content, a vector-art gallery, an 800×480 six-ink renderer, a manual page-rotation preview, PNG export, and a setup simulator. It makes no cloud requests and M2 adds persistent workspaces, page creation and ordering, configurable layout templates, draggable widget placement, and an opt-in scheduled preview. M3 adds local JPEG/PNG gallery imports and read-only snapshots from explicitly chosen ICS files. M4 adds a checksummed device frame format, an isolated read-only LAN feed, and compiled ESP32-S3 firmware with host-tested cache, retry and refresh policy. M5 adds conservative daily maintenance refresh and an explicit all-white storage-clear workflow. M6 adds a periodically verified, read-only subscription to one explicitly selected local ICS file. M7 changes fresh workspaces to office-first weather and ambient art; the calendar is optional.
 
 ## Run locally
 
@@ -24,7 +24,7 @@ The app listens on loopback by default. `go run . -addr 127.0.0.1:8081` selects 
 ## What the emulator does
 
 - The SVG frame is generated locally, then PNG export rasterizes it to exactly 800×480 and maps every output pixel to one of six palette colors. The palette values are preview inks; physical pigment calibration still needs hardware.
-- The default agenda, calendar, and postcards are synthetic. Imported local files are optional; PaperDesk never reads a live calendar or account.
+- Fresh office workspaces contain weather (initially unavailable) and original ambient art. Optional agenda, calendar, and postcard examples are synthetic. Imported local files are optional; PaperDesk never reads a live calendar or account.
 - `Next page` advances the rotation manually. Enable rotation preview to advance automatically in the open browser, using elapsed monotonic time. It starts from the selected page and skips missed slots; manual selection resets the interval. A five-minute minimum and 24-hour maximum apply. There is no clock widget or background page scheduler; device refresh scheduling is separate.
 - The setup simulator validates a local profile and scene, then explicitly skips USB communication and firmware flashing. There is no physical device connection in M1–M5 verification.
 - The refresh model is full-screen only. A single refresh runs at a time; requests received while it is busy coalesce to one latest-frame request. M4 includes a firmware adapter and host-simulated refresh policy. M5 refreshes the last verified frame at a 24-hour elapsed maintenance boundary, even offline, while respecting cooldown and fault handling. Actual panel behavior remains unverified.
@@ -34,7 +34,7 @@ The app listens on loopback by default. `go run . -addr 127.0.0.1:8081` selects 
 - Add or remove up to eight dashboard/gallery pages. The page list is the rotation order; move the selected page earlier or later. Keep at least one page.
 - The original M1 layout preserves its fixed widget positions. Feature left, Feature right and Equal columns assign visible widgets to non-overlapping positions. Drag the widget slots or use their move buttons to change order; focus and side slots adapt card content for readability. Galleries retain the full-page postcard template until photos are selected.
 - Click **Save** to write the current document. Unsaved edits stay in memory, and leaving with unsaved changes prompts a browser confirmation. Rotation enablement, interval, ordering, titles, colors and placement persist on save.
-- Local workspace path defaults to `.paperdesk/workspace.json` (ignored by Git). To choose another file: `go run . -workspace /path/to/workspace.json`. Run one server per workspace file. The document has a version and revision; obsolete version 1 documents migrate through version 2 to version 3 on load, preserving original layouts and defaulting timed rotation to disabled. Version 2 documents migrate to version 3 with local content disabled until explicitly selected. Invalid or unknown versions fail startup without overwriting the file. Existing valid files are replaced atomically using a same-directory temporary file, file sync, rename and directory sync. Stale browser saves in the same server instance return a conflict rather than overwriting a newer edit; reload before saving again. No account, network services, or imported personal data are required.
+- Local workspace path defaults to `.paperdesk/workspace.json` (ignored by Git). To choose another file: `go run . -workspace /path/to/workspace.json`. Run one server per workspace file. The document has a version and revision; obsolete version 1 documents migrate through version 2 to version 3 on load, preserving original layouts and defaulting timed rotation to disabled. Version 2 documents migrate to version 3 with local content disabled until explicitly selected. Version 3 migrates to version 4 without changing saved pages, settings, or rotation. Invalid or unknown versions fail startup without overwriting the file. Existing valid files are replaced atomically using a same-directory temporary file, file sync, rename and directory sync. Stale browser saves in the same server instance return a conflict rather than overwriting a newer edit; reload before saving again. No account, network services, or imported personal data are required.
 - Setup opens the simulator against the active editable scene, including unsaved local templates. Flashing remains skipped.
 
 ## M3 local content
@@ -73,6 +73,24 @@ go run . -calendar-ics /path/to/selected.ics -calendar-zone America/New_York -ca
 - Only generic error codes and calendar metadata are sent through the status endpoint; no source path, source key, raw file or error detail is logged or exposed there. Agenda/render endpoints expose intended event titles/times on loopback, as before. Keep one server per data directory, and protect both the source file and its cache. No external provider, URL fetching, credentials or account access are involved. Automatic provider sync requires your choice of calendar provider and separate explicit authorization.
 
 The subscription does not publish to the device feed or refresh a physical panel automatically. The existing manual frame export/feed workflow remains unchanged. Other operating systems retain manual imports; the bounded subscription reader is presently Linux-only.
+
+## M7 office-first weather and ambient art
+
+Fresh workspaces contain **The week ahead** and **Quiet horizon**, with a 60-minute opt-in browser rotation. Existing saved workspaces retain their pages: add Weather or Ambient art and remove/reorder any unwanted pages, then Save. The optional agenda and photo gallery remain available. Ambient art has two original procedural styles; no runtime downloads.
+
+### Local forecast
+
+1. On a weather page, select a local JSON file (at most 32 KiB), then **Import forecast**. Choose Celsius or Fahrenheit per page; Save persists page settings. No provider or location is assigned by default.
+2. For the provider-neutral v1 schema, see [synthetic forecast fixture](internal/paperdesk/testdata/office-weather.json). Required fields: version 1, explicit display place (1–32 characters), IANA timezone, RFC3339 issue timestamp; use `synthetic: true` for demos. Supply zero to seven consecutive daily entries beginning on the issue date in the given timezone. Each contains its civil date, nullable Celsius high/low (−100 to 70) and nullable integer rain probability (0–100). Omitted or null values have unknown markers, not zero; rain probability does not imply a particular weather condition.
+3. The validated snapshot is copied read-only into private `weather.json`; malformed or oversized imports do not replace it. It is stale when the issue timestamp is in the future, 12 hours or older, or from an earlier calendar day in the specified zone. The frame remains explicitly dated, not represented as current. Empty and absent snapshots are labeled; the browser polls the local status each minute when showing weather.
+4. A future public forecast adapter can emit the same schema after the owner chooses location, timezone and provider and approves the outbound request. M7 makes no live weather calls, guesses no location, and requests no credentials. A local file import is a snapshot, not a live subscription. The editor does not automatically publish frames to a physical device.
+
+Actual six-ink samples: [forecast](samples/m7/weather.png), [stale](samples/m7/weather-stale.png), [no data](samples/m7/weather-empty.png), [quiet horizon](samples/m7/horizon.png), [autumn grove](samples/m7/grove.png). Generate with:
+
+```sh
+go run ./cmd/export-office-samples
+python3 tools/rasterize_samples.py samples/m7/*.svg
+```
 
 ## E1002 notes
 

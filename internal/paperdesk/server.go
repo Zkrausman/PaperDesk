@@ -100,7 +100,7 @@ func handleSetupSimulation(w http.ResponseWriter, r *http.Request, content *Loca
 	}
 	cfg := DefaultConfig()
 	found := false
-	for _, scene := range cfg.Scenes {
+	for _, scene := range append(cfg.Scenes, LegacyConfig().Scenes...) {
 		if req.SceneID == scene.ID {
 			found = true
 			break

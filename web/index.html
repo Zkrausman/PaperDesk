@@ -30,7 +30,7 @@
           <section class="pages-section" aria-labelledby="pages-label">
             <div class="section-label" id="pages-label">PAGES <span id="page-count">02</span></div>
             <div class="page-list" id="page-list"></div>
-            <div class="m2-actions"><button class="quiet-button" id="new-agenda">+ Dashboard</button><button class="quiet-button" id="new-gallery">+ Gallery</button></div>
+            <div class="m2-actions"><button class="quiet-button" id="new-weather">+ Weather</button><button class="quiet-button" id="new-ambient">+ Ambient art</button><button class="quiet-button" id="new-gallery">+ Photo gallery</button><button class="quiet-button" id="new-agenda">+ Optional agenda</button></div>
           </section>
 
           <section class="edit-section" aria-labelledby="edit-label">
@@ -65,6 +65,20 @@
               <input id="photo-interval" type="number" min="5" max="1440" value="30" class="select-input">
               <div class="m2-actions"><button class="quiet-button" id="photo-next">Next photo</button><span id="photo-position"></span></div>
             </div>
+            <div id="weather-controls" hidden>
+              <label class="field-label interval-label" for="weather-file">Local forecast JSON (32 KiB max)</label>
+              <input id="weather-file" type="file" accept=".json,application/json">
+              <button class="quiet-button" id="weather-import">Import forecast</button>
+              <label class="field-label interval-label" for="weather-unit">Temperature</label>
+              <select id="weather-unit" class="select-input"><option value="C">Celsius</option><option value="F">Fahrenheit</option></select>
+              <p class="rotation-note" id="weather-status" aria-live="polite"></p>
+              <p class="rotation-note">No location guessed or forecast service connected. Import an explicit local file.</p>
+            </div>
+            <div id="ambient-controls" hidden>
+              <label class="field-label interval-label" for="art-style">Original artwork</label>
+              <select id="art-style" class="select-input"><option value="horizon">Quiet horizon</option><option value="grove">Autumn grove</option></select>
+              <p class="rotation-note">Procedural six-ink artwork · no network needed.</p>
+            </div>
             <div id="calendar-controls" hidden>
               <div id="calendar-manual">
               <label class="field-label interval-label" for="calendar-file">Import read-only ICS</label>
@@ -86,7 +100,7 @@
               <span class="rotation-icon" aria-hidden="true">↻</span>
             </div>
             <label for="interval" class="field-label interval-label">Preview interval (minutes)</label>
-            <input id="interval" class="select-input" type="number" min="5" max="1440" step="1" value="30" aria-label="Rotation interval in minutes">
+            <input id="interval" class="select-input" type="number" min="5" max="1440" step="1" value="60" aria-label="Rotation interval in minutes">
             <div class="m2-actions"><button class="quiet-button" id="move-page-up">↑ Earlier</button><button class="quiet-button" id="move-page-down">↓ Later</button></div>
             <div class="m2-actions"><label><input type="checkbox" id="rotation-enabled"> Enable rotation preview</label><button class="quiet-button" id="rotation-toggle">Start</button></div>
             <div class="rotation-foot"><span class="safe-mark">✓</span> Full refresh only · ≥5 min floor</div>
@@ -99,7 +113,7 @@
           <div class="preview-header">
             <div>
               <div class="eyebrow">CANVAS PREVIEW <span class="live-pill"><span></span> LIVE</span></div>
-              <h2 id="preview-title">A calmer Monday</h2>
+              <h2 id="preview-title">The week ahead</h2>
             </div>
             <div class="preview-actions">
               <button class="quiet-button" id="advance" type="button" title="Advance the schedule preview manually">Next page <span aria-hidden="true">→</span></button>
