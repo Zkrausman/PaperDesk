@@ -232,3 +232,23 @@ button:disabled, select:disabled { opacity:.5; cursor:not-allowed; }
 :root[data-editor-theme="dark"] .app-footer {background:var(--panel);border-color:var(--line);}
 @media(max-width:800px){.theme-studio{padding:18px}.theme-studio-grid{grid-template-columns:1fr;gap:14px}.theme-studio-heading h1{font-size:28px}.theme-preview-panel{order:-1}.theme-studio-heading{align-items:start}}
 @media(max-width:650px){.topbar{height:auto;min-height:66px;flex-wrap:wrap;padding:10px 15px;gap:7px}.topbar-actions{gap:4px}.topbar-actions .top-button{font-size:10px;padding:7px 8px}.theme-preview-header h2{font-size:20px}.theme-studio-controls,.theme-preview-panel{padding:12px}.theme-studio-heading p{font-size:11px}}
+
+/* M15 virtual E1002: independent from the live editor preview. */
+.virtual-lab{border-top:1px solid var(--line);margin-top:15px;padding-top:16px}
+.virtual-lab-head{display:flex;justify-content:space-between;align-items:start;gap:10px;margin-bottom:13px}
+.virtual-lab-head h3{font:500 26px Georgia,serif;margin:4px 0}
+.virtual-lab-head p{font-size:12px;color:var(--muted);margin:0;max-width:50ch}
+#virtual-state{border:1px solid var(--line);border-radius:7px;padding:8px 10px;max-width:160px;text-align:center;font-size:11px;color:var(--green)}
+.virtual-grid{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr;gap:14px}
+.virtual-screen{aspect-ratio:5/3;background:#f7f5ef;color:#20201e;border:8px solid #252725;border-radius:8px;display:grid;place-items:center;overflow:hidden}
+.virtual-screen img{width:100%;height:100%;object-fit:contain;display:block}
+#virtual-blank{font-size:12px}
+.virtual-telemetry{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;gap:5px;font-size:11px}
+.virtual-telemetry div{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.virtual-telemetry span{color:var(--muted)}.virtual-telemetry b{text-align:right;overflow-wrap:anywhere}
+#virtual-battery-meter{width:100%;height:8px;accent-color:var(--green)}
+.virtual-actions{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.virtual-log{max-height:150px;overflow:auto;padding:8px 0 8px 0!important;list-style:none;margin:0}
+.virtual-log li{display:flex;gap:12px;align-items:baseline;border-bottom:1px solid var(--line);padding:5px 0;font-size:11px}
+.virtual-log li time{flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
+@media(max-width:650px){.virtual-grid{grid-template-columns:1fr}.virtual-lab-head{flex-direction:column}.virtual-lab-head h3{font-size:22px}}

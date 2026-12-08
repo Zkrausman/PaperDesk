@@ -1,3 +1,4 @@
+import { VirtualDevice } from "/virtual-device.mjs";
 import { HEIGHT, WIDTH, quantizeRGBA } from "/quantize.mjs";
 
 import { pageAtElapsed, photoAtElapsed } from "/rotation.mjs";
@@ -30,6 +31,9 @@ let rotationTimer;
 let anchor = 0;
 let anchorIndex = 0;
 let frameReady = false;
+let virtualDevice = new VirtualDevice();
+let virtualOffering = false;
+const virtualURLs=new Set();
 let library = {photos:[],calendar:{available:false},weather:{available:false},office:{version:1,configured:false,weatherProvider:"manual"},skySettings:{version:1,enabled:false,observation:"21:00"},skyStatus:{}};
 let photoIndex=0;
 const photoStates=new Map();
@@ -636,11 +640,59 @@ async function runSetupSimulator() {
       list.append(item);
     }
     simPanel.hidden = false;
+    paintVirtual();
     simPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
   } catch (error) {
     announce(error.message);
   }
 }
+
+function virtualTime(seconds) {
+ const n=Math.max(0,Math.floor(seconds));return `${Math.floor(n/3600)}h ${String(Math.floor(n%3600/60)).padStart(2,"0")}m ${String(n%60).padStart(2,"0")}s`;
+}
+function paintVirtual(){
+ const d=virtualDevice;
+ $("#virtual-state").textContent=d.state;
+ $("#virtual-time").textContent=virtualTime(d.now);
+ $("#virtual-battery").textContent=`${d.charge.toFixed(1)}%`;
+ $("#virtual-battery-meter").value=d.charge;
+ $("#virtual-wifi").textContent=d.online?"Connected":"Offline";
+ $("#virtual-network").textContent=d.online?"Disconnect Wi-Fi":"Restore Wi-Fi";
+ $("#virtual-cooldown").textContent=d.fault?"Fault latched":d.busy?"After completion + 5 min":virtualTime(d.sleepUntil-d.now);
+ $("#virtual-count").textContent=`${d.fulls} / ${d.writes}`;
+ $("#virtual-pending").textContent=d.pending?.label||"None";
+ $("#virtual-stuck").disabled=!!d.busy;
+ $("#virtual-stuck").textContent=d.stuck?"Restore normal BUSY":"Simulate BUSY timeout";
+ $("#virtual-reboot").disabled=!!d.busy&&!d.fault;
+ $("#virtual-offer").disabled=virtualOffering;
+ const img=$("#virtual-frame");img.hidden=!d.last;$("#virtual-blank").hidden=!!d.last;
+ if(d.last && img.getAttribute("src")!==d.last.url)img.src=d.last.url;
+ const retained=new Set([d.host?.url,d.last?.url,d.pending?.url,d.busy?.frame.url]);
+ for(const url of virtualURLs)if(!retained.has(url)){URL.revokeObjectURL(url);virtualURLs.delete(url);}
+ $("#virtual-panel-label").textContent=d.busy?`Refresh in progress · ${d.busy.frame.label} · showing last confirmed frame`:d.last?`Last verified frame · ${d.last.label}`:"Panel untouched · no last-good frame";
+ const log=$("#virtual-log");log.replaceChildren();
+ for(const event of d.events){const li=document.createElement("li"),time=document.createElement("time");time.textContent=virtualTime(event.time);li.append(time,document.createTextNode(event.message));log.append(li);}
+}
+async function offerVirtualFrame(){
+ if(virtualOffering||!imageURL||!frameReady||!frame.complete){announce("Wait for the current preview to finish.");return;}
+ virtualOffering=true;paintVirtual();
+ const version=renderVersion,sourceURL=imageURL,label=activeScene().title;
+ try{
+   const source=new Image();source.src=sourceURL;await source.decode();
+   if(version!==renderVersion)throw new Error("Page changed; offer the latest frame again.");
+   const canvas=document.createElement("canvas");canvas.width=WIDTH;canvas.height=HEIGHT;
+   const context=canvas.getContext("2d",{willReadFrequently:true});context.drawImage(source,0,0,WIDTH,HEIGHT);
+   const pixels=context.getImageData(0,0,WIDTH,HEIGHT);const exact=quantizeRGBA(pixels.data,WIDTH,HEIGHT,quantizerPalette());pixels.data.set(exact);context.putImageData(pixels,0,0);
+   const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",exact));
+   if(version!==renderVersion)throw new Error("Page changed; offer the latest frame again.");
+   const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("Frame export failed")),"image/png"));
+   if(version!==renderVersion)throw new Error("Page changed; offer the latest frame again.");
+   const url=URL.createObjectURL(blob);virtualURLs.add(url);
+   virtualDevice.offer({id:Array.from(digest,x=>x.toString(16).padStart(2,"0")).join(""),label,url});
+ }catch(error){announce(error.message);}
+ finally{virtualOffering=false;paintVirtual();}
+}
+function virtualAction(action){try{action();paintVirtual();}catch(error){announce(error.message);}}
 
 function setActiveIndex(index) {
   const ids = config.rotation.pageIds;
@@ -695,6 +747,13 @@ titleInput.addEventListener("input", () => {
 $("#download").addEventListener("click", downloadFrame);
 $("#setup-open").addEventListener("click", runSetupSimulator);
 $("#sim-close").addEventListener("click", () => { simPanel.hidden = true; });
+$("#virtual-offer").addEventListener("click",offerVirtualFrame);
+$("#virtual-wake").addEventListener("click",()=>virtualAction(()=>virtualDevice.wake()));
+$("#virtual-network").addEventListener("click",()=>virtualAction(()=>virtualDevice.wifi(!virtualDevice.online)));
+for(const [id,seconds] of [["virtual-30",30],["virtual-300",300],["virtual-day",86400]])$("#"+id).addEventListener("click",()=>virtualAction(()=>virtualDevice.advance(seconds)));
+$("#virtual-stuck").addEventListener("click",()=>virtualAction(()=>virtualDevice.toggleStuck()));
+$("#virtual-charge").addEventListener("click",()=>virtualAction(()=>virtualDevice.recharge()));
+$("#virtual-reboot").addEventListener("click",()=>virtualAction(()=>virtualDevice.reboot()));
 $("#advance").addEventListener("click", () => {
   if (!workspace) return;
   const ids = config.rotation.pageIds;
