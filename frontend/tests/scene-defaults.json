@@ -1,0 +1,157 @@
+[
+  {
+    "id": "weather-1",
+    "kind": "weather",
+    "title": "The week ahead",
+    "accent": "#39769B",
+    "widgets": [
+      "weather"
+    ],
+    "weatherUnit": "F"
+  },
+  {
+    "id": "ambient-1",
+    "kind": "ambient",
+    "title": "Quiet horizon",
+    "accent": "#39769B",
+    "widgets": [
+      "ambient"
+    ],
+    "artStyle": "horizon"
+  },
+  {
+    "id": "generative-1",
+    "kind": "generative",
+    "title": "Edition of the day",
+    "accent": "#39769B",
+    "widgets": [
+      "generative"
+    ],
+    "artStyle": "geometry"
+  },
+  {
+    "id": "seasonal-1",
+    "kind": "seasonal",
+    "title": "Seasonal Art",
+    "accent": "#39769B",
+    "widgets": [
+      "seasonal"
+    ],
+    "seasonalMode": "auto",
+    "artFrame": {
+      "mat": 0,
+      "border": 0,
+      "matInk": "#F7F5EF",
+      "borderInk": "#20201E",
+      "fit": "contain",
+      "themeInks": true
+    }
+  },
+  {
+    "id": "astronomy-1",
+    "kind": "astronomy",
+    "title": "Tonight’s sky",
+    "accent": "#39769B",
+    "widgets": [
+      "astronomy"
+    ],
+    "skyView": "tonight"
+  },
+  {
+    "id": "museum-1",
+    "kind": "museum",
+    "title": "Personal museum",
+    "accent": "#39769B",
+    "widgets": [
+      "museum"
+    ],
+    "museumWork": "daily",
+    "museumCaption": true,
+    "museumContext": true
+  },
+  {
+    "id": "gallery-1",
+    "kind": "gallery",
+    "title": "New gallery",
+    "accent": "#39769B",
+    "widgets": [
+      "gallery"
+    ]
+  },
+  {
+    "id": "agenda-1",
+    "kind": "agenda",
+    "title": "New dashboard",
+    "accent": "#39769B",
+    "widgets": [
+      "agenda",
+      "calendar",
+      "gallery"
+    ],
+    "template": "classic"
+  },
+  {
+    "id": "custom-1",
+    "kind": "custom",
+    "title": "A deliberate day",
+    "accent": "#39769B",
+    "widgets": [
+      "custom"
+    ],
+    "composition": [
+      {
+        "id": "note",
+        "kind": "text",
+        "title": "TODAY'S INTENTION",
+        "body": "Do fewer things, with greater care.",
+        "font": "serif",
+        "x": 0,
+        "y": 0,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "metric",
+        "kind": "metric",
+        "title": "FOCUS",
+        "body": "03",
+        "font": "mono",
+        "x": 2,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "art",
+        "kind": "art",
+        "title": "FORM STUDY",
+        "font": "sans",
+        "x": 3,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "id": "weather",
+        "kind": "weather",
+        "title": "OUTLOOK",
+        "font": "serif",
+        "x": 0,
+        "y": 1,
+        "w": 2,
+        "h": 1
+      },
+      {
+        "id": "thought",
+        "kind": "text",
+        "title": "MAKE SPACE",
+        "body": "Time for quiet work.",
+        "font": "sans",
+        "x": 2,
+        "y": 1,
+        "w": 2,
+        "h": 1
+      }
+    ]
+  }
+]

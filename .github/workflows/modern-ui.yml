@@ -55,10 +55,10 @@ jobs:
         working-directory: frontend
         run: npm run build
       - name: Legacy quantizer and setup regressions
-        run: node --test web/quantize.test.mjs web/setup-readiness.test.mjs web/setup-wizard.test.mjs web/studio-structure.test.mjs
+        run: node --test web/quantize.test.mjs web/setup-readiness.test.mjs web/setup-wizard.test.mjs web/studio-structure.test.mjs web/rotation.test.mjs web/theme-studio.test.mjs web/theme-cycle.test.mjs web/gallery-design.test.mjs web/adaptive-scenes.test.mjs
       - name: Local Go route and restore regressions
         run: go test -count=1 ./internal/paperdesk -run '^(TestEmbeddedStaticMIME|TestModernStudio|TestWorkspaceRestore|TestSetup|TestFrame)'
       - name: Embedded production bundle acceptance
-        run: go test -tags modernui -count=1 . -run '^(TestModernEmbeddedBundle|TestEmbeddedEditorEntryPoint)$'
+        run: go test -tags modernui -count=1 . -run '^(TestModernEmbeddedBundle|TestModernSceneDefaultsRenderThroughHost|TestEmbeddedEditorEntryPoint)$'
       - name: Compile tagged host without external Go dependencies
         run: go build -tags modernui -mod=readonly -trimpath -buildvcs=false .

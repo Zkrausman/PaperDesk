@@ -1,0 +1,17 @@
+{
+  "id": "/studio-next/",
+  "name": "PaperDesk Next Studio",
+  "short_name": "PaperDesk",
+  "description": "Local configuration studio for your six-ink display",
+  "start_url": "/studio-next/",
+  "scope": "/studio-next/",
+  "display": "standalone",
+  "background_color": "#f0eee8",
+  "theme_color": "#315751",
+  "orientation": "any",
+  "icons": [
+    {"src": "/studio-next/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/studio-next/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/studio-next/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

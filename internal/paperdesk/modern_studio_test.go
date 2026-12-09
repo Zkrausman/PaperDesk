@@ -21,9 +21,14 @@ func TestModernStudioOptionalRouteAndNonce(t *testing.T) {
 		t.Fatal("missing bundle did not return to classic", r.Code)
 	}
 	assets := fstest.MapFS{
-		"index.html":      {Data: []byte(`<meta name="paperdesk-style-nonce" content="PAPERDESK_STYLE_NONCE"><script type="module" src="/studio-next/assets/index.js"></script>`)},
-		"assets/index.js": {Data: []byte("export const demo = true;")},
-		"private.txt":     {Data: []byte("not an asset")},
+		"manifest.webmanifest": {Data: []byte(`{"scope":"/studio-next/"}`)},
+		"sw.js":                {Data: []byte("const staticShell = true;")},
+		"offline.html":         {Data: []byte("<html>Offline</html>")},
+		"icons/icon-192.png":   {Data: []byte("fixture")},
+		"icons/private.png":    {Data: []byte("not allowed")},
+		"index.html":           {Data: []byte(`<meta name="paperdesk-style-nonce" content="PAPERDESK_STYLE_NONCE"><script type="module" src="/studio-next/assets/index.js"></script>`)},
+		"assets/index.js":      {Data: []byte("export const demo = true;")},
+		"private.txt":          {Data: []byte("not an asset")},
 	}
 	modern := WithModernStudio(classic, assets)
 	noncePattern := regexp.MustCompile(`nonce-([A-Za-z0-9+/=]+)`)
@@ -43,6 +48,20 @@ func TestModernStudioOptionalRouteAndNonce(t *testing.T) {
 	}
 	if r := request(modern, "GET", "/studio-next/assets/index.js"); r.Code != 200 || !strings.Contains(r.Body.String(), "export const") || !strings.Contains(r.Header().Get("Content-Type"), "javascript") {
 		t.Fatal("bundle asset unavailable", r.Code)
+	}
+	for _, tc := range []struct{ url, media string }{
+		{"/studio-next/manifest.webmanifest", "application/manifest+json; charset=utf-8"},
+		{"/studio-next/sw.js", "text/javascript; charset=utf-8"},
+		{"/studio-next/offline.html", "text/html; charset=utf-8"},
+		{"/studio-next/icons/icon-192.png", "image/png"},
+	} {
+		r := request(modern, "GET", tc.url)
+		if r.Code != 200 || r.Header().Get("Content-Type") != tc.media || r.Header().Get("Cache-Control") != "no-cache" {
+			t.Fatalf("PWA asset %s: %d %s", tc.url, r.Code, r.Header().Get("Content-Type"))
+		}
+	}
+	if r := request(modern, "GET", "/studio-next/icons/private.png"); r.Code != 404 {
+		t.Fatal("unlisted icon served")
 	}
 	if r := request(modern, "GET", "/studio-next/private.txt"); r.Code != 404 {
 		t.Fatal("nonasset served")

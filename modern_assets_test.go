@@ -3,6 +3,9 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -45,6 +48,42 @@ func TestModernEmbeddedBundle(t *testing.T) {
 	}
 	if !foundJS || !foundCSS {
 		t.Fatal("production JS/CSS assets absent")
+	}
+	manifest := request("/studio-next/manifest.webmanifest")
+	var m struct {
+		Scope    string `json:"scope"`
+		StartURL string `json:"start_url"`
+		Display  string `json:"display"`
+		Icons    []struct {
+			Src   string `json:"src"`
+			Sizes string `json:"sizes"`
+		} `json:"icons"`
+	}
+	if manifest.Code != 200 || json.Unmarshal(manifest.Body.Bytes(), &m) != nil || m.Scope != "/studio-next/" || m.StartURL != "/studio-next/" || m.Display != "standalone" || len(m.Icons) != 3 {
+		t.Fatal("production manifest invalid")
+	}
+	if !strings.Contains(page.Body.String(), "/studio-next/manifest.webmanifest") {
+		t.Fatal("manifest link missing")
+	}
+	worker := request("/studio-next/sw.js")
+	if worker.Code != 200 || strings.Contains(worker.Body.String(), "__PAPERDESK_VERSION__") || strings.Contains(worker.Body.String(), "__PAPERDESK_ASSETS__") || worker.Header().Get("Cache-Control") != "no-cache" {
+		t.Fatal("production worker invalid")
+	}
+	for _, asset := range assets {
+		if !strings.Contains(worker.Body.String(), asset[1]) {
+			t.Fatalf("worker missing static asset %s", asset[1])
+		}
+	}
+	for _, icon := range m.Icons {
+		r := request(icon.Src)
+		cfg, e := png.DecodeConfig(bytes.NewReader(r.Body.Bytes()))
+		if e != nil || r.Code != 200 || cfg.Width != cfg.Height || (cfg.Width != 192 && cfg.Width != 512) {
+			t.Fatal("production icon invalid", e)
+		}
+	}
+	offline := request("/studio-next/offline.html")
+	if offline.Code != 200 || !strings.Contains(offline.Body.String(), "No edits are queued") {
+		t.Fatal("static offline shell missing")
 	}
 	if r := request("/"); r.Code != 200 || r.Body.String() != "classic" {
 		t.Fatal("classic editor no longer accessible")

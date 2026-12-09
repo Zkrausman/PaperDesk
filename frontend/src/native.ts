@@ -2,8 +2,8 @@
 import {quantizeRGBA} from "../../web/quantize.mjs";
 import {WIDTH,HEIGHT} from "./model.ts";
 
-export async function nativePNG(payload:unknown,signal:AbortSignal):Promise<Blob> {
-  const response=await fetch("/api/render-content",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal});
+export async function nativePNG(payload:unknown,signal:AbortSignal,endpoint:"/api/render-content"|"/api/theme-preview"="/api/render-content"):Promise<Blob> {
+  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal});
   if(!response.ok)throw new Error("Local render unavailable");
   const blob=await response.blob();
   const mediaType=blob.type.split(";",1)[0].trim().toLowerCase();

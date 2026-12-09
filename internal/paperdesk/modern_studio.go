@@ -50,7 +50,7 @@ func WithModernStudio(classic http.Handler, bundle fs.FS) http.Handler {
 				return
 			}
 			nonce := base64.StdEncoding.EncodeToString(raw[:])
-			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; style-src 'self' 'nonce-"+nonce+"'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; style-src 'self' 'nonce-"+nonce+"'; script-src 'self'; worker-src 'self'; manifest-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
 			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			body := bytes.Replace(html, []byte(modernStylePlaceholder), []byte(nonce), 1)
@@ -58,9 +58,9 @@ func WithModernStudio(classic http.Handler, bundle fs.FS) http.Handler {
 			return
 		}
 		name := strings.TrimPrefix(r.URL.Path, modernStudioPrefix)
-		// Only generated immutable asset files, no directories, project source
-		// or private paths. There is no SPA fallback for unknown paths.
-		if !ready || !fs.ValidPath(name) || !strings.HasPrefix(name, "assets/") {
+		// Only generated immutable assets and the explicitly permitted static
+		// PWA shell. No directories, project source, or private paths.
+		if !ready || !fs.ValidPath(name) || !modernAssetAllowed(name) {
 			http.NotFound(w, r)
 			return
 		}
@@ -69,10 +69,26 @@ func WithModernStudio(classic http.Handler, bundle fs.FS) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		if strings.HasPrefix(name, "assets/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
 		if media := embeddedAssetMIME(name); media != "" {
 			w.Header().Set("Content-Type", media)
 		}
 		http.ServeContent(w, r, path.Base(name), time.Time{}, bytes.NewReader(data))
 	}))
+}
+
+func modernAssetAllowed(name string) bool {
+	if strings.HasPrefix(name, "assets/") {
+		return true
+	}
+	switch name {
+	case "manifest.webmanifest", "sw.js", "offline.html", "offline.css", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png":
+		return true
+	default:
+		return false
+	}
 }

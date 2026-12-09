@@ -493,3 +493,48 @@ func TestLocalSetupDiagnostics(t *testing.T) {
 		t.Fatal("invalid profile modified")
 	}
 }
+
+func TestModernSceneDefaultsRenderThroughHost(t *testing.T) {
+	raw, err := os.ReadFile("frontend/tests/scene-defaults.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scenes []paperdesk.Scene
+	if err = json.Unmarshal(raw, &scenes); err != nil || len(scenes) != 9 {
+		t.Fatalf("scene fixture: %v", err)
+	}
+	store, err := paperdesk.OpenWorkspace(filepath.Join(t.TempDir(), "workspace.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(t.TempDir()))
+	for _, scene := range scenes {
+		t.Run(scene.Kind, func(t *testing.T) {
+			if e := paperdesk.ValidateScene(scene); e != nil {
+				t.Fatal(e)
+			}
+			payload, e := json.Marshal(map[string]any{"scene": scene, "photoIndex": 0})
+			if e != nil {
+				t.Fatal(e)
+			}
+			req := httptest.NewRequest("POST", "/api/render-content", bytes.NewReader(payload))
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			if w.Code != 200 {
+				t.Fatalf("native render status %d", w.Code)
+			}
+			if w.Header().Get("Content-Type") == "image/png" {
+				frame, e := paperdesk.PackFramePNG(w.Body.Bytes())
+				if e != nil || paperdesk.ValidateFrame(frame) != nil {
+					t.Fatal("native PNG invalid", e)
+				}
+			} else if !strings.Contains(w.Header().Get("Content-Type"), "image/svg+xml") || !strings.Contains(w.Body.String(), `width="800"`) || !strings.Contains(w.Body.String(), `height="480"`) {
+				t.Fatal("native SVG contract missing")
+			}
+		})
+	}
+	if store.Get().Revision != 0 {
+		t.Fatal("render mutated saved workspace")
+	}
+}
