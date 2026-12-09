@@ -404,3 +404,47 @@ func TestGalleryDesignerEntryPoint(t *testing.T) {
 		t.Fatal(rr.Code, rr.Header())
 	}
 }
+
+func TestFullscreenStudioEntryPoint(t *testing.T) {
+	store, e := paperdesk.OpenWorkspace(filepath.Join(t.TempDir(), "workspace.json"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	h := paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(t.TempDir()))
+	for _, check := range []struct{ path, fragment, kind string }{
+		{"/", `aria-controls="panel-appearance"`, "text/html"},
+		{"/", `aria-controls="panel-content"`, "text/html"},
+		{"/", `aria-controls="panel-schedule"`, "text/html"},
+		{"/", `<dialog id="focus-preview"`, "text/html"},
+		{"/studio.css", `aspect-ratio:5 / 3`, "text/css"},
+		{"/studio-navigation.mjs", `export function tabForKey`, "javascript"},
+	} {
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, httptest.NewRequest("GET", check.path, nil))
+		if rr.Code != 200 || !strings.Contains(rr.Body.String(), check.fragment) || !strings.Contains(rr.Header().Get("Content-Type"), check.kind) {
+			t.Fatal(check, rr.Code, rr.Header())
+		}
+	}
+	// The layout change must not alter the native frame or workspace version.
+	s := paperdesk.SeasonalArtScene()
+	s.SeasonalMode = "winter"
+	raw, _ := json.Marshal(map[string]any{"scene": s, "photoIndex": 0})
+	req := httptest.NewRequest("POST", "/api/render-content", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	if rr.Code != 200 || rr.Header().Get("Content-Type") != "image/png" || !bytes.HasPrefix(rr.Body.Bytes(), []byte{137, 80, 78, 71}) {
+		t.Fatal(rr.Code, rr.Header())
+	}
+	doc := store.Get()
+	doc.Scenes = append(doc.Scenes, s)
+	doc.Rotation.PageIDs = append(doc.Rotation.PageIDs, s.ID)
+	raw, _ = json.Marshal(doc)
+	req = httptest.NewRequest("PUT", "/api/workspace", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	if rr.Code != 200 || store.Get().Version != 14 || store.Get().Scenes[len(doc.Scenes)-1].ID != s.ID {
+		t.Fatal(rr.Code)
+	}
+}

@@ -586,3 +586,32 @@ Offline reproduction: `go run ./cmd/export-gallery-design-samples`,
 existing local sample-rendering environment, not a new host runtime dependency.
 Browser interaction and physical E1002 behavior have not been accepted; API and
 offline tests exercise the same native renderers and week planner.
+
+## M24 — Full-viewport Gallery Studio
+
+The editor uses a persistent scene playlist, a large native 5:3 canvas, and a
+contextual inspector with Appearance, Content and Schedule tabs. The desktop
+layout uses the available viewport without a fixed page-width cap (designed
+for 1920×1080 and 1440×900); on narrower screens the scene strip scrolls
+horizontally and the canvas comes before the inspector. The top bar retains
+Save workspace, an explicit saving/unsaved/saved/error status, Theme Studio,
+editor appearance, and Device Lab. The presentation view (**Present**) is an
+in-browser modal occupying the viewport; it uses the current verified native
+frame with no additional rendering request, respects the original aspect
+ratio, and closes with Escape or Exit preview. It is not a hardware mode.
+
+The inspector exposes only relevant scene controls, and shared office
+location is a secondary disclosure. Use Left/Right, Home/End within the
+inspector tabs, arrow navigation in the scene list, and Ctrl/Command+S to
+save. Browser-only light/dark preferences are independent of the six-ink
+display theme. Existing workspaces and render contracts are unchanged
+(v14). Week plan and Device Lab are independently revealable below the
+canvas.
+
+Offline checks use the embedded entry point, verify all existing control IDs
+are present, test inspector tab/keyboard logic, and exercise actual PNG
+render and workspace save routes. The CSS intentionally targets desktop,
+tablet and narrow screens, but computed geometry, screenshots, visual
+interaction, and physical display behavior require browser/device acceptance;
+they are not established by static tests. No running workspace is restarted
+or edited during release verification.

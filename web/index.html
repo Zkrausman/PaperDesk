@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#f4f2ec">
     <title>PaperDesk · Local e-paper studio</title>
     <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/studio.css">
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -15,26 +16,119 @@
           <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
           <span>Paper<span class="brand-light">Desk</span></span>
         </a>
-        <div class="topbar-context"><span class="local-dot"></span>LOCAL WORKSPACE <span class="context-divider">/</span> E1002 STUDIO</div>
-        <div class="topbar-actions"><button class="top-button" id="theme-studio-open" type="button">Theme Studio</button><button class="top-button" id="editor-appearance" type="button" aria-pressed="false">Dark editor</button><button class="top-button" id="setup-open" type="button">Setup <span aria-hidden="true">↗</span></button></div>
+        <div class="topbar-context"><span class="local-dot"></span> LOCAL STUDIO <span class="context-divider">/</span> E1002</div>
+        <div class="topbar-actions">
+          <div class="studio-tools"><button class="top-button" id="theme-studio-open" type="button">Themes</button>
+          <button class="top-button" id="editor-appearance" type="button" aria-pressed="false">Dark editor</button>
+          <button class="top-button" id="setup-open" type="button">Device lab</button></div>
+          <div class="save-cluster"><span id="save-status" class="save-status" role="status" aria-live="polite" data-state="loading">Loading</span><button class="save-button" id="save-workspace" type="button" aria-label="Save workspace" title="Save workspace (Ctrl or Command + S)">Save<span class="save-label-long"> workspace</span></button></div>
+        </div>
       </header>
 
       <main class="workspace" id="page-editor">
-        <aside class="editor-panel" aria-label="Dashboard editor">
-          <div class="panel-heading">
-            <div class="eyebrow">DESIGN WORKSPACE</div>
-            <h1>Your pages</h1>
-            <p>Build a quiet screen for a colorful e-paper display.</p>
-          </div>
-
+        <aside class="scene-sidebar" aria-label="Scenes and scene order">
+          <div class="scene-nav-head"><div class="eyebrow">WORKSPACE</div><h1>Scenes</h1><p>Compose a quiet display.</p></div>
           <section class="pages-section" aria-labelledby="pages-label">
-            <div class="section-label" id="pages-label">PAGES <span id="page-count">02</span></div>
-            <div class="page-list" id="page-list"></div>
-            <div class="m2-actions"><button class="quiet-button" id="new-weather">+ Weather</button><button class="quiet-button" id="new-ambient">+ Ambient art</button><button class="quiet-button" id="new-generative">+ Daily art</button><button class="quiet-button" id="new-seasonal">+ Seasonal art</button><button class="quiet-button" id="new-astronomy">+ Astronomy</button><button class="quiet-button" id="new-museum">+ Personal museum</button><button class="quiet-button" id="new-gallery">+ Photo gallery</button><button class="quiet-button" id="new-agenda">+ Optional agenda</button><button class="quiet-button" id="new-custom">+ Widget studio</button></div>
+            <div class="section-label" id="pages-label">PLAYLIST <span id="page-count">00</span></div>
+            <div class="page-list" id="page-list" aria-label="Scenes in rotation order"></div>
+            <details class="scene-add" id="scene-add">
+              <summary class="scene-add-trigger"><span>＋ Add scene</span><span aria-hidden="true">⌄</span></summary>
+              <div class="scene-add-grid"><button class="scene-add-option" id="new-weather">+ Weather</button><button class="scene-add-option" id="new-ambient">+ Ambient art</button><button class="scene-add-option" id="new-generative">+ Daily art</button><button class="scene-add-option" id="new-seasonal">+ Seasonal art</button><button class="scene-add-option" id="new-astronomy">+ Astronomy</button><button class="scene-add-option" id="new-museum">+ Personal museum</button><button class="scene-add-option" id="new-gallery">+ Photo gallery</button><button class="scene-add-option" id="new-agenda">+ Optional agenda</button><button class="scene-add-option" id="new-custom">+ Widget studio</button></div>
+            </details>
           </section>
 
-          <section class="edit-section" aria-labelledby="edit-label">
-            <div class="section-label" id="edit-label">PAGE DETAILS</div>
+
+          <div class="scene-sidebar-footer">
+            <div class="section-label">SELECTED SCENE</div>
+            <div class="scene-order"><button class="quiet-button" id="move-page-up">↑ Earlier</button><button class="quiet-button" id="move-page-down">↓ Later</button></div>
+            <button class="quiet-button danger-button" id="delete-page">Remove selected scene</button>
+            <p class="rotation-note">Up to eight scenes · local workspace</p>
+          </div>
+        </aside>
+
+        <section class="preview-area" id="canvas-area" aria-label="Display preview">
+          <div class="preview-header">
+            <div>
+              <div class="eyebrow canvas-eyebrow">DISPLAY CANVAS <span class="live-pill" id="render-state" data-state="loading"><span></span> <span id="render-state-text" class="render-state-text">Loading</span></span></div>
+              <h2 id="preview-title">The week ahead</h2>
+            </div>
+            <div class="preview-actions">
+              <button class="quiet-button" id="focus-open" type="button" aria-haspopup="dialog"><span aria-hidden="true">⛶</span> Present</button>
+              <button class="quiet-button" id="week-open" type="button">Week plan</button>
+              <button class="quiet-button" id="advance" type="button" title="Advance the schedule preview manually" aria-label="Next scene">Next <span aria-hidden="true">→</span></button>
+              <button class="download-button" id="download" type="button"><span aria-hidden="true">↓</span> Download PNG</button>
+            </div>
+          </div>
+
+          <div class="canvas-workbench"><div class="device-stage">
+            <div class="device-meta"><span><i class="device-dot"></i> reTerminal E1002</span><span>800 × 480 <b>·</b> 5:3</span></div>
+            <div class="device-shell">
+              <div class="device-screen"><img id="frame" alt="800 by 480 six-color e-paper preview"></div>
+              <div class="device-bottom"><span class="device-button"></span><span class="device-name">reTerminal <b>E1002</b></span><span class="device-led"></span></div>
+            </div>
+            <p id="preview-feedback" class="rotation-note" role="status" aria-live="polite"></p>
+            <div class="preview-caption"><span><b>SIMULATED</b> · Native frame preview</span><span>No device connected</span></div>
+          </div></div>
+
+          <div class="status-grid">
+            <article class="status-card palette-card">
+              <div class="status-title">DEVICE INKS <span>06</span></div>
+              <div class="palette-strip" id="palette-strip"></div>
+              <p>Each exported pixel is mapped to one of these six colors.</p>
+            </article>
+            <article class="status-card refresh-card">
+              <div class="status-title">REFRESH MODEL <span class="model-chip">FULL ONLY</span></div>
+              <div class="refresh-copy"><strong>One frame at a time.</strong><span>Busy-time updates collapse to the latest frame.</span></div>
+              <p id="refresh-fact">Typical refresh timing varies by color mode and panel temperature.</p>
+            </article>
+          </div>
+
+          <section class="week-panel" id="week-panel" tabindex="-1" hidden aria-label="Weekly visual schedule preview">
+            <div class="field-row"><div><div class="eyebrow">GALLERY DESIGNER · PREVIEW</div><h2>Seven days of scenes</h2></div><button class="quiet-button" id="week-close" type="button">Close</button></div>
+            <p class="rotation-note">Plan from the first valid minute of the selected week. Current representative thumbnails, not future weather, sky or physical refresh predictions.</p>
+            <div class="week-form">
+              <label>Start date <input class="text-input" id="week-start" type="date" min="1970-01-01" max="2100-12-25"></label>
+              <label>Timezone <input class="text-input" id="week-zone" maxlength="80" placeholder="office or IANA timezone"></label>
+              <label>Starting page <select id="week-anchor" class="select-input"></select></label>
+              <label>First sample <input class="text-input" id="week-time-1" type="time" value="08:00"></label>
+              <label>Second sample <input class="text-input" id="week-time-2" type="time" value="12:00"></label>
+              <label>Third sample <input class="text-input" id="week-time-3" type="time" value="20:00"></label>
+            </div>
+            <button class="download-button" id="week-build" type="button">Build weekly board</button>
+            <p id="week-status" class="rotation-note" role="status" aria-live="polite"></p>
+            <div id="week-grid" class="week-grid"></div>
+          </section>
+          <section class="simulator-result" id="simulator-result" tabindex="-1" hidden aria-live="polite">
+            <div class="sim-head"><div><div class="eyebrow">LOCAL SETUP SIMULATOR</div><h3>Preview setup complete</h3></div><button type="button" id="sim-close" aria-label="Close setup simulator">×</button></div>
+            <ol id="sim-steps"></ol>
+            <div class="virtual-lab">
+              <div class="virtual-lab-head"><div><div class="eyebrow">DEVICE LAB · ACCELERATED TIME</div><h3>Virtual E1002</h3><p>Offer your current preview, lose Wi-Fi, or press the virtual wake button. No real device commands are sent.</p></div><b id="virtual-state" role="status">Boot hold</b></div>
+              <div class="virtual-grid">
+                <div><div class="virtual-screen"><img id="virtual-frame" hidden alt="Last confirmed simulated e-paper frame"><div id="virtual-blank">Panel not yet refreshed</div></div><p id="virtual-panel-label" class="rotation-note">Last confirmed frame · no partial refresh</p></div>
+                <div class="virtual-telemetry"><div><span>Elapsed virtual time</span><b id="virtual-time"></b></div><div><span>Battery model (illustrative)</span><b id="virtual-battery"></b></div><progress id="virtual-battery-meter" max="100" value="100"></progress><div><span>Wi-Fi</span><b id="virtual-wifi"></b></div><div><span>Next eligible full refresh</span><b id="virtual-cooldown"></b></div><div><span>Full / cache writes</span><b id="virtual-count"></b></div><div><span>Pending</span><b id="virtual-pending"></b></div></div>
+              </div>
+              <div class="virtual-actions"><button class="download-button" id="virtual-offer">Offer current page</button><button class="quiet-button" id="virtual-wake">Wake button · poll</button><button class="quiet-button" id="virtual-network">Disconnect Wi-Fi</button><button class="quiet-button" id="virtual-30">+30 sec</button><button class="quiet-button" id="virtual-300">+5 min</button><button class="quiet-button" id="virtual-day">+24 hours</button><button class="quiet-button" id="virtual-stuck">Simulate BUSY timeout</button><button class="quiet-button" id="virtual-charge">Recharge model</button><button class="quiet-button" id="virtual-reboot">Virtual reboot</button></div>
+              <div class="section-label">RECENT DEVICE EVENTS</div><ol class="virtual-log" id="virtual-log"></ol>
+              <p class="rotation-note">The browser model uses 30s illustrative refresh duration, 5min boot hold and completed-to-next-refresh spacing, retry backoff, and 24h maintenance. Battery coefficients are arbitrary, not measured runtime. Virtual buttons are simulator controls, not confirmed physical E1002 button mappings.</p>
+            </div><div class="sim-stop"><span>PHYSICAL FLASH</span><b>NOT RUN</b><small>No device or USB connection is present.</small></div>
+          </section>
+
+        </section>
+
+        <aside class="inspector" aria-label="Scene inspector">
+          <header class="inspector-head">
+            <div class="eyebrow">SELECTED SCENE</div>
+            <h2 id="inspector-scene-title">Scene settings</h2>
+            <p id="inspector-scene-type">Edit content, appearance, and schedule.</p>
+          </header>
+          <div class="inspector-tabs" role="tablist" aria-label="Inspector sections">
+            <button type="button" class="inspector-tab" id="tab-appearance" role="tab" aria-controls="panel-appearance" aria-selected="false" tabindex="-1">Appearance</button>
+            <button type="button" class="inspector-tab" id="tab-content" role="tab" aria-controls="panel-content" aria-selected="true" tabindex="0">Content</button>
+            <button type="button" class="inspector-tab" id="tab-schedule" role="tab" aria-controls="panel-schedule" aria-selected="false" tabindex="-1">Schedule</button>
+          </div>
+          <div class="inspector-scroll">
+            <section id="panel-appearance" role="tabpanel" aria-labelledby="tab-appearance" tabindex="0" class="inspector-panel" hidden>
+              <div class="section-label" id="edit-label">DISPLAY STYLE</div>
             <label class="field-label" for="page-title">Page title</label>
             <input id="page-title" class="text-input" type="text" maxlength="48" autocomplete="off">
             <div class="display-chrome-controls" role="group" aria-label="Display header and footer">
@@ -44,7 +138,7 @@
             <p class="rotation-note">Optional headings and rules on the display. Credits and essential data or status stay visible.</p>
 
             <section id="gallery-design" class="gallery-design" hidden>
-              <div class="field-row"><span class="field-label">Gallery designer</span><button id="art-fullscreen" class="quiet-button" type="button">Full screen</button></div>
+              <div class="field-row"><span class="field-label">Gallery designer</span><button id="art-fullscreen" class="quiet-button" type="button">Fit to display</button></div>
               <label><input type="checkbox" id="art-frame-enabled"> Customize mat and frame</label>
               <div id="art-frame-settings" hidden>
                 <label class="field-label" for="art-mat">Mat width · <output id="art-mat-value">0</output> px</label><input id="art-mat" type="range" min="0" max="64" step="1">
@@ -55,6 +149,7 @@
               </div>
               <p id="art-frame-note" class="rotation-note">Artwork inks remain unchanged.</p>
             </section>
+            <div class="inspector-divider"></div><div class="section-label">INK &amp; TYPOGRAPHY</div>
             <label class="field-label" for="page-theme">Display theme · this page</label>
             <select id="page-theme" class="select-input"></select>
             <label class="field-label" for="workspace-theme">Display theme · workspace default</label>
@@ -63,33 +158,11 @@
             <div class="field-row"><span class="field-label">Original / art accent</span><span class="subtle-label">SIX COLOR PALETTE</span></div>
             <div class="swatch-row" id="swatches" role="group" aria-label="Choose an accent ink"></div>
 
-            <div class="field-row widget-heading"><span class="field-label">Widgets</span><span class="subtle-label">LOCAL OR SAMPLE DATA</span></div>
-            <div class="widget-list" id="widget-list"></div>
-            <label class="field-label interval-label" for="template">Layout template</label>
-            <select class="select-input" id="template"><option value="">Original positions</option><option value="classic">Feature left</option><option value="mirror">Feature right</option><option value="columns">Equal columns</option></select>
-            <div class="field-label interval-label">Widget placement · drag or move</div><div id="layout-slots" class="layout-slots"></div>
-            <section id="widget-studio" class="custom-studio" hidden>
-              <div class="section-label">WIDGET STUDIO <span>4 × 2</span></div>
-              <p class="rotation-note">Select a card, drag to an empty cell, or use accessible position and span controls. All cards use physical palette roles.</p>
-              <div id="custom-grid" class="custom-grid" aria-label="Four columns by two rows"></div>
-              <div class="m2-actions"><select id="custom-add-kind" class="select-input" aria-label="New widget type"><option value="text">Text</option><option value="metric">Personal metric</option><option value="art">Geometric art</option><option value="weather">Local weather</option><option value="calendar">Optional local agenda</option></select><button id="custom-add" class="quiet-button">+ Card</button></div>
-              <div id="custom-properties">
-                <label class="field-label interval-label" for="custom-title">Card heading</label><input class="text-input" id="custom-title" maxlength="36">
-                <label class="field-label interval-label" id="custom-body-label" for="custom-body">Text or value</label><textarea class="text-input" id="custom-body" maxlength="120" rows="3"></textarea>
-                <label class="field-label interval-label" for="custom-font">Typography</label><select id="custom-font" class="select-input"><option value="serif">Editorial serif</option><option value="sans">Modern sans</option><option value="mono">Monospace</option></select>
-                <div class="custom-positions"><label>Column<input type="number" min="1" max="4" id="custom-x" class="select-input"></label><label>Row<input type="number" min="1" max="2" id="custom-y" class="select-input"></label><label>Width<input type="number" min="1" max="4" id="custom-w" class="select-input"></label><label>Height<input type="number" min="1" max="2" id="custom-h" class="select-input"></label></div>
-                <div class="m2-actions"><button class="quiet-button" id="custom-position">Apply position</button><button class="quiet-button" id="custom-remove">Delete card</button></div>
-              </div>
-              <div class="section-label interval-label">REUSABLE COMPOSITIONS</div>
-              <select class="select-input" id="custom-preset"><option value="focus">Focus edition</option><option value="minimal">Minimal note</option></select>
-              <div class="m2-actions"><button class="quiet-button" id="custom-apply-preset">Replace with preset</button><button class="quiet-button" id="custom-duplicate">Duplicate page</button><button class="quiet-button" id="custom-export">Export layout</button><label class="quiet-button theme-file-label">Import layout<input type="file" accept=".json,application/json" id="custom-import"></label></div>
-              <p class="rotation-note" id="custom-status" role="status">Layouts are saved with the workspace. Data widgets have no external URLs.</p>
-            </section><div class="m2-actions"><button class="quiet-button" id="delete-page">Remove page</button></div>
-          </section>
 
-          <section class="rotation-card" aria-labelledby="import-label">
-            <div class="section-label" id="import-label">LOCAL CONTENT</div>
-            <p class="rotation-note">Local files stay on this computer. Optional public NWS forecast uses only your selected city-level coordinates.</p>
+            </section>
+            <section id="panel-content" role="tabpanel" aria-labelledby="tab-content" tabindex="0" class="inspector-panel">
+          <section class="inspector-group content-group" aria-labelledby="import-label">
+            <div class="section-label" id="import-label">SCENE CONTENT</div>
             <div id="photo-controls" hidden>
               <label class="field-label interval-label" for="photo-files">Import JPEG or PNG photos</label>
               <input type="file" id="photo-files" accept="image/jpeg,image/png" multiple>
@@ -111,24 +184,6 @@
               <input id="photo-interval" type="number" min="5" max="1440" value="30" class="select-input">
               <div class="m2-actions"><button class="quiet-button" id="photo-next">Next photo</button><span id="photo-position"></span></div>
             </div>
-            <div id="office-controls" hidden>
-              <div class="field-label interval-label">Shared office location</div>
-              <label class="field-label interval-label" for="office-city">City / region (not street address)</label>
-              <input class="text-input" id="office-city" maxlength="32" autocomplete="off" placeholder="City, State">
-              <label class="field-label interval-label" for="office-zip">US ZIP (optional, stored locally)</label>
-              <input class="text-input" id="office-zip" maxlength="5" inputmode="numeric" autocomplete="off">
-              <label class="field-label interval-label" for="office-lat">City-center latitude (north +)</label>
-              <input class="select-input" id="office-lat" type="number" step="0.01" min="-90" max="90">
-              <label class="field-label interval-label" for="office-lon">City-center longitude (east +)</label>
-              <input class="select-input" id="office-lon" type="number" step="0.01" min="-180" max="180">
-              <label class="field-label interval-label" for="office-zone">IANA timezone</label>
-              <input class="text-input" id="office-zone" maxlength="80" autocomplete="off" placeholder="America/New_York">
-              <label class="field-label interval-label" for="office-provider">Forecast source</label>
-              <select class="select-input" id="office-provider"><option value="manual">Manual local file (offline)</option><option value="nws">US National Weather Service (free online)</option></select>
-              <p class="rotation-note">NWS sends only coordinates rounded to 0.01° to api.weather.gov; no key, ZIP or account. Applies to all weather and shared astronomy pages.</p>
-              <div class="m2-actions"><button class="quiet-button" id="office-save">Save office location</button><button class="quiet-button" id="office-clear">Clear / go offline</button></div>
-              <p class="rotation-note" id="office-status" aria-live="polite"></p>
-            </div>
             <div id="weather-controls" hidden>
               <div id="weather-manual"><label class="field-label interval-label" for="weather-file">Local forecast JSON (32 KiB max)</label>
               <input id="weather-file" type="file" accept=".json,application/json">
@@ -148,9 +203,9 @@
               <select class="select-input" id="seasonal-mode"><option value="auto">Auto · saved location</option><option value="winter">Winter</option><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option></select>
               <label><input type="checkbox" id="seasonal-caption"> Show artwork caption</label>
               <p class="rotation-note" id="seasonal-status" role="status">Checking the local season…</p>
-              <h3 id="seasonal-title">Artwork</h3>
+              <article class="museum-details"><div class="eyebrow">FROM THE COLLECTION</div><h3 id="seasonal-title">Artwork</h3>
               <p id="seasonal-artist" class="rotation-note"></p><p id="seasonal-credit" class="rotation-note"></p>
-              <a id="seasonal-source" href="#" target="_blank" rel="noopener noreferrer" hidden>View museum record ↗</a>
+              <a id="seasonal-source" href="#" target="_blank" rel="noopener noreferrer" hidden>View museum record ↗</a></article>
               <p class="rotation-note">Original museum artworks, not generated art. The daily selection follows the local calendar or uses a mixed collection when location is unknown.</p>
             </div><div id="generative-controls" hidden>
               <label class="field-label interval-label" for="edition-style">Daily edition style</label>
@@ -215,15 +270,61 @@
               <input id="calendar-date" type="date" min="1970-01-01" max="2100-12-31" class="select-input">
               <p class="rotation-note" id="calendar-source-note">Snapshot only · reimport to update. Recurrence support: daily and weekly.</p>
             </div>
+            <details id="office-controls" class="inspector-disclosure" hidden>
+              <summary>Shared office location <span class="disclosure-subtitle">Edit city and timezone</span></summary>
+              <label class="field-label interval-label" for="office-city">City / region (not street address)</label>
+              <input class="text-input" id="office-city" maxlength="32" autocomplete="off" placeholder="City, State">
+              <label class="field-label interval-label" for="office-zip">US ZIP (optional, stored locally)</label>
+              <input class="text-input" id="office-zip" maxlength="5" inputmode="numeric" autocomplete="off">
+              <label class="field-label interval-label" for="office-lat">City-center latitude (north +)</label>
+              <input class="select-input" id="office-lat" type="number" step="0.01" min="-90" max="90">
+              <label class="field-label interval-label" for="office-lon">City-center longitude (east +)</label>
+              <input class="select-input" id="office-lon" type="number" step="0.01" min="-180" max="180">
+              <label class="field-label interval-label" for="office-zone">IANA timezone</label>
+              <input class="text-input" id="office-zone" maxlength="80" autocomplete="off" placeholder="America/New_York">
+              <label class="field-label interval-label" for="office-provider">Forecast source</label>
+              <select class="select-input" id="office-provider"><option value="manual">Manual local file (offline)</option><option value="nws">US National Weather Service (free online)</option></select>
+              <p class="rotation-note">NWS sends only coordinates rounded to 0.01° to api.weather.gov; no key, ZIP or account. Applies to all weather and shared astronomy pages.</p>
+              <div class="m2-actions"><button class="quiet-button" id="office-save">Save office location</button><button class="quiet-button" id="office-clear">Clear / go offline</button></div>
+              <p class="rotation-note" id="office-status" aria-live="polite"></p>
+            </details>
           </section>
-          <section class="rotation-card" aria-labelledby="rotation-label">
+
+<section id="agenda-layout" class="inspector-group" hidden aria-label="Agenda widget layout">
+            <div class="field-row widget-heading"><span class="field-label">Widgets</span><span class="subtle-label">LOCAL OR SAMPLE DATA</span></div>
+            <div class="widget-list" id="widget-list"></div>
+            <label class="field-label interval-label" for="template">Layout template</label>
+            <select class="select-input" id="template"><option value="">Original positions</option><option value="classic">Feature left</option><option value="mirror">Feature right</option><option value="columns">Equal columns</option></select>
+            <div class="field-label interval-label">Widget placement · drag or move</div><div id="layout-slots" class="layout-slots"></div>
+
+</section>
+            <section id="widget-studio" class="custom-studio" hidden>
+              <div class="section-label">WIDGET STUDIO <span>4 × 2</span></div>
+              <p class="rotation-note">Select a card, drag to an empty cell, or use accessible position and span controls. All cards use physical palette roles.</p>
+              <div id="custom-grid" class="custom-grid" aria-label="Four columns by two rows"></div>
+              <div class="m2-actions"><select id="custom-add-kind" class="select-input" aria-label="New widget type"><option value="text">Text</option><option value="metric">Personal metric</option><option value="art">Geometric art</option><option value="weather">Local weather</option><option value="calendar">Optional local agenda</option></select><button id="custom-add" class="quiet-button">+ Card</button></div>
+              <div id="custom-properties">
+                <label class="field-label interval-label" for="custom-title">Card heading</label><input class="text-input" id="custom-title" maxlength="36">
+                <label class="field-label interval-label" id="custom-body-label" for="custom-body">Text or value</label><textarea class="text-input" id="custom-body" maxlength="120" rows="3"></textarea>
+                <label class="field-label interval-label" for="custom-font">Typography</label><select id="custom-font" class="select-input"><option value="serif">Editorial serif</option><option value="sans">Modern sans</option><option value="mono">Monospace</option></select>
+                <div class="custom-positions"><label>Column<input type="number" min="1" max="4" id="custom-x" class="select-input"></label><label>Row<input type="number" min="1" max="2" id="custom-y" class="select-input"></label><label>Width<input type="number" min="1" max="4" id="custom-w" class="select-input"></label><label>Height<input type="number" min="1" max="2" id="custom-h" class="select-input"></label></div>
+                <div class="m2-actions"><button class="quiet-button" id="custom-position">Apply position</button><button class="quiet-button" id="custom-remove">Delete card</button></div>
+              </div>
+              <div class="section-label interval-label">REUSABLE COMPOSITIONS</div>
+              <select class="select-input" id="custom-preset"><option value="focus">Focus edition</option><option value="minimal">Minimal note</option></select>
+              <div class="m2-actions"><button class="quiet-button" id="custom-apply-preset">Replace with preset</button><button class="quiet-button" id="custom-duplicate">Duplicate page</button><button class="quiet-button" id="custom-export">Export layout</button><label class="quiet-button theme-file-label">Import layout<input type="file" accept=".json,application/json" id="custom-import"></label></div>
+              <p class="rotation-note" id="custom-status" role="status">Layouts are saved with the workspace. Data widgets have no external URLs.</p>
+            </section>
+            </section>
+            <section id="panel-schedule" role="tabpanel" aria-labelledby="tab-schedule" tabindex="0" class="inspector-panel" hidden>
+          <section class="inspector-group schedule-group" aria-labelledby="rotation-label">
             <div class="rotation-top">
               <div><div class="section-label" id="rotation-label">PAGE ROTATION</div><div class="rotation-note">A schedule model, with no clock.</div></div>
               <span class="rotation-icon" aria-hidden="true">↻</span>
             </div>
             <label for="interval" class="field-label interval-label">Preview interval (minutes)</label>
             <input id="interval" class="select-input" type="number" min="5" max="1440" step="1" value="60" aria-label="Rotation interval in minutes">
-            <div class="m2-actions"><button class="quiet-button" id="move-page-up">↑ Earlier</button><button class="quiet-button" id="move-page-down">↓ Later</button></div>
+
             <div class="m2-actions"><label><input type="checkbox" id="rotation-enabled"> Enable rotation preview</label><button class="quiet-button" id="rotation-toggle">Start</button></div>
             <div class="adaptive-settings">
               <label class="adaptive-mode"><input type="checkbox" id="adaptive-enabled"> Adaptive scenes by time / daylight</label>
@@ -241,76 +342,10 @@
             </div><div class="rotation-foot"><span class="safe-mark">✓</span> Full refresh only · ≥5 min floor</div>
           </section>
 
-          <div class="sidebar-footer"><span class="footer-lock" aria-hidden="true">▣</span> <span id="save-status">Loading workspace…</span> <button class="quiet-button" id="save-workspace">Save</button></div>
+
+            </section>
+          </div>
         </aside>
-
-        <section class="preview-area" aria-label="Display preview">
-          <div class="preview-header">
-            <div>
-              <div class="eyebrow">CANVAS PREVIEW <span class="live-pill"><span></span> LIVE</span></div>
-              <h2 id="preview-title">The week ahead</h2>
-            </div>
-            <div class="preview-actions">
-              <button class="quiet-button" id="week-open" type="button">Week preview</button>
-              <button class="quiet-button" id="advance" type="button" title="Advance the schedule preview manually">Next page <span aria-hidden="true">→</span></button>
-              <button class="download-button" id="download" type="button"><span aria-hidden="true">↓</span> Download PNG</button>
-            </div>
-          </div>
-
-          <div class="device-stage">
-            <div class="device-meta"><span><i class="device-dot"></i> SEEED reTERMINAL E1002</span><span>800 × 480 <b>·</b> SIX COLOR</span></div>
-            <div class="device-shell">
-              <div class="device-screen"><img id="frame" alt="800 by 480 six-color e-paper preview"></div>
-              <div class="device-bottom"><span class="device-button"></span><span class="device-name">reTerminal <b>E1002</b></span><span class="device-led"></span></div>
-            </div>
-            <p id="preview-feedback" class="rotation-note" role="status" aria-live="polite"></p>
-            <div class="preview-caption"><span><b>SIMULATED</b> · Local frame preview</span><span>NO DEVICE CONNECTED</span></div>
-          </div>
-
-          <section class="week-panel" id="week-panel" hidden aria-label="Weekly visual schedule preview">
-            <div class="field-row"><div><div class="eyebrow">GALLERY DESIGNER · PREVIEW</div><h2>Seven days of scenes</h2></div><button class="quiet-button" id="week-close" type="button">Close</button></div>
-            <p class="rotation-note">Plan from the first valid minute of the selected week. Current representative thumbnails, not future weather, sky or physical refresh predictions.</p>
-            <div class="week-form">
-              <label>Start date <input class="text-input" id="week-start" type="date" min="1970-01-01" max="2100-12-25"></label>
-              <label>Timezone <input class="text-input" id="week-zone" maxlength="80" placeholder="office or IANA timezone"></label>
-              <label>Starting page <select id="week-anchor" class="select-input"></select></label>
-              <label>First sample <input class="text-input" id="week-time-1" type="time" value="08:00"></label>
-              <label>Second sample <input class="text-input" id="week-time-2" type="time" value="12:00"></label>
-              <label>Third sample <input class="text-input" id="week-time-3" type="time" value="20:00"></label>
-            </div>
-            <button class="download-button" id="week-build" type="button">Build weekly board</button>
-            <p id="week-status" class="rotation-note" role="status" aria-live="polite"></p>
-            <div id="week-grid" class="week-grid"></div>
-          </section>
-          <div class="status-grid">
-            <article class="status-card palette-card">
-              <div class="status-title">DEVICE INKS <span>06</span></div>
-              <div class="palette-strip" id="palette-strip"></div>
-              <p>Each exported pixel is mapped to one of these six colors.</p>
-            </article>
-            <article class="status-card refresh-card">
-              <div class="status-title">REFRESH MODEL <span class="model-chip">FULL ONLY</span></div>
-              <div class="refresh-copy"><strong>One frame at a time.</strong><span>Busy-time updates collapse to the latest frame.</span></div>
-              <p id="refresh-fact">Typical refresh timing varies by color mode and panel temperature.</p>
-            </article>
-          </div>
-
-          <section class="simulator-result" id="simulator-result" hidden aria-live="polite">
-            <div class="sim-head"><div><div class="eyebrow">LOCAL SETUP SIMULATOR</div><h3>Preview setup complete</h3></div><button type="button" id="sim-close" aria-label="Close setup simulator">×</button></div>
-            <ol id="sim-steps"></ol>
-            <div class="virtual-lab">
-              <div class="virtual-lab-head"><div><div class="eyebrow">DEVICE LAB · ACCELERATED TIME</div><h3>Virtual E1002</h3><p>Offer your current preview, lose Wi-Fi, or press the virtual wake button. No real device commands are sent.</p></div><b id="virtual-state" role="status">Boot hold</b></div>
-              <div class="virtual-grid">
-                <div><div class="virtual-screen"><img id="virtual-frame" hidden alt="Last confirmed simulated e-paper frame"><div id="virtual-blank">Panel not yet refreshed</div></div><p id="virtual-panel-label" class="rotation-note">Last confirmed frame · no partial refresh</p></div>
-                <div class="virtual-telemetry"><div><span>Elapsed virtual time</span><b id="virtual-time"></b></div><div><span>Battery model (illustrative)</span><b id="virtual-battery"></b></div><progress id="virtual-battery-meter" max="100" value="100"></progress><div><span>Wi-Fi</span><b id="virtual-wifi"></b></div><div><span>Next eligible full refresh</span><b id="virtual-cooldown"></b></div><div><span>Full / cache writes</span><b id="virtual-count"></b></div><div><span>Pending</span><b id="virtual-pending"></b></div></div>
-              </div>
-              <div class="virtual-actions"><button class="download-button" id="virtual-offer">Offer current page</button><button class="quiet-button" id="virtual-wake">Wake button · poll</button><button class="quiet-button" id="virtual-network">Disconnect Wi-Fi</button><button class="quiet-button" id="virtual-30">+30 sec</button><button class="quiet-button" id="virtual-300">+5 min</button><button class="quiet-button" id="virtual-day">+24 hours</button><button class="quiet-button" id="virtual-stuck">Simulate BUSY timeout</button><button class="quiet-button" id="virtual-charge">Recharge model</button><button class="quiet-button" id="virtual-reboot">Virtual reboot</button></div>
-              <div class="section-label">RECENT DEVICE EVENTS</div><ol class="virtual-log" id="virtual-log"></ol>
-              <p class="rotation-note">The browser model uses 30s illustrative refresh duration, 5min boot hold and completed-to-next-refresh spacing, retry backoff, and 24h maintenance. Battery coefficients are arbitrary, not measured runtime. Virtual buttons are simulator controls, not confirmed physical E1002 button mappings.</p>
-            </div><div class="sim-stop"><span>PHYSICAL FLASH</span><b>NOT RUN</b><small>No device or USB connection is present.</small></div>
-          </section>
-
-        </section>
       </main>
       <main class="theme-studio" id="theme-studio" hidden>
         <header class="theme-studio-heading">
@@ -348,8 +383,16 @@
           </section>
         </section>
       </main>
+      <dialog id="focus-preview" class="focus-preview" aria-labelledby="focus-title">
+        <div class="focus-toolbar">
+          <div><div class="eyebrow">PRESENTATION · E1002</div><h2 id="focus-title">Scene preview</h2></div>
+          <button class="focus-close" id="focus-close" type="button" autofocus><span aria-hidden="true">×</span> Exit preview <kbd>Esc</kbd></button>
+        </div>
+        <div class="focus-canvas"><img id="focus-frame" alt="Native 800 by 480 e-paper artwork" hidden><p id="focus-feedback" role="status">Preparing native preview…</p></div>
+        <div class="focus-caption"><span>Full-screen preview · no device connection</span><span>Native 800 × 480 · 5:3</span></div>
+      </dialog>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
-      <footer class="app-footer"><span>PAPERDESK <b>·</b> M19 STUDIO</span><span>LOCAL ONLY <b>·</b> OPTIONAL PUBLIC FORECAST & SKY · NO ACCOUNTS</span></footer>
+      <footer class="app-footer"><span>PAPERDESK <b>·</b> GALLERY STUDIO</span><span>LOCAL WORKSPACE <b>·</b> OPTIONAL PUBLIC FORECAST &amp; SKY</span></footer>
     </div>
   </body>
 </html>
