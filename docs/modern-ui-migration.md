@@ -237,28 +237,30 @@ ordering or physical panel safety requirements.
 
 Owner approved the local Relay brand handoff. The Next Studio editor now
 uses Carbon (standard spacing) on first use, plus Phosphor, Ember,
-Ultraviolet and Glacier. Header and Settings share one ThemePicker and
-the versioned browser-only preference record
+Ultraviolet and Glacier, and optional light Parchment and Porcelain. Header
+and Settings share one ThemePicker and the versioned browser-only preference
+record
 `paperdesk.relay.preferences.v1` (`preset, surface, accent, compact`).
 Invalid data loads Carbon; valid named presets retain the exact approved
-pair. Custom hex draft requires surface luminance < 0.075 and ≥4.5:1
-accent/surface contrast; cancel leaves the selected pair unchanged, and
-a confirmed reset restores Carbon and standard density. Storage failure
+pair. Custom hex draft requires dark surface luminance < 0.075 or light
+surface luminance ≥ 0.65, and symmetric ≥4.5:1 accent/surface contrast;
+cancel leaves the selected pair unchanged, and a confirmed reset restores Carbon and standard density. Storage failure
 preserves session appearance with a clear local-storage status. Existing
 classic UI preference and saved workspace files are untouched.
 
 Source: **Relay brand guidelines.md** / **Relay brand tokens.json** in
-the owner-approved 2026-12-09 handoff. Verified reference archive and
-showcase SHA-256 respectively:
-`94b0d877b703845f24f228fdd9682c3fe3344833acf441acbfa67d07860098f9`,
-`a841b593dff09bd43e211a681bb883c58195d8cdf8da2a83c91cf73c28fa2a58`.
+the owner-approved 2026-12-09 handoff. Latest in-place revision adds light
+schemes. Verified reference archive and showcase SHA-256 respectively:
+`8fa0ab0cf08bacc0498a9f60e3d42f626e2564aefc55a5d73012181b5bad3735`,
+`d32b52d14e841e797e82a2a3efceabd2d57f46519c1b30c5e330226ffea030c8`.
 No new package dependency or runtime integration. The three self-hosted
 Latin variable WOFF2 files match the archive/JSON hashes (test fixtures
 in `frontend/tests/relay-appearance.test.mjs`); accompanying SIL OFL 1.1
 notices ship under `assets/font-licenses/`. Font MIME is explicit
 on Linux/Windows; generated static-only PWA cache includes font binaries
 and notices, without caching private data or live HTML. CSS uses the
-18% sRGB white-mixed divider; Material UI gets its concrete equivalent.
+18% sRGB white-mixed divider in dark mode and 22% black in light mode;
+Material UI gets its concrete equivalent.
 Dynamic custom color variables come from nonce-bearing Emotion global
 styles and are inherited by portaled dialogs; CSP remains self-only.
 Launch shell and original product mark use Carbon and amber.
@@ -286,13 +288,24 @@ sunrise schedule are unchanged; the existing 800×480 renderer, quantizer,
 gallery/art pixels and device refresh policies are untouched. No
 autonomous firmware implementation is mixed into this adoption.
 
-Local TypeScript no-emit, 31 modern tests (including actual MUI theme
+Local TypeScript no-emit, 32 modern tests (including actual MUI theme
 tokens, persistence/denial, custom color validation, navigation and
 physical payload separation), 54 classic tests, focused native route/
 renderer/entry-point checks passed. Hosted CI checks Vite's actual
 generated font URLs, binary hashes, MIME, OFL notices and static precache
 with the production embedded bundle. No local heavy browser, Vite bundle
 or firmware job was run.
+
+The updated light handoff preserves the same browser record shape and key,
+with document/MUI mode derived from the surface rather than a second
+preference. Parchment uses #fffbef / #794600 and Porcelain #f5faff /
+#195794; light chrome uses #eef0ed, #202420, #505a53 and the 22% black
+divider mix. Portaled dialogs inherit the same root variables. Status pills
+retain exact stable pairs; semantic control foregrounds select the darker
+member on light surfaces for contrast. The fixed PWA launch/offline shell
+remains Carbon, and runtime chrome uses the selected surface. Updated local
+tests cover the seven presets, light persistence/reset/custom threshold,
+mode-specific CSS and MUI tokens and unchanged physical render payloads.
 
 ## Autonomous E1002 · separate gated work
 

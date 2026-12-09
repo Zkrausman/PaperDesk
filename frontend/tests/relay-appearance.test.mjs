@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
-import {appearanceKey,relayDefault,relayPresets,relayTokens,readRelayAppearance,writeRelayAppearance,choosePreset,chooseCustom,chooseDensity,validRelayColors,luminance,accentContrast,relayRuleHex,canNavigateStudio,studioDestinations} from "../src/relayAppearance.ts";
+import {appearanceKey,relayDefault,relayPresets,relayTokens,relayLightTokens,surfaceMode,relayStyleVariables,readRelayAppearance,writeRelayAppearance,choosePreset,chooseCustom,chooseDensity,validRelayColors,luminance,accentContrast,relayRuleHex,canNavigateStudio,studioDestinations} from "../src/relayAppearance.ts";
 import {relayEditorTheme} from "../src/relayTheme.ts";
 import {renderPayload} from "../src/model.ts";
 
@@ -11,7 +11,9 @@ const expected={
   Phosphor:{surface:"#151a17",accent:"#c0f583"},
   Ember:{surface:"#211918",accent:"#ff997c"},
   Ultraviolet:{surface:"#201c2a",accent:"#cbb2ff"},
-  Glacier:{surface:"#152027",accent:"#85d9f7"}
+  Glacier:{surface:"#152027",accent:"#85d9f7"},
+  Parchment:{surface:"#fffbef",accent:"#794600"},
+  Porcelain:{surface:"#f5faff",accent:"#195794"}
 };
 const memory=(initial=null)=>{let raw=initial;return {getItem(key){assert.equal(key,appearanceKey);return raw;},setItem(key,v){assert.equal(key,appearanceKey);raw=v;}}};
 test("approved Relay presets, Carbon defaults, stable status roles and Material UI tokens",()=>{
@@ -20,11 +22,16 @@ test("approved Relay presets, Carbon defaults, stable status roles and Material 
   for(const [name,pair] of Object.entries(expected)){
     assert.ok(validRelayColors(pair.surface,pair.accent),name);
     const theme=relayEditorTheme(choosePreset(relayDefault,name));
-    assert.equal(theme.palette.mode,"dark");
+    const light=name==="Parchment"||name==="Porcelain";
+    assert.equal(theme.palette.mode,light?"light":"dark");
     assert.equal(theme.palette.primary.main,pair.accent);
     assert.equal(theme.palette.primary.contrastText,pair.surface);
     assert.equal(theme.palette.background.paper,pair.surface);
-    assert.equal(theme.palette.background.default,"#0d100f");
+    assert.equal(theme.palette.background.default,light?"#eef0ed":"#0d100f");
+    assert.equal(theme.palette.text.primary,light?"#202420":"#f3f4ed");
+    assert.equal(theme.palette.text.secondary,light?"#505a53":"#bcc3bb");
+    assert.equal(surfaceMode(pair.surface),light?"light":"dark");
+    for(const role of ["success","warning","error"])assert.ok(accentContrast(pair.surface,theme.palette[role].main)>=4.5,`semantic ${role}: ${name}`);
     assert.equal(theme.palette.divider,relayRuleHex(pair.surface));
     assert.equal(theme.shape.borderRadius,6);
     assert.match(theme.typography.fontFamily,/\bInter\b/);
@@ -33,7 +40,10 @@ test("approved Relay presets, Carbon defaults, stable status roles and Material 
     assert.equal(theme.components.MuiDialog.styleOverrides.paper.backgroundImage,"none");
   }
   assert.equal(relayRuleHex(expected.Carbon.surface),"#484749");
+  assert.equal(relayRuleHex(expected.Parchment.surface),"#c7c4ba");
+  assert.equal(relayRuleHex(expected.Porcelain.surface),"#bfc3c7");
   assert.equal(relayTokens.canvas,"#0e1110");
+  assert.deepEqual(relayLightTokens,{canvas:"#eef0ed",text:"#202420",muted:"#505a53",muiCanvas:"#eef0ed",muiText:"#202420",muiMuted:"#505a53"});
   assert.deepEqual(relayTokens.pending,{text:"#ffdc95",surface:"#3b301d"});
   assert.deepEqual(relayTokens.passed,{text:"#a6e8c2",surface:"#203329"});
   assert.deepEqual(relayTokens.historical,{text:"#d4c9ee",surface:"#322c3d"});
@@ -58,6 +68,16 @@ test("one versioned browser preference record, invalid data defaults and storage
   assert.deepEqual(readRelayAppearance(s).prefs,{preset:"Custom",surface:"#111111",accent:"#ffffff",compact:true});
   assert.equal(writeRelayAppearance(s,{...custom,accent:"not a color"}),false);
   assert.deepEqual(readRelayAppearance(s).prefs,custom);
+  for(const name of ["Parchment","Porcelain"]){
+    const chosen=choosePreset(custom,name);
+    assert.equal(writeRelayAppearance(s,chosen),true);
+    assert.deepEqual(readRelayAppearance(s).prefs,chosen);
+    assert.equal(chosen.compact,true);
+    assert.deepEqual(Object.keys(JSON.parse(s.getItem(appearanceKey))).sort(),["accent","compact","preset","surface"]);
+  }
+  const lightCustom=chooseCustom(custom,"#FCFCFC","#242424");
+  assert.equal(writeRelayAppearance(s,lightCustom),true);
+  assert.deepEqual(readRelayAppearance(s).prefs,lightCustom);
   assert.deepEqual(readRelayAppearance({getItem(){throw Error("denied")}}),{prefs:relayDefault,persistent:false});
   assert.equal(writeRelayAppearance({setItem(){throw Error("quota")}},selected),false);
   // Reset is an explicit new default record rather than clearing or changing
@@ -67,7 +87,7 @@ test("one versioned browser preference record, invalid data defaults and storage
 });
 
 test("custom colors use six-digit sRGB, surface threshold and 4.5:1 accent contrast; density independent",()=>{
-  for(const [surface,accent] of [["#ffffff","#000000"],["#505050","#ffffff"],["#000000","#555555"],["#123","#ffffff"],["#000000","rgb(1,2,3)"],["#000000","url(example)"]]){
+  for(const [surface,accent] of [["#ffffff","#aaaaaa"],["#b0b0b0","#000000"],["#505050","#ffffff"],["#000000","#555555"],["#123","#ffffff"],["#000000","rgb(1,2,3)"],["#000000","url(example)"]]){
     assert.equal(validRelayColors(surface,accent),false);
     assert.equal(chooseCustom(relayDefault,surface,accent),null);
   }
@@ -75,13 +95,50 @@ test("custom colors use six-digit sRGB, surface threshold and 4.5:1 accent contr
   assert.ok(luminance("#4b4b4b")<.075);
   assert.equal(validRelayColors("#4b4b4b","#ffffff"),true);
   assert.ok(accentContrast("#000000","#777777")>=4.5);
+  assert.equal(validRelayColors("#ffffff","#000000"),true);
+  assert.ok(accentContrast("#ffffff","#000000")>=4.5);
+  assert.equal(validRelayColors("#d9d9d9","#000000"),true);
+  assert.ok(luminance("#d3d3d3")>=.65);
+  assert.ok(luminance("#d2d2d2")<.65);
+  assert.equal(validRelayColors("#d3d3d3","#000000"),true);
+  assert.equal(validRelayColors("#d2d2d2","#000000"),false);
+  assert.equal(validRelayColors("#d0d0d0","#000000"),false);
   const compact=chooseDensity(relayDefault,true);
   const custom=chooseCustom(compact,"#0A0A0A","#E9E9E9");
   assert.deepEqual(custom,{preset:"Custom",surface:"#0a0a0a",accent:"#e9e9e9",compact:true});
   assert.equal(choosePreset(custom,"Phosphor").compact,true);
   assert.equal(chooseDensity(custom,false).accent,custom.accent);
   assert.equal(relayEditorTheme(custom).palette.primary.main,custom.accent);
+  const light=chooseCustom(compact,"#F9F9F9","#111111");
+  assert.deepEqual(light,{preset:"Custom",surface:"#f9f9f9",accent:"#111111",compact:true});
+  assert.equal(relayEditorTheme(light).palette.mode,"light");
+  assert.equal(choosePreset(light,"Carbon").compact,true);
   assert.equal(relayDefault.compact,false);
+});
+
+test("native document and portal chrome derive from the same selected surface",()=>{
+  const dark=relayStyleVariables(relayDefault);
+  const parchment=relayStyleVariables(choosePreset(relayDefault,"Parchment"));
+  const porcelain=relayStyleVariables(choosePreset(relayDefault,"Porcelain"));
+  assert.equal(dark["--pd-selected-mode"],"dark");
+  assert.equal(dark["--pd-selected-canvas"],"#0e1110");
+  assert.equal(dark["--pd-selected-rule"],"color-mix(in srgb, #201f21, white 18%)");
+  assert.equal(dark["--pd-selected-header-label"],"#ffffff");
+  for(const [vars,surface,accent] of [[parchment,"#fffbef","#794600"],[porcelain,"#f5faff","#195794"]]){
+    assert.equal(vars["--pd-selected-mode"],"light");
+    assert.equal(vars["--pd-selected-canvas"],"#eef0ed");
+    assert.equal(vars["--pd-selected-text"],"#202420");
+    assert.equal(vars["--pd-selected-muted"],"#505a53");
+    assert.equal(vars["--pd-selected-muted-surface"],"#505a53");
+    assert.equal(vars["--pd-selected-rule"],`color-mix(in srgb, ${surface}, black 22%)`);
+    assert.equal(vars["--pd-selected-header-label"],"#202420");
+    assert.equal(vars["--pd-selected-surface"],surface);
+    assert.equal(vars["--pd-selected-accent"],accent);
+  }
+  const css=readFileSync(new URL("../src/studio.css",import.meta.url),"utf8");
+  assert.ok(css.includes("color-scheme:var(--pd-selected-mode,dark)"));
+  assert.ok(css.includes("--pd-header-label:var(--pd-selected-header-label,#fff)"));
+  assert.ok(css.includes("--pd-rule:var(--pd-selected-rule"));
 });
 
 test("navigation preserves workspace guards and does not depend on appearance",()=>{

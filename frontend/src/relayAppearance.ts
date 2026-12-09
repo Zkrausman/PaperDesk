@@ -7,6 +7,8 @@ export const relayPresets={
   Ember:{surface:"#211918",accent:"#ff997c"},
   Ultraviolet:{surface:"#201c2a",accent:"#cbb2ff"},
   Glacier:{surface:"#152027",accent:"#85d9f7"},
+  Parchment:{surface:"#fffbef",accent:"#794600"},
+  Porcelain:{surface:"#f5faff",accent:"#195794"},
 } as const;
 export type RelayPreset=keyof typeof relayPresets;
 export type RelayAppearance={preset:RelayPreset|"Custom";surface:string;accent:string;compact:boolean};
@@ -21,6 +23,12 @@ export const relayTokens={
   failed:{text:"#ffb6a5",surface:"#432821"},
 } as const;
 
+export const relayLightTokens={
+  canvas:"#eef0ed",text:"#202420",muted:"#505a53",
+  muiCanvas:"#eef0ed",muiText:"#202420",muiMuted:"#505a53",
+} as const;
+export type RelayMode="dark"|"light";
+
 export const validHex=(v:unknown):v is string=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v);
 export function luminance(hex:string):number{
   if(!validHex(hex))return NaN;
@@ -28,16 +36,37 @@ export function luminance(hex:string):number{
   return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
 }
 export function accentContrast(surface:string,accent:string):number{
-  return (luminance(accent)+.05)/(luminance(surface)+.05);
+  const background=luminance(surface),foreground=luminance(accent);
+  return (Math.max(background,foreground)+.05)/(Math.min(background,foreground)+.05);
 }
 export function validRelayColors(surface:unknown,accent:unknown):boolean{
-  return validHex(surface)&&validHex(accent)&&luminance(surface)<.075&&accentContrast(surface,accent)>=4.5;
+  if(!validHex(surface)||!validHex(accent))return false;
+  const bg=luminance(surface);
+  return (bg<.075||bg>=.65)&&accentContrast(surface,accent)>=4.5;
+}
+export function surfaceMode(surface:string):RelayMode{return luminance(surface)>=.65?"light":"dark";}
+export function relayChrome(surface:string){
+  const mode=surfaceMode(surface),light=mode==="light";
+  return {mode,...(light?relayLightTokens:relayTokens),headerLabel:light?"#202420":"#ffffff",shade:light?"black":"white",mixPercent:light?22:18};
 }
 // Material UI's color utilities require concrete hex; CSS uses the exact
-// color-mix expression. Both represent the approved 18% sRGB white mix.
+// approved color-mix expression (18% white in dark, 22% black in light).
 export function relayRuleHex(surface:string):string{
   if(!validHex(surface))return "#484749";
-  return "#"+[1,3,5].map(i=>Math.round(parseInt(surface.slice(i,i+2),16)*.82+255*.18).toString(16).padStart(2,"0")).join("");
+  const light=surfaceMode(surface)==="light";
+  return "#"+[1,3,5].map(i=>Math.round(parseInt(surface.slice(i,i+2),16)*(light ? .78 : .82)+(light ? 0 : 255*.18)).toString(16).padStart(2,"0")).join("");
+}
+// Inherited by the main shell and portaled dialogs without inline styles.
+export function relayStyleVariables(prefs:RelayAppearance){
+  const chrome=relayChrome(prefs.surface);
+  return {
+    "--pd-selected-surface":prefs.surface,"--pd-selected-accent":prefs.accent,
+    "--pd-selected-mode":chrome.mode,"--pd-selected-canvas":chrome.canvas,"--pd-selected-text":chrome.text,
+    "--pd-selected-muted":chrome.muted,"--pd-selected-muted-surface":chrome.muiMuted,
+    "--pd-selected-header-label":chrome.headerLabel,"--pd-selected-shade":chrome.shade,
+    "--pd-selected-rule":`color-mix(in srgb, ${prefs.surface}, ${chrome.shade} ${chrome.mixPercent}%)`,
+    "--pd-selected-row":prefs.compact?"8px":"16px",
+  };
 }
 export function isPreset(value:unknown):value is RelayPreset{
   return typeof value==="string"&&Object.prototype.hasOwnProperty.call(relayPresets,value);

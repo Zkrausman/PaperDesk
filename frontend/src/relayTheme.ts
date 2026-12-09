@@ -1,16 +1,20 @@
 import {createTheme} from "@mui/material/styles";
-import {relayTokens,relayRuleHex,type RelayAppearance} from "./relayAppearance.ts";
+import {relayTokens,relayChrome,relayRuleHex,type RelayAppearance} from "./relayAppearance.ts";
 
 const heading={fontFamily:'"Space Grotesk", system-ui, sans-serif',lineHeight:1.06,letterSpacing:"-.045em"};
 export function relayEditorTheme(prefs:RelayAppearance){
+  const chrome=relayChrome(prefs.surface),light=chrome.mode==="light";
+  // The status pills always use the approved text/surface pairs. Semantic
+  // control foregrounds use the darker member on light panels for contrast.
+  const semantic=(role:{text:string;surface:string})=>light?{main:role.surface,contrastText:role.text}:{main:role.text,contrastText:role.surface};
   return createTheme({
     palette:{
-      mode:"dark",primary:{main:prefs.accent,contrastText:prefs.surface},
-      background:{default:relayTokens.muiCanvas,paper:prefs.surface},
-      text:{primary:relayTokens.muiText,secondary:relayTokens.muiMuted},
-      success:{main:relayTokens.passed.text,contrastText:relayTokens.passed.surface},
-      warning:{main:relayTokens.pending.text,contrastText:relayTokens.pending.surface},
-      error:{main:relayTokens.failed.text,contrastText:relayTokens.failed.surface},
+      mode:chrome.mode,primary:{main:prefs.accent,contrastText:prefs.surface},
+      background:{default:chrome.muiCanvas,paper:prefs.surface},
+      text:{primary:chrome.muiText,secondary:chrome.muiMuted},
+      success:semantic(relayTokens.passed),
+      warning:semantic(relayTokens.pending),
+      error:semantic(relayTokens.failed),
       divider:relayRuleHex(prefs.surface),
     },
     shape:{borderRadius:6},
@@ -30,7 +34,7 @@ export function relayEditorTheme(prefs:RelayAppearance){
       MuiDialog:{styleOverrides:{paper:{backgroundImage:"none",border:"1px solid #657065"}}},
       MuiDialogTitle:{styleOverrides:{root:{...heading,fontSize:26,fontWeight:650}}},
       MuiNativeSelect:{styleOverrides:{select:{borderRadius:4}}},
-      MuiCssBaseline:{styleOverrides:{body:{backgroundColor:relayTokens.canvas,color:relayTokens.text}}},
+      MuiCssBaseline:{styleOverrides:{body:{backgroundColor:chrome.canvas,color:chrome.text}}},
     }
   });
 }

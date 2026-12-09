@@ -1,6 +1,6 @@
 import {useState,useId,type ReactNode} from "react";
 import {Box,Button,Dialog,DialogActions,DialogContent,DialogTitle,FormControlLabel,GlobalStyles,Stack,Switch,TextField,Typography} from "@mui/material";
-import {accentContrast,chooseCustom,chooseDensity,choosePreset,relayDefault,relayPresets,validHex,validRelayColors,readRelayAppearance,writeRelayAppearance,type RelayAppearance,type RelayPreset} from "./relayAppearance.ts";
+import {accentContrast,chooseCustom,chooseDensity,choosePreset,relayDefault,relayPresets,surfaceMode,relayStyleVariables,validHex,validRelayColors,readRelayAppearance,writeRelayAppearance,type RelayAppearance,type RelayPreset} from "./relayAppearance.ts";
 
 const storage={
   getItem:(key:string)=>globalThis.localStorage.getItem(key),
@@ -20,10 +20,7 @@ export function useRelayAppearance(){
 // attributes. Portaled dialogs inherit the same variables at document root.
 export function RelayGlobals({prefs}:{prefs:RelayAppearance}){
   return <GlobalStyles styles={{
-    ":root":{
-      "--pd-selected-surface":prefs.surface,"--pd-selected-accent":prefs.accent,
-      "--pd-selected-row":prefs.compact?"8px":"16px",
-    },
+    ":root":relayStyleVariables(prefs),
     ".MuiDialog-paper :focus-visible":{outline:"3px solid "+prefs.accent,outlineOffset:"2px"},
   }}/>;
 }
@@ -48,14 +45,17 @@ export function ThemePicker({prefs,save}:{prefs:RelayAppearance;save:(p:RelayApp
   const colorsValid=validHex(surface)&&validHex(accent);
   function startEdit(){setSurface(prefs.surface);setAccent(prefs.accent);setEditing(true);}
   return <Stack spacing={2}>
-    <Box className="pd-relay-picker" role="group" aria-label="Relay appearance presets">
-      {(Object.entries(relayPresets) as [RelayPreset,{surface:string;accent:string}][]).map(([name,pair])=><button key={name} type="button" className="pd-palette-tile" aria-pressed={prefs.preset===name} onClick={()=>{setEditing(false);save(choosePreset(prefs,name));}}>
-        <Box className="pd-palette-sample" sx={{backgroundColor:pair.surface,color:pair.accent}}><span>Aa</span><i aria-hidden="true"/></Box>
-        <span>{name}</span>
-      </button>)}
-    </Box>
+    {(["dark","light"] as const).map(mode=><Box className="pd-scheme-group" key={mode} role="group" aria-label={mode==="dark"?"Dark schemes":"Light schemes"}>
+      <Typography variant="subtitle2" component="h3">{mode==="dark"?"Dark":"Light"}</Typography>
+      <Box className="pd-relay-picker">
+        {(Object.entries(relayPresets) as [RelayPreset,{surface:string;accent:string}][]).filter(([,pair])=>surfaceMode(pair.surface)===mode).map(([name,pair])=><button key={name} type="button" className="pd-palette-tile" aria-pressed={prefs.preset===name} onClick={()=>{setEditing(false);save(choosePreset(prefs,name));}}>
+          <Box className="pd-palette-sample" sx={{backgroundColor:pair.surface,color:pair.accent}}><span>Aa</span><i aria-hidden="true"/></Box>
+          <span>{name}</span>
+        </button>)}
+      </Box>
+    </Box>)}
     <Box className="pd-setting-row">
-      <Box><Typography variant="h3">Custom theme{prefs.preset==="Custom"?" · active":""}</Typography><Typography variant="body2" color="text.secondary">Choose your own dark surface and readable accent.</Typography></Box>
+      <Box><Typography variant="h3">Custom theme{prefs.preset==="Custom"?" · active":""}</Typography><Typography variant="body2" color="text.secondary">Choose your own dark or light surface and readable accent.</Typography></Box>
       <Button variant="outlined" onClick={startEdit} disabled={editing}>Edit colors</Button>
     </Box>
     {editing&&<Box className="pd-custom-editor">
@@ -63,7 +63,7 @@ export function ThemePicker({prefs,save}:{prefs:RelayAppearance;save:(p:RelayApp
       <Box className="pd-custom-preview" sx={{backgroundColor:colorsValid?surface:prefs.surface,color:colorsValid?accent:prefs.accent}}>
         <Typography variant="h3">Workspace preview</Typography><Typography variant="caption" component="div">Selected scene · local preview</Typography>
       </Box>
-      <Typography variant="body2" role="status" aria-live="polite" color={valid?"success.main":"text.secondary"}>{valid?`Accent/surface contrast ${accentContrast(surface,accent).toFixed(2)}:1 · dark-theme target met.`:"Use two six-digit hex colors, a dark surface, and an accent with at least 4.5:1 contrast."}</Typography>
+      <Typography variant="body2" role="status" aria-live="polite" color={valid?"success.main":"text.secondary"}>{valid?`Accent/surface contrast ${accentContrast(surface,accent).toFixed(2)}:1 · ${surfaceMode(surface)}-theme target met.`:"Use two six-digit hex colors, a dark or light surface, and an accent with at least 4.5:1 contrast."}</Typography>
       <Stack direction="row" spacing={1}><Button onClick={()=>setEditing(false)}>Cancel</Button><Button variant="contained" disabled={!valid} onClick={()=>{const next=chooseCustom(prefs,surface,accent);if(next){setEditing(false);save(next);}}}>Apply theme</Button></Stack>
     </Box>}
   </Stack>;
@@ -84,7 +84,7 @@ export function AppearanceSettings({prefs,save,persistent}:{prefs:RelayAppearanc
   return <Box className="pd-settings-workspace">
     <Box><Typography variant="overline" color="text.secondary">PaperDesk / local preferences</Typography><Typography variant="h1" component="h1">Settings</Typography><Typography variant="body1" color="text.secondary">Choose how this studio looks and reads.</Typography></Box>
     <section className="pd-settings-panel">
-      <Typography variant="h2" component="h2">Appearance</Typography><Typography variant="body2" color="text.secondary">Five Relay presets or a custom dark theme. This changes only the editor.</Typography>
+      <Typography variant="h2" component="h2">Appearance</Typography><Typography variant="body2" color="text.secondary">Seven Relay presets or a custom light or dark theme. This changes only the editor.</Typography>
       <ThemePicker prefs={prefs} save={save}/>
     </section>
     <section className="pd-settings-panel">
