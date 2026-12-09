@@ -180,6 +180,10 @@ go run ./cmd/device-feed -addr 192.168.1.10:8081 -token-file .paperdesk/device/f
 3. Keep the device connected to the local network. Allow normal polling, retry backoff, and the five-minute post-refresh cooldown; do not power-cycle or repeatedly press refresh. If a preceding frame is still in flight, the white candidate waits. Wait for the accepted full-refresh serial status and verify the actual panel is uniformly white and idle. If the verified frame was already white, no extra refresh is required merely to repeat the request. An offline/busy/faulted device cannot be cleared by this feed until it recovers safely; the command does not override the fault latch. The separate five-second green-button procedure in Seeed's owner guide applies only to factory firmware.
 4. After visually confirming the white image and that the panel is idle, switch the device off for storage using the hardware power switch and stop the clear feed. Do not resume the normal playlist first. A successfully cached blank frame is the last-good frame on an offline reboot; if cache saving failed, the older cache may still be recovered. The clear workflow changes displayed content; it does not securely erase flash, the older journal slot, original photos, workspace, or calendar data. Restore the ordinary feed before the next use when desired.
 
+## Future autonomous-device design
+
+The [standalone feasibility and storage budget](autonomous-design.md) is queued after React/PWA parity and the [two-round bug bash](../docs/bug-bash-matrix.md). It is a design only; the existing feed remains the supported fallback.
+
 ## Physical acceptance checklist (all pending)
 
 - [ ] Confirm this is the E1002 (not E1001/E1003/E1004), actual 32 MB flash, 8 MB OPI PSRAM and matching panel wiring; recoverable stock firmware/settings backup exists before flashing.
