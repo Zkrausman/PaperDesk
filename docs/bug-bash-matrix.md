@@ -153,3 +153,32 @@ power-loss, native Windows interactive launch, mobile OS installation and
 screen-reader/full contrast qualification remain separate acceptance
 limits. The standalone autonomous package/cycle is still a host-only
 model, not a compiled target provisioning/RTC/provider implementation.
+
+### Portable candidate receipt
+
+The package-source commit was
+`1ebf084ca380865d3b53fecfd936b7ad786ace3f` (the exact tested runtime
+commit above plus verification documentation and package-document
+inclusion; no application/firmware source changes). Independent repeated
+Vite builds produced identical complete asset hashes. The private
+`--modern --verify --milestone m26` packaging run compared every repeated
+binary and archive byte-for-byte, then verified each ZIP member against
+its included checksum manifest:
+
+| Candidate | Bytes | SHA-256 |
+|---|---:|---|
+| Linux x64 | 39,871,257 | `a2df670488e24f2a88d3056be84c95a9bed29e69df600772a562e1107b5004a9` |
+| Windows x64 | 40,149,123 | `0b3efc3fbcb24b4d60170953ef375a53a7f8ea7b349e5d01276aca74f407ad74` |
+
+Actual packaged Linux host started on ephemeral loopback, served both
+classic and Next Studio with nonce-bearing HTML and the PWA, and shut
+down gracefully. Packaged pack-frame/feed offline verification and
+standalone CLI offline-reboot simulation passed. Windows artifacts
+are reproducible PE binaries; hosted Windows runtime tests passed
+the exact application source, but interactive Windows startup was not
+performed. Release packaging lowest sampled available RAM 7.97 GiB.
+The packages and complete manifest are in the isolated private
+`.paperdesk/heavy-acceptance.*/portable-m26/` directory, not published.
+This post-package document receipt does not change the tested runtime
+or package bytes. Heavy verification ended with no job still running;
+no deployment was replaced.
