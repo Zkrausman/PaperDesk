@@ -343,3 +343,17 @@ target architecture and acceptance requirements include:
 
 No target firmware implementation, actual device/credential/config change or
 provisioning is performed during this UI migration slice.
+
+
+## Exclusive acceptance update · 2026-12-09
+
+The [exclusive local acceptance record](bug-bash-matrix.md#exclusive-local-acceptance--2026-12-09)
+supersedes the earlier pending browser/target-build statements for the
+tested runtime source. Actual isolated Chrome desktop/mobile emulation,
+PWA installability diagnostics/offline recovery, synthetic feature
+workflows and full tagged Go race/vet/build passed. Phone scene management
+is collapsible after the initial real screenshot exposed the preview
+being pushed below the viewport. The standalone target remains future
+work; actual physical panel, native Windows interactive and mobile OS
+installation checks remain separately qualified. No classic default
+switch or deployment was performed.

@@ -111,3 +111,45 @@ After the two lightweight rounds, the owner explicitly authorized the
 [standalone E1002 host-only v1 slice](../firmware/autonomous-design.md)
 while the remaining heavy acceptance is pending. This does not authorize
 target compiler/physical flash/provider or deployment operations.
+
+
+## Exclusive local acceptance · 2026-12-09
+
+Owner granted a sequential heavy window. Runtime/source candidate
+`c69a41ff67453762a07f42d01e32bb8a9a61d496` (the previously reviewed Relay
+candidate plus the reversible phone scene-tools refinement). The first
+real phone capture showed scene management pushed the preview below the
+viewport; mobile now starts with the two-column chooser and collapsed
+management, exposes a labeled expand/collapse control, and was retested
+on the compiled candidate. No actual saved workspace or running demo was
+modified.
+
+| Gate | Exact evidence |
+|---|---|
+| Browser | Google Chrome 159.0.8154.58, Playwright 1.64.0 (existing isolated local tools); actual tagged embedded host on a fresh ephemeral loopback port/synthetic data. 22 checks passed; 16 PNG screenshots. Desktop 1440×900 and 1920×1080, mobile emulation 390×844 and 844×390, phone preview starts at 707px and scene tools reverse, no horizontal overflow. |
+| Appearance/native pixels | All three local fonts loaded; Carbon, Parchment, Porcelain, custom validation, compact persistence/reload, reset and presentation/Escape verified. Actual 800×480 six-ink RGBA frame identical across editor schemes (zero non-palette pixels). Explicit physical light/dark palettes changed frame independently. |
+| Feature workflow | Real synthetic forecast, widget editing, gallery import/album, ICS import, adaptive test, week plan, eight-scene save, exact backup download/preview/explicit restore and verification on reload. |
+| PWA | Secure controlled loopback context; 14 static-only cache paths (no live HTML, API, config or photo); real disconnected navigation recovered static shell, reconnect restored appearance. Isolated persistent non-incognito Chromium profile reported zero CDP installability errors. No OS install or actual mobile-device execution. |
+| Runtime | No page errors, console errors/CSP failures or unexpected external page requests. |
+| Full Go | `go test -p 2 -race -tags modernui -count=1 ./...` passed, including embedded production bundle and all renderer/durability/schedule/standalone tests; `go vet -p 2 -tags modernui ./...` and `go build -p 2 -tags modernui -mod=readonly -trimpath -buildvcs=false ./...` passed. |
+| Native exported artifact | Synthetic browser weather PNG SHA-256 `23970101d6e0bcb4e8857c51d6f317dfe65ece9b407b1d19990dc15ca26e5d3c`; actual pack-frame output 192,020-byte PDK1 SHA-256 `6cc35728c7e7a18721e7491b47992002d5d97988baf9eb0ba6cab43dd0d5fa69`. |
+| Firmware | Portable C++17 ASan/UBSan simulation passed all 22 listed checks. Pinned unconfigured E1002 target compile passed; see [firmware verification](../firmware/verification.md). No flashing or physical measurement. |
+| Hosted | [Linux/Windows run 48393398494](https://github.com/Zkrausman/PaperDesk/actions/runs/48393398494) passed exact runtime/source commit c69a41f. Native interactive Windows runtime remains separate. |
+
+Resource guard admitted every local heavy job only at ≥6 GiB available and
+checked PSI at start and periodic samples; jobs were serialized with Go
+`-p 2` and Arduino `--jobs 2`. Full-race lowest sampled available RAM
+7.03 GiB, browser 7.64 GiB, target 7.58 GiB; memory PSI stayed below
+the sustained-pressure cutoff. Evidence/logs/screenshots are in the
+ignored private `.paperdesk/heavy-acceptance.*/` directory. The tracked
+`tools/verify_studio_browser.cjs` makes the browser acceptance repeatable
+with explicitly chosen installed tools. Local portable candidate packages
+use the opt-in `--modern --verify` script and their separately generated
+manifest records archive/binary/frontend asset hashes. Classic remains
+default and no deployment replacement has been authorized.
+
+Physical E1002 swatches/timing/BUSY/sleep/current and actual flash
+power-loss, native Windows interactive launch, mobile OS installation and
+screen-reader/full contrast qualification remain separate acceptance
+limits. The standalone autonomous package/cycle is still a host-only
+model, not a compiled target provisioning/RTC/provider implementation.

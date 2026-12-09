@@ -138,3 +138,37 @@ workspace. Visual browser click-through and canvas acceptance remain unverified.
 Independent source review found no concrete regression in the inspected
 transaction logic. No physical or network device checks, native Windows
 execution, full race, browser, firmware or bundle builds were performed.
+
+
+## Exclusive verification follow-up · 2026-12-09
+
+Exact runtime/source candidate `c69a41ff67453762a07f42d01e32bb8a9a61d496`;
+owner authorized the sequential heavy window, no flashing. Fresh
+unconfigured sketch staging copied only the six known source/example
+files (no private configuration), verified Arduino CLI 1.6.0,
+ESP32 Arduino 3.3.10, existing pinned Seeed_GxEPD2/Adafruit libraries and
+the documented E1002 32M/OPI/large LittleFS FQBN. Compile used
+`--jobs 2` and an isolated build/output directory.
+
+- Program storage reported 1,059,207 / 4,718,592 bytes (22%).
+- Static dynamic-memory report: 62,808 / 327,680 bytes (19%);
+  264,872 bytes reported left. Not a measurement of runtime internal
+  heap, PSRAM, panel behavior, battery or real LittleFS free bytes.
+- Application binary: 1,059,456 bytes, SHA-256
+  `98221372f78d389d0f036db91e91f54524caeda944e6f783f066d0fe411b8a76`.
+- Merged image: 33,554,432 bytes, SHA-256
+  `ffc98cf60e548b3033538f01f37e0505426ec25f72b045bb625b0424a08bdace`.
+- Partitions binary: 3,072 bytes, SHA-256
+  `d8bdbdc14e4638b764b6b67fbe7dd2ad82592f8ee24a8615e781d7ed0dbcd0af`.
+
+The C++17 portable core was compiled using g++ with
+`-O1 -fsanitize=address,undefined -fno-omit-frame-pointer` and four
+previous synthetic PDK1 inputs. All 22 reported checks passed (including
+audit recovery/dirty retry and maintenance), with no sanitizer errors.
+Target compile now verifies that the existing revised VFS adapter links
+against the pinned target SDK. The new standalone **Go host simulation**
+also passed full host race tests; it is not included in this ESP32 binary.
+
+Evidence in ignored `.paperdesk/heavy-acceptance.*/firmware-artifacts/` and
+build/simulation logs. No use of stock or owner configuration, network
+credentials, USB/serial, flash, or physical display.
