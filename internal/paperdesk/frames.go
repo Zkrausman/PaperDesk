@@ -13,6 +13,8 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -102,12 +104,67 @@ func ValidateFrame(data []byte) error {
 	return nil
 }
 func LoadFrame(path string) ([]byte, error) {
-	data, e := readBounded(path, FrameWireSize)
+	data, e := readDeviceFile(path, FrameWireSize)
 	if e != nil {
 		return nil, e
 	}
 	return data, ValidateFrame(data)
 }
+
+// Read explicitly selected feed input using the existing bounded, no-follow
+// regular-file reader on Linux and Windows. Return only fixed diagnostics,
+// never filenames or file contents.
+func readDeviceFile(path string, max int) ([]byte, error) {
+	if !safeRegularSubscriptionSupported {
+		return nil, errors.New("safe device feed file access requires Linux or Windows")
+	}
+	absolute, err := filepath.Abs(path)
+	if path == "" || err != nil || validateSubscriptionPath(absolute) != nil {
+		return nil, errors.New("select a local regular file")
+	}
+	root, err := os.OpenRoot(filepath.Dir(absolute))
+	if err == nil {
+		defer root.Close()
+		if validateSubscriptionRoot(root) != nil {
+			return nil, errors.New("select a local regular file")
+		}
+		var data []byte
+		data, err = readRegularBounded(root, filepath.Base(absolute), max)
+		if err == nil {
+			return data, nil
+		}
+	}
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return nil, os.ErrNotExist
+	case errors.Is(err, errNotRegular):
+		return nil, errors.New("select a regular file, not a link or directory")
+	case errors.Is(err, errRegularLimit):
+		return nil, errors.New("file exceeds the size limit")
+	case errors.Is(err, errSourceChanged):
+		return nil, errors.New("file changed while being read; retry")
+	default:
+		return nil, errors.New("file could not be read; check local permissions")
+	}
+}
+
+// ReadDeviceTokenFile never exposes a filename or token in a diagnostic.
+// Accept the customary trailing newline (including CRLF), not unbounded input.
+func ReadDeviceTokenFile(path string) (string, error) {
+	raw, err := readDeviceFile(path, 130)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", errors.New("token file not found; create it privately and pass -token-file")
+		}
+		return "", fmt.Errorf("token file: %w; use a private file containing 32–128 ASCII token characters", err)
+	}
+	token := strings.TrimSpace(string(raw))
+	if ValidateDeviceToken(token) != nil {
+		return "", errors.New("token file must contain a 32–128 character token using only ASCII letters, digits, underscores or hyphens; do not paste it into the command")
+	}
+	return token, nil
+}
+
 func PublishFrame(path string, data []byte) error {
 	if e := ValidateFrame(data); e != nil {
 		return e

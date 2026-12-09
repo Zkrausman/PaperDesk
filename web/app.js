@@ -5,6 +5,7 @@ import { normalizeCuration,toggleFavorite,albumNameOK,collectionIDs } from "/pho
 import { minimumCheckMs,timeMinutes,formatMinutes,canSelectAdaptive,validAdaptive,afterPageRemoved } from "/adaptive-scenes.mjs";
 import { compositionPreset,validComposition,moveWidget,newWidget,compositionFile } from "/widget-studio.mjs";
 import { VirtualDevice } from "/virtual-device.mjs";
+import {setupFailureMessage,startupFailureMessage,setupResultCurrent} from "/setup-readiness.mjs";
 import { HEIGHT, WIDTH, quantizeRGBA } from "/quantize.mjs";
 
 import { pageAtElapsed, photoAtElapsed } from "/rotation.mjs";
@@ -1035,16 +1036,28 @@ async function downloadFrame() {
   }
 }
 
+let setupCheckPending = false;
 async function runSetupSimulator() {
-  if (!workspace) return;
+  const scene = activeScene();
+  if (!workspace || !scene) return announce(startupFailureMessage);
+  if (setupCheckPending) return;
+  setupCheckPending = true;
+  simPanel.hidden = true;
+  const checked = {sceneId:activeId,version:renderVersion};
+  let status;
   try {
     const response = await fetch("/api/setup-simulation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sceneId:activeId,...renderThemePayload(structuredClone(activeScene())),photoIndex:activeScene().photoIds?.length?photoIndex:0}),
+      body: JSON.stringify({ sceneId:checked.sceneId,...renderThemePayload(structuredClone(scene)),photoIndex:scene.photoIds?.length?photoIndex:0}),
     });
+    status = response.status;
+    if (!response.ok) throw new Error("setup check failed");
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Setup simulation failed.");
+    if (!setupResultCurrent(checked,{sceneId:activeId,version:renderVersion},result)) {
+      if (checked.sceneId!==activeId || checked.version!==renderVersion) return announce("Preview changed during the setup check. Open Device lab again for the current page.");
+      throw new Error("invalid setup response");
+    }
     const list = $("#sim-steps");
     list.replaceChildren();
     for (const step of result.steps) {
@@ -1054,10 +1067,10 @@ async function runSetupSimulator() {
     }
     simPanel.hidden = false;
     paintVirtual();
-    revealPanel(simPanel);
-  } catch (error) {
-    announce(error.message);
-  }
+    if (!$("#page-editor").hidden) revealPanel(simPanel);
+  } catch (_error) {
+    announce(setupFailureMessage(status));
+  } finally {setupCheckPending = false;}
 }
 
 function virtualTime(seconds) {
@@ -1143,7 +1156,7 @@ async function start() {
     syncEditor();
     await requestRender();
   } catch (_error) {
-    setSaveStatus("failed","Load failed");setRenderState("error","Unavailable");announce("PaperDesk could not load its local profile.");
+    setSaveStatus("failed","Load failed");setRenderState("error","Unavailable");announce(startupFailureMessage);
   }
 }
 

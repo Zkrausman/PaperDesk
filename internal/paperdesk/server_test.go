@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -190,5 +191,37 @@ func TestLocalStaticPageAndSecurityHeaders(t *testing.T) {
 	}
 	if !strings.Contains(response.Header().Get("Content-Security-Policy"), "connect-src 'self'") {
 		t.Fatal("local-only connect policy missing")
+	}
+}
+
+func TestSetupReadinessUsesSavedSceneAndNeverClaimsDeviceCheck(t *testing.T) {
+	store, err := OpenWorkspace(filepath.Join(t.TempDir(), "workspace.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := store.Get()
+	w.Scenes[0].ID = "custom-setup-scene"
+	w.Rotation.PageIDs[0] = w.Scenes[0].ID
+	if _, err := store.Save(w); err != nil {
+		t.Fatal(err)
+	}
+	web := fstest.MapFS{"web/index.html": &fstest.MapFile{Data: []byte("test")}}
+	h := NewContentHandler(web, store, NewLocalContent(t.TempDir()))
+	response := postJSON(h, "/api/setup-simulation", []byte(`{"sceneId":"custom-setup-scene"}`))
+	if response.Code != 200 || !strings.Contains(response.Body.String(), "-check") || !strings.Contains(response.Body.String(), "feed or USB") ||
+		!strings.Contains(response.Body.String(), `"physicalFlashAttempted":false`) {
+		t.Fatalf("saved scene setup status = %d: %s", response.Code, response.Body.String())
+	}
+	response = postJSON(h, "/api/setup-simulation", []byte(`{"sceneId":"weather"}`))
+	if response.Code != 422 {
+		t.Fatalf("deleted scene status = %d", response.Code)
+	}
+	response = postJSON(h, "/api/setup-simulation", []byte(`{"sceneId":"secret-value","scene":{"id":"different-secret","kind":"bad"}}`))
+	if response.Code != 422 || strings.Contains(response.Body.String(), "secret") {
+		t.Fatalf("invalid scene diagnostic = %d: %s", response.Code, response.Body.String())
+	}
+	response = postJSON(h, "/api/setup-simulation", []byte(`{"private-token-example":"secret"}`))
+	if response.Code != 400 || strings.Contains(response.Body.String(), "private-token-example") {
+		t.Fatalf("setup parser echoed supplied fields: %d: %s", response.Code, response.Body.String())
 	}
 }

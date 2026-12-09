@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"image/png"
 	"net/http/httptest"
+	"os"
 	"paperdesk/internal/paperdesk"
 	"path/filepath"
 	"strings"
@@ -22,7 +23,7 @@ func TestEmbeddedEditorEntryPoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(t.TempDir()))
-	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/", "id=\"weather-import\""}, {"/", "id=\"office-save\""}, {"/", "id=\"sky-settings-save\""}, {"/", "id=\"theme-studio\""}, {"/api/themes", "\"id\":\"midnight\""}, {"/theme-studio.mjs", "contrastRatio"}, {"/sky-status.mjs", "skyFrameKey"}, {"/api/sky/settings", "\"contactSaved\":false"}, {"/api/office", "\"weatherProvider\":\"manual\""}, {"/", "id=\"sky-apply\""}, {"/", "id=\"museum-caption\""}, {"/daily-frame.mjs", "dailyFrameKey"}, {"/weather-status.mjs", "weatherFrameKey"}, {"/app.js", "/api/workspace"}, {"/api/museum", "\"fallback\":false"}, {"/", "id=\"museum-context\""}, {"/photo-curation.mjs", "collectionIDs"}, {"/", "id=\"photo-collection-filter\""}, {"/adaptive-scenes.mjs", "canSelectAdaptive"}, {"/", "id=\"adaptive-enabled\""}, {"/widget-studio.mjs", "validComposition"}, {"/", "id=\"custom-grid\""}, {"/virtual-device.mjs", "VirtualDevice"}, {"/", "id=\"virtual-offer\""}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":15"}, {"/api/content", "\"available\":false"}} {
+	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/", "id=\"weather-import\""}, {"/", "id=\"office-save\""}, {"/", "id=\"sky-settings-save\""}, {"/", "id=\"theme-studio\""}, {"/api/themes", "\"id\":\"midnight\""}, {"/theme-studio.mjs", "contrastRatio"}, {"/sky-status.mjs", "skyFrameKey"}, {"/api/sky/settings", "\"contactSaved\":false"}, {"/api/office", "\"weatherProvider\":\"manual\""}, {"/", "id=\"sky-apply\""}, {"/", "id=\"museum-caption\""}, {"/daily-frame.mjs", "dailyFrameKey"}, {"/weather-status.mjs", "weatherFrameKey"}, {"/app.js", "/api/workspace"}, {"/api/museum", "\"fallback\":false"}, {"/", "id=\"museum-context\""}, {"/photo-curation.mjs", "collectionIDs"}, {"/", "id=\"photo-collection-filter\""}, {"/adaptive-scenes.mjs", "canSelectAdaptive"}, {"/", "id=\"adaptive-enabled\""}, {"/widget-studio.mjs", "validComposition"}, {"/", "id=\"custom-grid\""}, {"/virtual-device.mjs", "VirtualDevice"}, {"/setup-readiness.mjs", "setupFailureMessage"}, {"/", "id=\"virtual-offer\""}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":15"}, {"/api/content", "\"available\":false"}} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest("GET", route.path, nil))
 		if w.Code != 200 || !strings.Contains(w.Body.String(), route.fragment) {
@@ -448,5 +449,47 @@ func TestFullscreenStudioEntryPoint(t *testing.T) {
 	h.ServeHTTP(rr, req)
 	if rr.Code != 200 || store.Get().Version != paperdesk.WorkspaceVersion || store.Get().Scenes[len(doc.Scenes)-1].ID != s.ID {
 		t.Fatal(rr.Code)
+	}
+}
+
+func TestLocalSetupDiagnostics(t *testing.T) {
+	dir := t.TempDir()
+	workspace := filepath.Join(dir, "private-workspace.json")
+	_, _, err := openLocalSetup("", dir)
+	if err == nil || !strings.Contains(err.Error(), "-workspace") {
+		t.Fatal("missing workspace not diagnosed")
+	}
+	_, _, err = openLocalSetup(workspace, "")
+	if err == nil || !strings.Contains(err.Error(), "-data") {
+		t.Fatal("missing data not diagnosed")
+	}
+	if store, content, err := openLocalSetup(workspace, dir); err != nil || store == nil || content == nil {
+		t.Fatal("fresh setup failed", err)
+	}
+	secret := "SYNTHETIC-PRIVATE-INPUT"
+	invalid := []byte(secret)
+	if err := os.WriteFile(workspace, invalid, 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = openLocalSetup(workspace, dir)
+	if err == nil || !strings.Contains(err.Error(), "back it up") || strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), dir) {
+		t.Fatal("workspace diagnostic not safe")
+	}
+	if b, err := os.ReadFile(workspace); err != nil || !bytes.Equal(b, invalid) {
+		t.Fatal("invalid workspace modified")
+	}
+	if err := os.Remove(workspace); err != nil {
+		t.Fatal(err)
+	}
+	profile := filepath.Join(dir, "office-location.json")
+	if err := os.WriteFile(profile, invalid, 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = openLocalSetup(workspace, dir)
+	if err == nil || !strings.Contains(err.Error(), "back up") || strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), dir) {
+		t.Fatal("profile diagnostic not safe")
+	}
+	if b, err := os.ReadFile(profile); err != nil || !bytes.Equal(b, invalid) {
+		t.Fatal("invalid profile modified")
 	}
 }

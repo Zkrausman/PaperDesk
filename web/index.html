@@ -99,7 +99,7 @@
             <div id="week-grid" class="week-grid"></div>
           </section>
           <section class="simulator-result" id="simulator-result" tabindex="-1" hidden aria-live="polite">
-            <div class="sim-head"><div><div class="eyebrow">LOCAL SETUP SIMULATOR</div><h3>Preview setup complete</h3></div><button type="button" id="sim-close" aria-label="Close setup simulator">×</button></div>
+            <div class="sim-head"><div><div class="eyebrow">LOCAL SETUP SIMULATOR</div><h3>Local preview checked</h3></div><button type="button" id="sim-close" aria-label="Close setup simulator">×</button></div>
             <ol id="sim-steps"></ol>
             <div class="virtual-lab">
               <div class="virtual-lab-head"><div><div class="eyebrow">DEVICE LAB · ACCELERATED TIME</div><h3>Virtual E1002</h3><p>Offer your current preview, lose Wi-Fi, or press the virtual wake button. No real device commands are sent.</p></div><b id="virtual-state" role="status">Boot hold</b></div>
@@ -110,7 +110,7 @@
               <div class="virtual-actions"><button class="download-button" id="virtual-offer">Offer current page</button><button class="quiet-button" id="virtual-wake">Wake button · poll</button><button class="quiet-button" id="virtual-network">Disconnect Wi-Fi</button><button class="quiet-button" id="virtual-30">+30 sec</button><button class="quiet-button" id="virtual-300">+5 min</button><button class="quiet-button" id="virtual-day">+24 hours</button><button class="quiet-button" id="virtual-stuck">Simulate BUSY timeout</button><button class="quiet-button" id="virtual-charge">Recharge model</button><button class="quiet-button" id="virtual-reboot">Virtual reboot</button></div>
               <div class="section-label">RECENT DEVICE EVENTS</div><ol class="virtual-log" id="virtual-log"></ol>
               <p class="rotation-note">The browser model uses 30s illustrative refresh duration, 5min boot hold and completed-to-next-refresh spacing, retry backoff, and 24h maintenance. Battery coefficients are arbitrary, not measured runtime. Virtual buttons are simulator controls, not confirmed physical E1002 button mappings.</p>
-            </div><div class="sim-stop"><span>PHYSICAL FLASH</span><b>NOT RUN</b><small>No device or USB connection is present.</small></div>
+            </div><div class="sim-stop"><span>PHYSICAL DEVICE</span><b>NOT CHECKED</b><small>No live feed, Wi-Fi, USB or flashing tests were performed.</small></div>
           </section>
 
         </section>

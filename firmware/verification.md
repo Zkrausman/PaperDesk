@@ -105,3 +105,17 @@ source has not yet been compiled against the pinned target SDK. No full race,
 browser, bundle, firmware rebuild or hardware tests were run for this audit
 follow-up. Physical flash durability, VFS error behavior, native firmware
 compile/link, and refreshed artifacts remain scheduled separately.
+
+## Pre-hardware setup readiness follow-up (2026-12-09)
+
+The source host feed has a read-only offline `-check`, sharing startup input
+validation without binding or contacting a device. Focused local Go tests
+covered missing/invalid inputs, private-token and path redaction, regular-file
+and size bounds, existing validated-frame/auth behavior, saved-scene setup
+validation and editor startup configuration errors. A real `go run
+./cmd/device-feed -check -frame ...` invocation consumed an existing synthetic
+PDK1 fixture and reported the loopback-only limitation and that no listener
+started. Ten focused JavaScript tests covered setup diagnostics, stale result
+rejection, the virtual lab and editor structure. No physical checks, browser
+session, network listener, full race, target firmware or bundle build were run.
+Native Windows behavior of the shared regular-file reader remains pending.

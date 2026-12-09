@@ -98,8 +98,17 @@ go run ./cmd/pack-frame -in samples/m3/local-agenda.png -replace
 ```sh
 mkdir -p .paperdesk/device
 (umask 077; set -o noclobber; openssl rand -hex 32 > .paperdesk/device/feed-token)
+go run ./cmd/device-feed -check -addr 192.168.1.10:8081 -token-file .paperdesk/device/feed-token
 go run ./cmd/device-feed -addr 192.168.1.10:8081 -token-file .paperdesk/device/feed-token
 ```
+
+The optional `-check` validates the same initial address, token-file format,
+playlist interval and each PDK1 frame as normal startup, but does not bind a
+socket or contact the device. Fix any reported frame by its one-based playlist
+position, not by exposing filenames or contents. A passing check does not
+prove that the IP is assigned to this computer, the port is available, the
+credentials match the firmware, or a device is reachable. Only start the LAN
+listener when you intentionally need it, on your trusted private network.
 
 The default command without `-addr` listens on loopback for local checks. A repeated `-frame` argument selects a local playlist of up to 32 pre-packed frames, with `-interval 5` through `-interval 1440` minutes; default dwell is 30 minutes. Feed rotation uses elapsed host time, resets on feed restart, and can skip pages when the device is offline or cooling down. This is a local pre-rendered playlist, separate from the M2 browser schedule: live editor/calendar changes are exported and republished explicitly. The LAN feed is plain HTTP with bearer-token access, not encrypted: use a trusted LAN, no port forwarding, no public bind or proxy, and avoid publishing sensitive agenda frames where other network participants can observe them. Firmware accepts only a literal RFC1918 IPv4 feed address and follows no redirects or DNS lookups.
 
@@ -119,6 +128,30 @@ firmware/tools/build-esp32.sh --configured
 ```
 
 6. After boot, wait through the five-minute hold. Look for the generic serial status messages and the actual displayed orientation test. No display clock is shown. If the panel remains busy or fails qualification, stop before attempting another refresh. Do not repeatedly reset or power-cycle while the panel is busy.
+
+### Day-one troubleshooting and rollback
+
+Start with the physical checklist below (empty microSD slot and backed-up
+stock firmware/settings). Keep the terminal with the local feed open. Review
+the private configuration locally; never paste credentials, token files,
+private headers, or configured binaries into diagnostic messages.
+
+| Symptom | Safe next check |
+| --- | --- |
+| Setup preview fails or editor unavailable | Confirm the host process is running at its printed loopback address. Check the selected page and local imports. Back up a saved workspace/profile before correcting invalid configuration. |
+| `-check` fails | Verify the indicated frame was packed from an exact six-ink PNG; check interval, explicit private IPv4/port, and a private regular token file (32–128 ASCII letters, digits, `_` or `-`). Paths or token contents are deliberately not echoed. |
+| `-check` passes but feed cannot bind | Select the computer’s actual RFC1918 LAN address and an unused port. Loopback is suitable only for local preview; it is not the E1002's feed address. |
+| Device reports configuration missing or invalid | In ignored `private_config.h`, verify a 1–32-byte SSID and 8–64-byte WPA password for the device's 2.4 GHz network; numeric RFC1918 IPv4, port 1–65535, and the same 32–128-character token as the feed. Keep cache format disabled. Do not share the values. |
+| Fetch unavailable/invalid; host returns 401/503 | Confirm both devices use the trusted same LAN, host feed is running, the locally allowed port is correct, and the private tokens match (401); confirm the selected PDK1 is still valid/readable (503). The device retries with backoff and retains last-good content. Do not force a refresh; the generic device diagnostic does not identify the specific failure. |
+| Panel BUSY fault | Stop further attempts. Do not interrupt an active waveform. Record elapsed time and status; investigate only after the panel is safely idle. |
+
+For rollback, once the panel is safely idle, stop the feed (Ctrl+C), and
+restore the backed-up stock firmware/settings only with explicit owner
+authorization using the [E1002 vendor recovery hub](https://seeed-projects.github.io/OSHW-reTerminal-Series-E-D/).
+Verify the model and recovery option first; no full-chip erase, unknown
+partition changes, or cache formatting are implied by this guide. Preserve
+private files and the existing editor workspace; no rollback is required for
+an offline preview or failed input check.
 
 ## Clear the screen for extended storage (local, explicit)
 

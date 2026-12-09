@@ -70,16 +70,20 @@ Download a six-ink PNG in the editor. To pack it into the checksummed frame form
 Linux:
 ```sh
 ./paperdesk-pack-frame -in "desk.png" -out "desk.pdk"
+./paperdesk-device-feed -check -addr 127.0.0.1:8081 -frame "desk.pdk"
 ./paperdesk-device-feed -addr 127.0.0.1:8081 -frame "desk.pdk"
 ```
 
 Windows PowerShell:
 ```powershell
 .\paperdesk-pack-frame.exe -in "desk.png" -out "desk.pdk"
+.\paperdesk-device-feed.exe -check -addr 127.0.0.1:8081 -frame "desk.pdk"
 .\paperdesk-device-feed.exe -addr 127.0.0.1:8081 -frame "desk.pdk"
 ```
 
-Use `-replace` explicitly to replace a previously packed frame. The separate read-only device feed may later bind to an explicitly selected private IPv4 address and requires `-token-file` for LAN access. Keep the token file private; never put it in the package or repository. No firewall rule is changed by the program; grant access to a trusted private network only when you deliberately set up a physical device.
+Use `-replace` explicitly to replace a previously packed frame. The new offline `-check` accepts the same startup flags, validates all inputs, then exits without listening or discovering devices. It does not establish port availability or connectivity. Local Linux/Windows regular files are required for frames and token files; terminal symlinks/reparse points and oversized inputs are rejected. The separate read-only device feed may later bind to an explicitly selected private IPv4 address and requires `-token-file` for LAN access (match this token in the private firmware configuration). Keep the token file private; never put its contents in the shell arguments, package or repository. No firewall rule is changed by the program; grant access to a trusted private network only when you deliberately set up a physical device.
+
+The readiness check is newly implemented in source (`go run ./cmd/device-feed -check ...`); previously built portable archives do not include it until the next package rebuild.
 
 The script/toolchain for compiling ESP32-S3 firmware is Linux x86-64 only. Windows host preview, packing and serving are independent of that toolchain. Native Windows firmware build/USB flashing and physical panel behavior are not verified. See [firmware guide](firmware/README.md) (included documentation) for the separately built candidate, storage-clear procedure and physical acceptance checklist. Do not flash a nonexistent or unverified device.
 

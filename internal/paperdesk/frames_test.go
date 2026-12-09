@@ -202,3 +202,36 @@ func TestStorageClearFrame(t *testing.T) {
 		t.Fatal("clear does not match ordinary all-white frame", e)
 	}
 }
+
+func TestDeviceFilePreflightRejectsNonRegularAndOversized(t *testing.T) {
+	dir := t.TempDir()
+	frame := filepath.Join(dir, "frame.pdk")
+	if e := PublishFrame(frame, StorageClearFrame()); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := LoadFrame(dir); e == nil || !strings.Contains(e.Error(), "regular") {
+		t.Fatal("directory accepted", e)
+	}
+	if _, e := ReadDeviceTokenFile(dir); e == nil || !strings.Contains(e.Error(), "regular") {
+		t.Fatal("directory token accepted", e)
+	}
+	link := filepath.Join(dir, "linked.pdk")
+	if e := os.Symlink(frame, link); e == nil {
+		if _, e := LoadFrame(link); e == nil {
+			t.Fatal("terminal symlink accepted")
+		}
+		if _, e := ReadDeviceTokenFile(link); e == nil {
+			t.Fatal("token symlink accepted")
+		}
+	}
+	large := filepath.Join(dir, "too-large")
+	if e := os.WriteFile(large, bytes.Repeat([]byte("x"), FrameWireSize+1), 0600); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := LoadFrame(large); e == nil || !strings.Contains(e.Error(), "size limit") {
+		t.Fatal("oversized frame accepted", e)
+	}
+	if _, e := ReadDeviceTokenFile(large); e == nil || !strings.Contains(e.Error(), "size limit") {
+		t.Fatal("oversized token accepted", e)
+	}
+}
