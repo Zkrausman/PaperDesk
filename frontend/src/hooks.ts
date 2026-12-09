@@ -128,7 +128,7 @@ export function useCachedContent(){
     void poll();const timer=window.setInterval(poll,60000);
     return ()=>{controller.abort();window.clearInterval(timer);};
   },[revision]);
-  return {content,available,asOf,revision,refresh:()=>refreshNow(n=>n+1)};
+  return {content,available,asOf,revision,refresh:()=>{setAvailable(null);refreshNow(n=>n+1);}};
 }
 export function useArtStatus(scene:Scene|undefined,revision=0){
   const [result,setResult]=useState<{key:string;value:ArtStatus}|null>(null);

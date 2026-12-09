@@ -1,9 +1,10 @@
 import {compositionPreset} from "../../web/widget-studio.mjs";
 import {defaultArtFrame,isArtFrameKind} from "../../web/gallery-design.mjs";
-import {afterPageRemoved} from "../../web/adaptive-scenes.mjs";
+import {afterPageRemoved,validAdaptive} from "../../web/adaptive-scenes.mjs";
 import {deleteThemeReference,validateTheme,maxCustomThemes} from "../../web/theme-studio.mjs";
 import {resetDeletedCycle} from "../../web/theme-cycle.mjs";
 import {pageAtElapsed,photoAtElapsed} from "../../web/rotation.mjs";
+export const WORKSPACE_VERSION=15;
 export const ORIGINAL_THEME = "original";
 export const WIDTH = 800;
 export const HEIGHT = 480;
@@ -88,11 +89,13 @@ export type DisplayMode = "auto" | SolarPhase;
 export function assertWorkspace(value: unknown): Workspace {
   if (typeof value !== "object" || value === null) throw new Error("Workspace unavailable");
   const w=value as Workspace;
-  if (!Number.isSafeInteger(w.revision) || w.revision < 0 || !Number.isInteger(w.version) ||
-      !Array.isArray(w.scenes) || w.scenes.length === 0 || !w.rotation || !Array.isArray(w.rotation.pageIds) ||
-      w.scenes.some(s=>typeof s.id!=="string" || typeof s.title!=="string" || typeof s.kind!=="string") ||
+  if (!Number.isSafeInteger(w.revision) || w.revision < 0 || w.version!==WORKSPACE_VERSION ||
+      !Array.isArray(w.scenes) || w.scenes.length === 0 || w.scenes.length>8 || !w.rotation || !Array.isArray(w.rotation.pageIds) ||
+      w.scenes.some(s=>!s || typeof s.id!=="string" || !/^[a-z0-9-]{1,48}$/.test(s.id) || typeof s.title!=="string" || !titleValid(s.title) || !sceneKinds.includes(s.kind as SceneKind)) ||
+      !intervalValid(w.rotation.intervalMinutes) || typeof w.rotation.enabled!=="boolean" ||
       w.rotation.pageIds.length!==w.scenes.length || new Set(w.rotation.pageIds).size!==w.scenes.length ||
-      w.rotation.pageIds.some(id=>!w.scenes.some(s=>s.id===id)) || typeof w.themeDefault!=="string") {
+      w.rotation.pageIds.some(id=>!w.scenes.some(s=>s.id===id)) || typeof w.themeDefault!=="string" ||
+      (w.rotation.adaptive!=null&&!validAdaptive(w.rotation.adaptive,w.rotation.pageIds))) {
     throw new Error("Workspace format unavailable; open the classic editor");
   }
   return w;

@@ -10,6 +10,8 @@ export interface OfficeView {version:1;configured:boolean;city?:string;postalCod
 export interface SkyView {version:1;enabled:boolean;observation:string;date?:string;contactSaved:boolean}
 export const photoId=(id:unknown):id is string=>typeof id==="string"&&/^[a-f0-9]{64}$/.test(id);
 
+// Shared mutation gate: status text alone is not enough to protect local settings.
+export function localContentDisabled(disabled:boolean,metadataAvailable:boolean|null){return disabled||metadataAvailable!==true;}
 export function boundedFile(file:{size:number}|undefined,max:number){return !!file&&Number.isInteger(file.size)&&file.size>0&&file.size<=max;}
 export function addPhotoID(ids:string[],id:string):string[]{
   if(!photoId(id))throw new Error("Invalid imported photo identifier.");

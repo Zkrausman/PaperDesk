@@ -28,6 +28,28 @@ Round 1 exit: all confirmed issues have focused red/green evidence or explicit
 scoped blockers. Independent source review signs off with limits; old release
 remains unchanged until Round 2.
 
+### Round 1 results · 2026-12-09
+
+| Finding | Severity | Failure and correction |
+|---|---|---|
+| Next Studio accepted a future workspace version and malformed rotation from the host | Medium | `frontend/src/model.ts:88`: new `host schema gate` test failed on version 16. Require current version 15 (old files are migrated by Go), 1–8 recognized scenes, valid title/ID, interval, boolean enabled, complete unique references and valid adaptive rules. Regression passed. |
+| Cached provider settings remained writable after a failed metadata poll | Medium | `frontend/src/hooks.ts`, `PageInspector.tsx`: focused mutation-gate test failed with cached status false. Gate shared content writes while failed/pending; refresh invalidates authority, and new provider data cancels stale confirmation. Cached readings remain visible and workspace-only edits remain available. Regression passed. |
+
+Independent read-only review of both fixes found no remaining confirmed issue
+in the reviewed delta. It reran TypeScript no-emit and the ten focused tests.
+The mutation gate evidence is a pure-state regression plus source wiring
+review, not a mounted browser/API interaction.
+
+Local focused results: 22 modern frontend tests and 54 classic JS tests;
+three separate named Go package groups for exact ink/image rendering,
+durability/restore and civil-time/schedule behavior plus four host entry
+point tests; portable C++17 core simulation (`-O0`, existing four synthetic
+PDK1 fixtures) passed its recovery, coalescing, timeout, offline, maintenance
+and clear-frame cases. No target firmware build or live provider use.
+Hosted Linux/Windows workflow now additionally runs the selected renderer,
+durable-state and calendar/time regressions. Round 2 remains conditional on
+its exact-head success; browser visual and hardware acceptance are not implied.
+
 ## Round 2 — integration, visual and delivery acceptance
 
 Owner-approved exclusive local heavy window only (available RAM ≥6 GiB; no

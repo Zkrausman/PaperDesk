@@ -10,6 +10,7 @@ import WidgetComposer from "./WidgetComposer.tsx";
 import PhotoInspector from "./PhotoInspector.tsx";
 import {OfficeControls,SkyProviderControls} from "./ProviderControls.tsx";
 import {WeatherImport,CalendarImport} from "./LocalImports.tsx";
+import {localContentDisabled} from "./parity.ts";
 import type {RunLocal} from "./local.ts";
 import type {ArtStatus,CachedContent} from "./hooks.ts";
 
@@ -83,10 +84,11 @@ function AgendaControls({scene,edit,disabled,content}:{scene:Scene;edit:(patch:S
   </>;
 }
 
-export function PageInspector({scene,workspace,edit,onWorkspace,disabled,content,art,artFailed,photoIndex,onNextPhoto,runLocal,refresh,onDuplicate}:{scene:Scene;workspace:Workspace;edit:(patch:ScenePatch)=>void;onWorkspace:(w:Workspace)=>void;disabled:boolean;content:CachedContent|null;art:ArtStatus|null;artFailed:boolean;photoIndex:number;onNextPhoto:()=>void;runLocal:RunLocal;refresh:()=>void;onDuplicate:()=>void}){
-  const office=<OfficeControls content={content} disabled={disabled} runLocal={runLocal} refresh={refresh}/>;
+export function PageInspector({scene,workspace,edit,onWorkspace,disabled,metadataAvailable,content,art,artFailed,photoIndex,onNextPhoto,runLocal,refresh,onDuplicate}:{scene:Scene;workspace:Workspace;edit:(patch:ScenePatch)=>void;onWorkspace:(w:Workspace)=>void;disabled:boolean;metadataAvailable:boolean|null;content:CachedContent|null;art:ArtStatus|null;artFailed:boolean;photoIndex:number;onNextPhoto:()=>void;runLocal:RunLocal;refresh:()=>void;onDuplicate:()=>void}){
+  const localDisabled=localContentDisabled(disabled,metadataAvailable);
+  const office=<OfficeControls content={content} disabled={localDisabled} runLocal={runLocal} refresh={refresh}/>;
   switch(scene.kind){
-    case "weather":return <><SelectField label="Temperature units" value={scene.weatherUnit||"F"} items={[{value:"F",label:"Fahrenheit"},{value:"C",label:"Celsius"}]} disabled={disabled} onChange={weatherUnit=>edit({weatherUnit})}/><Note>{weatherStatusText(content?.weather)}</Note><WeatherImport content={content} disabled={disabled} runLocal={runLocal} refresh={refresh}/>{office}</>;
+    case "weather":return <><SelectField label="Temperature units" value={scene.weatherUnit||"F"} items={[{value:"F",label:"Fahrenheit"},{value:"C",label:"Celsius"}]} disabled={disabled} onChange={weatherUnit=>edit({weatherUnit})}/><Note>{weatherStatusText(content?.weather)}</Note><WeatherImport content={content} disabled={localDisabled} runLocal={runLocal} refresh={refresh}/>{office}</>;
     case "ambient":return <><SelectField label="Original artwork" value={scene.artStyle||"horizon"} items={[{value:"horizon",label:"Quiet horizon"},{value:"grove",label:"Autumn grove"}]} disabled={disabled} onChange={artStyle=>edit({artStyle})}/><Note>Original six-ink procedural artwork · no network needed.</Note></>;
     case "generative":return <><SelectField label="Daily artwork style" value={scene.artStyle||"geometry"} items={[{value:"geometry",label:"Geometric print"},{value:"woodblock",label:"Woodblock-inspired landscape"}]} disabled={disabled} onChange={artStyle=>edit({artStyle})}/><DateField label="Edition date" value={scene.artDate||""} disabled={disabled} onChange={artDate=>edit({artDate})}/><Note>Blank date follows the current UTC day.</Note></>;
     case "seasonal":return <><SelectField label="Season" value={scene.seasonalMode||"auto"} items={[{value:"auto",label:"Auto · shared location"},...options(["winter","spring","summer","autumn"])]} disabled={disabled} onChange={seasonalMode=>edit({seasonalMode})}/><Toggle label="Show artwork caption" value={!!scene.museumCaption} disabled={disabled} onChange={museumCaption=>edit({museumCaption})}/><ArtDetails art={art} failed={artFailed}/>{office}</>;
@@ -95,9 +97,9 @@ export function PageInspector({scene,workspace,edit,onWorkspace,disabled,content
       const work=scene.museumWork||"daily";if(!works.some(w=>w.value===work))works.push({value:work,label:"Saved artwork · awaiting catalog"});
       return <><SelectField label="Artwork" value={work} items={works} disabled={disabled} onChange={museumWork=>edit({museumWork})}/><SelectField label="Daily collection" value={scene.museumCollection||"all"} items={collectionOptions} disabled={disabled||work!=="daily"} onChange={museumCollection=>edit({museumCollection})}/><Toggle label="Artwork attribution caption" value={!!scene.museumCaption} disabled={disabled||!!scene.museumContext} onChange={museumCaption=>edit({museumCaption})}/><Toggle label="Museum context card" value={!!scene.museumContext} disabled={disabled} onChange={museumContext=>edit({museumContext})}/><ArtDetails art={art} failed={artFailed}/></>;
     }
-    case "astronomy":return <><SelectField label="Astronomy view" value={scene.skyView||"approximate"} items={[{value:"tonight",label:"Tonight’s sky · official + catalog"},{value:"approximate",label:"Sun and moon · approximate"}]} disabled={disabled} onChange={skyView=>edit({skyView})}/>{scene.skyView==="tonight"?<SkyProviderControls content={content} disabled={disabled} runLocal={runLocal} refresh={refresh}/>:<AstronomyOverride scene={scene} disabled={disabled} edit={edit}/>} {office}</>;
-    case "agenda":return <><AgendaControls scene={scene} edit={edit} disabled={disabled} content={content}/><CalendarImport content={content} disabled={disabled} runLocal={runLocal} refresh={refresh} edit={edit}/></>;
-    case "gallery":return <PhotoInspector scene={scene} workspace={workspace} edit={edit} onWorkspace={onWorkspace} disabled={disabled} content={content} photoIndex={photoIndex} onNext={onNextPhoto} runLocal={runLocal} refresh={refresh}/>;
+    case "astronomy":return <><SelectField label="Astronomy view" value={scene.skyView||"approximate"} items={[{value:"tonight",label:"Tonight’s sky · official + catalog"},{value:"approximate",label:"Sun and moon · approximate"}]} disabled={disabled} onChange={skyView=>edit({skyView})}/>{scene.skyView==="tonight"?<SkyProviderControls content={content} disabled={localDisabled} runLocal={runLocal} refresh={refresh}/>:<AstronomyOverride scene={scene} disabled={disabled} edit={edit}/>} {office}</>;
+    case "agenda":return <><AgendaControls scene={scene} edit={edit} disabled={disabled} content={content}/><CalendarImport content={content} disabled={localDisabled} runLocal={runLocal} refresh={refresh} edit={edit}/></>;
+    case "gallery":return <PhotoInspector scene={scene} workspace={workspace} edit={edit} onWorkspace={onWorkspace} disabled={localDisabled} content={content} photoIndex={photoIndex} onNext={onNextPhoto} runLocal={runLocal} refresh={refresh}/>;
     case "custom":return <WidgetComposer scene={scene} edit={edit} disabled={disabled} onDuplicate={onDuplicate} canDuplicate={workspace.scenes.length<8}/>;
     default:return <Note>This page type remains available in classic editor.</Note>;
   }

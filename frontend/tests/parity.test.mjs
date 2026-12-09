@@ -60,3 +60,13 @@ test("restore confirmation transmits exact previewed bytes and explicit receipt 
     assert.equal(calls[0].init.cache,"no-store");
   }finally{globalThis.fetch=original;}
 });
+
+test("read-only cached metadata is not authority to mutate local content after a failed or pending refresh",async()=>{
+  const {localContentDisabled}=await import("../src/parity.ts");
+  // A previous profile and its status can remain visible while refresh fails.
+  assert.equal(localContentDisabled(false,true),false);
+  assert.equal(localContentDisabled(false,false),true);
+  assert.equal(localContentDisabled(false,null),true);
+  assert.equal(localContentDisabled(true,true),true);
+  assert.equal(localContentDisabled(false,true),false); // later successful GET
+});

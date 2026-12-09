@@ -15,7 +15,7 @@ export function OfficeControls({content,disabled,runLocal,refresh}:{content:Cach
   const [confirm,setConfirm]=useState<"save"|"clear"|"">("");
   const [status,setStatus]=useState("");
   const key=JSON.stringify(profile||null);
-  useEffect(()=>{setDraft(fromOffice(profile));},[key]);
+  useEffect(()=>{setDraft(fromOffice(profile));setConfirm("");},[key]);
   async function apply(clear:boolean){
     let payload:OfficeView;
     try{payload=officePayload(draft,clear);}catch(e){setStatus(e instanceof Error?e.message:"Invalid location.");return;}
@@ -47,7 +47,7 @@ export function SkyProviderControls({content,disabled,runLocal,refresh}:{content
   const [confirm,setConfirm]=useState<"save"|"clear"|"">(""),[status,setStatus]=useState("");
   const [contactSaved,setContactSaved]=useState(!!saved?.contactSaved);
   const key=JSON.stringify(saved||null);
-  useEffect(()=>{setEnabled(!!saved?.enabled);setObservation(saved?.observation||"21:00");setDate(saved?.date||"");setContactSaved(!!saved?.contactSaved);setContact("");},[key]);
+  useEffect(()=>{setEnabled(!!saved?.enabled);setObservation(saved?.observation||"21:00");setDate(saved?.date||"");setContactSaved(!!saved?.contactSaved);setContact("");setConfirm("");},[key]);
   async function apply(clear:boolean){
     let payload;
     try{payload=skyPayload({enabled,observation,date,contact},contactSaved,clear);}catch(e){setStatus(e instanceof Error?e.message:"Invalid sky settings.");return;}
