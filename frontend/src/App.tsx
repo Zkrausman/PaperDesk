@@ -1,10 +1,15 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {Alert,AppBar,Box,Button,Chip,CssBaseline,Divider,FormControlLabel,Paper,Stack,Switch,TextField,ThemeProvider,Toolbar,Typography,createTheme} from "@mui/material";
-import {allThemes,createScene,removeScene,sceneKinds,friendlyKind,moveScene,ORIGINAL_THEME,patchScene,renderPayload,setScheduleTheme,themeIdFor,titleValid,toggleSchedule,type DeviceProfile,type DisplayMode,type DisplayTheme,type Scene,type SceneKind,type ScenePatch,type Rotation,type SolarPhase,type Workspace} from "./model.ts";
+import {allThemes,createScene,removeScene,duplicateScene,sceneKinds,friendlyKind,moveScene,ORIGINAL_THEME,patchScene,renderPayload,setScheduleTheme,themeIdFor,titleValid,toggleSchedule,type DeviceProfile,type DisplayMode,type DisplayTheme,type Scene,type SceneKind,type ScenePatch,type Rotation,type SolarPhase,type Workspace} from "./model.ts";
 import {loadStudio,localSolar,RequestFailure,saveStudio} from "./api.ts";
 import {SelectField,Section,IntervalField} from "./controls.tsx";
 import {PageInspector,ArtFrameControls} from "./PageInspector.tsx";
 import ThemeStudio from "./ThemeStudio.tsx";
+import AdaptiveInspector from "./AdaptiveInspector.tsx";
+import WeekPlanner from "./WeekPlanner.tsx";
+import DeviceLab from "./DeviceLab.tsx";
+import type {RunLocal} from "./local.ts";
+import {VirtualDevice} from "../../web/virtual-device.mjs";
 import {useNativeFrame,usePreviewRotation,usePhotoRotation,useCachedContent,useArtStatus,contentFrameKey} from "./hooks.ts";
 import {usePWA} from "./pwa.ts";
 import "./studio.css";
@@ -86,6 +91,19 @@ export default function App(){
   const [solar,setSolar]=useState<{phase:SolarPhase;reason:string}>({phase:"day",reason:"Local solar status not yet checked; day fallback"});
   const [reloadEpoch,reload]=useState(0);
   const [themeOpen,setThemeOpen]=useState(false),[themeDirty,setThemeDirty]=useState(false);
+  const [weekOpen,setWeekOpen]=useState(false),[labOpen,setLabOpen]=useState(false),[recoveryRequired,setRecoveryRequired]=useState(false);
+  const [localBusy,setLocalBusy]=useState(false);
+  const localBusyRef=useRef(false);
+  const virtualDevice=useRef(new VirtualDevice());
+  const virtualURLs=useRef(new Set<string>());
+  useEffect(()=>()=>{for(const url of virtualURLs.current)URL.revokeObjectURL(url);virtualURLs.current.clear();},[]);
+  const locked=saving||localBusy||recoveryRequired;
+  const secondaryView=themeOpen||weekOpen||labOpen;
+  const runLocal:RunLocal=async action=>{
+    if(localBusyRef.current||savingRef.current||recoveryRequired)throw Error("Another local action is in progress");
+    localBusyRef.current=true;setLocalBusy(true);
+    try{return await action();}finally{localBusyRef.current=false;setLocalBusy(false);}
+  };
   const [running,setRunning]=useState(false),[anchorVersion,resetAnchor]=useState(0);
   const [inspector,setInspector]=useState<"content"|"appearance"|"schedule">("content");
   const [newKind,setNewKind]=useState<SceneKind>("weather");
@@ -110,11 +128,11 @@ export default function App(){
     const check=async()=>{try{const result=await localSolar(controller.signal);if(!controller.signal.aborted)setSolar(result);}catch{if(!controller.signal.aborted)setSolar({phase:"day",reason:"Local solar status unavailable; using day fallback"});}};
     void check();const timer=window.setInterval(check,60000);
     return ()=>{controller.abort();window.clearInterval(timer);};
-  },[scheduled]);
+  },[scheduled,cached.revision]);
   const dirty=draft!==null&&saved!==null&&JSON.stringify(draft)!==JSON.stringify(saved);
   const valid=draft?.scenes.every(scene=>titleValid(scene.title))===true;
   const save=useCallback(async()=>{
-    if(!draft||!dirty||!valid||savingRef.current||themeDirty)return;
+    if(!draft||!dirty||!valid||savingRef.current||localBusyRef.current||themeDirty||recoveryRequired)return;
     savingRef.current=true;setSaving(true);setSaveError("");
     try{
       const result=await saveStudio(draft);
@@ -122,33 +140,35 @@ export default function App(){
     }catch(error){
       setSaveError(error instanceof RequestFailure&&error.status===409?"Saved workspace changed elsewhere. Your edits remain here. Export or review them before reloading the classic editor.":"Could not save the workspace. Your draft remains here; check the local host and try again.");
     }finally{savingRef.current=false;setSaving(false);}
-  },[draft,dirty,valid,themeDirty]);
+  },[draft,dirty,valid,themeDirty,recoveryRequired]);
   useEffect(()=>{
     const key=(event:KeyboardEvent)=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"){event.preventDefault();void save();}};
-    const unload=(event:BeforeUnloadEvent)=>{if(dirty||themeDirty||savingRef.current){event.preventDefault();event.returnValue="";}};
+    const unload=(event:BeforeUnloadEvent)=>{if(dirty||themeDirty||savingRef.current||localBusyRef.current){event.preventDefault();event.returnValue="";}};
     window.addEventListener("keydown",key);window.addEventListener("beforeunload",unload);
     return ()=>{window.removeEventListener("keydown",key);window.removeEventListener("beforeunload",unload);};
   },[save,dirty,themeDirty]);
   const scene=draft?.scenes.find(s=>s.id===activeId);
   const photo=usePhotoRotation(scene);
-  const art=useArtStatus(scene);
-  const rotationStatus=usePreviewRotation(draft?.rotation,activeId,running&&!themeOpen,anchorVersion,id=>{setActiveId(id);setDeleteConfirm("");});
+  const art=useArtStatus(scene,cached.revision);
+  const rotationStatus=usePreviewRotation(draft?.rotation,activeId,running&&!secondaryView&&!localBusy&&!recoveryRequired,anchorVersion,id=>{if(!localBusyRef.current){setActiveId(id);setDeleteConfirm("");}});
   const refreshKey=contentFrameKey(scene,cached.content,cached.asOf,art.value);
-  function selectManual(id:string){setActiveId(id);setDeleteConfirm("");resetAnchor(n=>n+1);}
+  function selectManual(id:string){if(localBusyRef.current||recoveryRequired)return;setActiveId(id);setDeleteConfirm("");resetAnchor(n=>n+1);}
   function edit(patch:ScenePatch){
-    if(savingRef.current)return;setDraft(w=>w?patchScene(w,activeId,patch):w);
+    if(savingRef.current||recoveryRequired)return;setDraft(w=>w?patchScene(w,activeId,patch):w);
   }
-  function move(dir:-1|1){if(!savingRef.current)setDraft(w=>w?moveScene(w,activeId,dir):w);}
-  function changeRotation(patch:Partial<Rotation>){if(!savingRef.current)setDraft(w=>w?{...w,rotation:{...w.rotation,...patch}}:w);}
+  function move(dir:-1|1){if(!savingRef.current&&!localBusyRef.current&&!recoveryRequired)setDraft(w=>w?moveScene(w,activeId,dir):w);}
+  function changeRotation(patch:Partial<Rotation>){if(!savingRef.current&&!localBusyRef.current&&!recoveryRequired)setDraft(w=>w?{...w,rotation:{...w.rotation,...patch}}:w);}
   function add(){
-    if(!draft||savingRef.current)return;const next=createScene(draft,newKind);if(!next)return;
+    if(!draft||savingRef.current||localBusyRef.current||recoveryRequired)return;const next=createScene(draft,newKind);if(!next)return;
     setDraft(next.workspace);selectManual(next.id);setInspector("content");
   }
   function remove(){
-    if(!draft||savingRef.current||deleteConfirm!==activeId)return;
+    if(!draft||savingRef.current||localBusyRef.current||recoveryRequired||deleteConfirm!==activeId)return;
     const next=removeScene(draft,activeId);if(next){setDraft(next.workspace);selectManual(next.id);}
   }
-  function updateWorkspace(value:Workspace){if(!savingRef.current)setDraft(value);}
+  function updateWorkspace(value:Workspace){if(!savingRef.current&&!recoveryRequired)setDraft(value);}
+  function duplicate(){if(!draft||locked)return;const result=duplicateScene(draft,activeId);if(result){setDraft(result.workspace);selectManual(result.id);}}
+  function closeSecondary(){if(localBusyRef.current||recoveryRequired)return;setThemeOpen(false);setThemeDirty(false);setWeekOpen(false);setLabOpen(false);resetAnchor(n=>n+1);}
   function downloadDraft(){
     if(!draft)return;
     const url=URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)],{type:"application/json"}));
@@ -164,19 +184,23 @@ export default function App(){
       <Toolbar className="pd-toolbar">
         <Box className="pd-brand"><Box className="pd-logo" aria-hidden="true">P</Box><Box><Typography variant="h2">PaperDesk</Typography><Typography variant="caption" color="text.secondary">NEXT STUDIO · LOCAL PREVIEW</Typography></Box></Box>
         <Box className="pd-top-actions">
-          <Chip size="small" label={saving?"Saving…":themeDirty?"Unstaged theme":dirty?"Unsaved changes":state==="ready"?"Saved workspace":"Local workspace"} color={dirty||themeDirty?"warning":"default"} role="status"/>
+          <Chip size="small" label={recoveryRequired?"Reload required":localBusy?"Local operation…":saving?"Saving…":themeDirty?"Unstaged theme":dirty?"Unsaved changes":state==="ready"?"Saved workspace":"Local workspace"} color={dirty||themeDirty?"warning":"default"} role="status"/>
           <Button onClick={()=>setMode(m=>m==="dark"?"light":"dark")} aria-pressed={mode==="dark"}>{mode==="dark"?"Light editor":"Dark editor"}</Button>
-          <Button onClick={()=>setThemeOpen(true)} disabled={themeOpen||state!=="ready"||saving} variant="text">Theme Studio</Button>
+          <Button onClick={()=>setThemeOpen(true)} disabled={secondaryView||state!=="ready"||locked} variant="text">Themes</Button>
+          <Button onClick={()=>setWeekOpen(true)} disabled={secondaryView||state!=="ready"||locked} variant="text">Week plan</Button>
+          <Button onClick={()=>setLabOpen(true)} disabled={secondaryView||state!=="ready"||locked} variant="text">{saved?.revision===0?"Start setup":"Device lab"}</Button>
           {pwa.available&&<Button onClick={()=>void pwa.install()}>Install app</Button>}
-          <Button href="/" variant="outlined">Classic tools</Button>
-          <Button onClick={()=>void save()} variant="contained" disabled={!dirty||!valid||saving||themeDirty}>Save workspace</Button>
+          {!recoveryRequired&&<Button href="/" disabled={localBusy} variant="outlined">Classic tools</Button>}
+          <Button onClick={()=>void save()} variant="contained" disabled={!dirty||!valid||locked||themeDirty}>Save workspace</Button>
         </Box>
       </Toolbar>
     </AppBar>
     {saveError&&<Alert className="pd-save-error" severity="error">{saveError}</Alert>}
     {state==="loading"?<Box className="pd-centered"><span className="pd-spinner" aria-hidden="true"/><Typography role="status">Loading local workspace…</Typography></Box>:state==="error"||!draft||!scene||!device?
       <Box className="pd-centered"><Alert severity="error">The local editor could not load its configuration. Check the host and your saved workspace; do not delete private files.</Alert><Button onClick={()=>reload(n=>n+1)}>Retry</Button><Button href="/">Open classic editor</Button></Box>:
-      themeOpen?<ThemeStudio workspace={draft} presets={presets} device={device} activeId={activeId} disabled={saving} onWorkspace={updateWorkspace} onClose={()=>{setThemeOpen(false);setThemeDirty(false);resetAnchor(n=>n+1);}} onDraftChange={setThemeDirty}/>:<Box component="main" className="pd-workspace">
+      themeOpen?<ThemeStudio workspace={draft} presets={presets} device={device} activeId={activeId} disabled={locked} onWorkspace={updateWorkspace} onClose={closeSecondary} onDraftChange={setThemeDirty}/>:
+      weekOpen?<WeekPlanner workspace={draft} presets={presets} activeId={activeId} officeConfigured={!!cached.content?.office?.configured} phase={solar.phase} displayMode={previewMode} onClose={closeSecondary}/>:
+      labOpen?<DeviceLab workspace={draft} scene={scene} device={device} presets={presets} phase={solar.phase} displayMode={previewMode} photoIndex={photo.index} dirty={dirty} busy={locked} runLocal={runLocal} onClose={closeSecondary} onRecoveryRequired={()=>setRecoveryRequired(true)} virtualDevice={virtualDevice.current} virtualURLs={virtualURLs.current}/>:<Box component="main" className="pd-workspace">
         <Box component="nav" className="pd-sidebar" aria-label="Scenes">
           <Stack spacing={2}>
             <Section eyebrow="Workspace" title="Scenes">
@@ -184,7 +208,7 @@ export default function App(){
               <Stack spacing={1} className="pd-scene-list">
                 {draft.rotation.pageIds.map((id,i)=>{
                   const item=draft.scenes.find(s=>s.id===id)!;
-                  return <Button key={id} onClick={()=>selectManual(id)} fullWidth variant={id===activeId?"contained":"text"} aria-pressed={id===activeId} className="pd-scene">
+                  return <Button key={id} onClick={()=>selectManual(id)} disabled={locked} fullWidth variant={id===activeId?"contained":"text"} aria-pressed={id===activeId} className="pd-scene">
                     <Box className="pd-scene-number">{String(i+1).padStart(2,"0")}</Box>
                     <Box className="pd-scene-text"><Typography variant="body2" sx={{fontWeight:650}}>{item.title||"Untitled"}</Typography><Typography variant="caption">{friendlyKind(item.kind)}</Typography></Box>
                   </Button>;
@@ -192,35 +216,35 @@ export default function App(){
               </Stack>
             </Section>
             <Divider/>
-            <Stack direction="row" sx={{gap:1}}><Button disabled={idx<=0||saving} onClick={()=>move(-1)} variant="outlined">Earlier</Button><Button disabled={idx>=draft.rotation.pageIds.length-1||saving} onClick={()=>move(1)} variant="outlined">Later</Button></Stack>
+            <Stack direction="row" sx={{gap:1}}><Button disabled={idx<=0||locked} onClick={()=>move(-1)} variant="outlined">Earlier</Button><Button disabled={idx>=draft.rotation.pageIds.length-1||locked} onClick={()=>move(1)} variant="outlined">Later</Button></Stack>
             <SelectField label="New scene type" value={newKind} items={sceneKinds.map(kind=>({value:kind,label:friendlyKind(kind)}))} disabled={saving||draft.scenes.length>=8} onChange={v=>setNewKind(v as SceneKind)}/>
             <Button variant="contained" disabled={saving||draft.scenes.length>=8} onClick={add}>＋ Add scene</Button>
             <Button color="error" disabled={saving||draft.scenes.length<=1} onClick={()=>setDeleteConfirm(activeId)}>Remove selected scene</Button>
-            {deleteConfirm===activeId&&<Box className="pd-inline-confirm"><Typography variant="body2">Remove “{scene.title}” from the draft? Local files remain untouched.</Typography><Stack direction="row" spacing={1}><Button onClick={()=>setDeleteConfirm("")}>Cancel</Button><Button color="error" variant="contained" disabled={saving} onClick={remove}>Confirm</Button></Stack></Box>}
+            {deleteConfirm===activeId&&<Box className="pd-inline-confirm"><Typography variant="body2">Remove “{scene.title}” from the draft? Local files remain untouched.</Typography><Stack direction="row" spacing={1}><Button onClick={()=>setDeleteConfirm("")}>Cancel</Button><Button color="error" variant="contained" disabled={locked} onClick={remove}>Confirm</Button></Stack></Box>}
             <Typography variant="caption" color="text.secondary">{draft.scenes.length} of 8 scenes · local configuration</Typography>
           </Stack>
         </Box>
         <NativePreview doc={draft} scene={scene} presets={presets} phase={solar.phase} displayMode={previewMode} device={device} photoIndex={photo.index} refreshKey={refreshKey} onNext={next}/>
         <Box component="aside" className="pd-inspector" aria-label="Scene and display configuration">
-          <Box className="pd-inspector-head"><Typography variant="overline" color="text.secondary">Selected scene</Typography><Typography variant="h2" component="h2">{friendlyKind(scene.kind)}</Typography><Box className="pd-inspector-tabs" role="group" aria-label="Inspector sections">{(["content","appearance","schedule"] as const).map(tab=><Button key={tab} size="small" aria-pressed={inspector===tab} variant={inspector===tab?"contained":"text"} onClick={()=>setInspector(tab)}>{tab[0].toUpperCase()+tab.slice(1)}</Button>)}</Box></Box>
+          <Box className="pd-inspector-head"><Typography variant="overline" color="text.secondary">Selected scene</Typography><Typography variant="h2" component="h2">{friendlyKind(scene.kind)}</Typography><Box className="pd-inspector-tabs" role="group" aria-label="Inspector sections">{(["content","appearance","schedule"] as const).map(tab=><Button key={tab} size="small" aria-pressed={inspector===tab} disabled={locked} variant={inspector===tab?"contained":"text"} onClick={()=>setInspector(tab)}>{tab[0].toUpperCase()+tab.slice(1)}</Button>)}</Box></Box>
           <Stack spacing={2.5}>
-            <TextField fullWidth label="Page title" value={scene.title} onChange={e=>edit({title:e.target.value})} disabled={saving} error={!titleValid(scene.title)} helperText="1–48 characters"/>
-            {inspector==="content"&&<Section title="Scene content"><PageInspector key={scene.id} scene={scene} edit={edit} disabled={saving} content={cached.content} art={art.value} artFailed={art.failed} photoIndex={photo.index} onNextPhoto={photo.next}/>{cached.available===false&&<Typography variant="caption" color="text.secondary">Local metadata temporarily unavailable; last verified values may be stale.</Typography>}</Section>}
+            <TextField fullWidth label="Page title" value={scene.title} onChange={e=>edit({title:e.target.value})} disabled={locked} error={!titleValid(scene.title)} helperText="1–48 characters"/>
+            {inspector==="content"&&<Section title="Scene content"><PageInspector key={scene.id} scene={scene} workspace={draft} edit={edit} onWorkspace={updateWorkspace} disabled={locked} content={cached.content} art={art.value} artFailed={art.failed} photoIndex={photo.index} onNextPhoto={photo.next} runLocal={runLocal} refresh={cached.refresh} onDuplicate={duplicate}/>{cached.available===false&&<Typography variant="caption" color="text.secondary">Local metadata temporarily unavailable; last verified values may be stale.</Typography>}</Section>}
             {inspector==="appearance"&&<>
             <Section title="Scene appearance">
-              <FormControlLabel control={<Switch checked={!!scene.showHeader} onChange={e=>edit({showHeader:e.target.checked})} disabled={saving}/>} label="Show header"/>
-              <FormControlLabel control={<Switch checked={!!scene.showFooter} onChange={e=>edit({showFooter:e.target.checked})} disabled={saving}/>} label="Show footer"/>
-              <SelectField label="Accent ink" value={(scene.accent||"#39769B").toUpperCase()} items={device.palette.slice(2).map(i=>({value:i.hex.toUpperCase(),label:i.name}))} disabled={saving} onChange={accent=>edit({accent})}/>
-              <SelectField label="Page display theme" value={scene.themeId||""} items={[{value:"",label:"Inherit workspace"},...options]} disabled={saving} onChange={value=>edit({themeId:value})}/>
+              <FormControlLabel control={<Switch checked={!!scene.showHeader} onChange={e=>edit({showHeader:e.target.checked})} disabled={locked}/>} label="Show header"/>
+              <FormControlLabel control={<Switch checked={!!scene.showFooter} onChange={e=>edit({showFooter:e.target.checked})} disabled={locked}/>} label="Show footer"/>
+              <SelectField label="Accent ink" value={(scene.accent||"#39769B").toUpperCase()} items={device.palette.slice(2).map(i=>({value:i.hex.toUpperCase(),label:i.name}))} disabled={locked} onChange={accent=>edit({accent})}/>
+              <SelectField label="Page display theme" value={scene.themeId||""} items={[{value:"",label:"Inherit workspace"},...options]} disabled={locked} onChange={value=>edit({themeId:value})}/>
             </Section>
-            <ArtFrameControls scene={scene} device={device} effective={effective} edit={edit} disabled={saving}/>
+            <ArtFrameControls scene={scene} device={device} effective={effective} edit={edit} disabled={locked}/>
             <Divider/>
             <Section eyebrow="Physical display · separate from editor mode" title="Workspace theme">
-              <SelectField label="Default display theme" value={draft.themeDefault} items={options} disabled={saving} onChange={value=>{if(!savingRef.current)setDraft(w=>w?{...w,themeDefault:value}:w);}}/>
-              <FormControlLabel control={<Switch checked={scheduled} disabled={saving} onChange={e=>{if(!savingRef.current)setDraft(w=>w?toggleSchedule(w,e.target.checked):w);}}/>} label="Automatic sunset-to-sunrise theme"/>
+              <SelectField label="Default display theme" value={draft.themeDefault} items={options} disabled={locked} onChange={value=>{if(!savingRef.current)setDraft(w=>w?{...w,themeDefault:value}:w);}}/>
+              <FormControlLabel control={<Switch checked={scheduled} disabled={locked} onChange={e=>{if(!savingRef.current)setDraft(w=>w?toggleSchedule(w,e.target.checked):w);}}/>} label="Automatic sunset-to-sunrise theme"/>
               {scheduled&&<>
-                <SelectField label="Day palette" value={draft.themeSchedule?.dayTheme||draft.themeDefault} items={options} disabled={saving} onChange={value=>{if(!savingRef.current)setDraft(w=>w?setScheduleTheme(w,"dayTheme",value):w);}}/>
-                <SelectField label="Night palette" value={draft.themeSchedule?.nightTheme||"midnight"} items={options} disabled={saving} onChange={value=>{if(!savingRef.current)setDraft(w=>w?setScheduleTheme(w,"nightTheme",value):w);}}/>
+                <SelectField label="Day palette" value={draft.themeSchedule?.dayTheme||draft.themeDefault} items={options} disabled={locked} onChange={value=>{if(!savingRef.current)setDraft(w=>w?setScheduleTheme(w,"dayTheme",value):w);}}/>
+                <SelectField label="Night palette" value={draft.themeSchedule?.nightTheme||"midnight"} items={options} disabled={locked} onChange={value=>{if(!savingRef.current)setDraft(w=>w?setScheduleTheme(w,"nightTheme",value):w);}}/>
                 <SelectField label="Display preview phase" value={previewMode} items={[{value:"auto",label:"Auto · local daylight"},{value:"day",label:"Preview day"},{value:"night",label:"Preview night"}]} onChange={value=>setPreviewMode(value as DisplayMode)}/>
                 <Typography variant="caption" color="text.secondary" role="status">{solar.reason} · {solar.phase}</Typography>
               </>}
@@ -228,11 +252,11 @@ export default function App(){
             </Section>
             </>}
             {inspector==="schedule"&&<Section title="Preview schedule">
-              <FormControlLabel control={<Switch checked={draft.rotation.enabled} disabled={saving} onChange={e=>{changeRotation({enabled:e.target.checked});setRunning(e.target.checked);resetAnchor(n=>n+1);}}/>} label="Enable automatic preview rotation"/>
-              <IntervalField label="Scene interval" value={draft.rotation.intervalMinutes} disabled={saving} onChange={intervalMinutes=>changeRotation({intervalMinutes})}/>
+              <FormControlLabel control={<Switch checked={draft.rotation.enabled} disabled={locked} onChange={e=>{changeRotation({enabled:e.target.checked});setRunning(e.target.checked);resetAnchor(n=>n+1);}}/>} label="Enable automatic preview rotation"/>
+              <IntervalField label="Scene interval" value={draft.rotation.intervalMinutes} disabled={locked} onChange={intervalMinutes=>changeRotation({intervalMinutes})}/>
               <Button variant="outlined" disabled={!draft.rotation.enabled} onClick={()=>{setRunning(v=>!v);resetAnchor(n=>n+1);}}>{running?"Pause preview":"Start preview"}</Button>
               <Typography variant="body2" role="status">{rotationStatus}</Typography>
-              {draft.rotation.adaptive&&<Typography variant="caption" color="text.secondary">Saved adaptive rules ({draft.rotation.adaptive.rules.length}) run through the server’s local evaluator. Rule editing and weekly board are still in classic tools.</Typography>}
+              <AdaptiveInspector workspace={draft} activeId={activeId} officeConfigured={!!cached.content?.office?.configured} disabled={locked} onChange={adaptive=>changeRotation({adaptive})}/>
               <Typography variant="caption" color="text.secondary">Missed slots coalesce; no physical feed publication or device refresh is performed.</Typography>
             </Section>}
             {dirty&&<Button variant="outlined" onClick={downloadDraft}>Download private unsaved draft</Button>}

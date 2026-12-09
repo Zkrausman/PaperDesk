@@ -24,3 +24,19 @@ export async function nativePNG(payload:unknown,signal:AbortSignal,endpoint:"/ap
     return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(out=>out?resolve(out):reject(new Error("PNG unavailable")),"image/png"));
   } finally {URL.revokeObjectURL(url);}
 }
+
+// Virtual-device frame identity is the canonical RGBA pixel digest, not PNG
+// encoding metadata. The bytes are in-memory only and never sent to hardware.
+export async function nativeFrameDigest(blob:Blob):Promise<string>{
+  const url=URL.createObjectURL(blob);
+  try{
+    const img=new Image();img.src=url;await img.decode();
+    if(img.naturalWidth!==WIDTH||img.naturalHeight!==HEIGHT)throw Error("Invalid native frame size");
+    const canvas=document.createElement("canvas");canvas.width=WIDTH;canvas.height=HEIGHT;
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Canvas unavailable");
+    ctx.drawImage(img,0,0,WIDTH,HEIGHT);
+    const exact=quantizeRGBA(ctx.getImageData(0,0,WIDTH,HEIGHT).data,WIDTH,HEIGHT);
+    const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",exact));
+    return [...digest].map(x=>x.toString(16).padStart(2,"0")).join("");
+  }finally{URL.revokeObjectURL(url);}
+}

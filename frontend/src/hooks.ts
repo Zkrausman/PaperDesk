@@ -10,25 +10,23 @@ import {dailyFrameKey,museumSelectionKey,seasonalFrameKey} from "../../web/daily
 
 export function useNativeFrame(payload:unknown,enabled:boolean,refreshKey:string,endpoint:"/api/render-content"|"/api/theme-preview"="/api/render-content"){
   const key=JSON.stringify([payload,refreshKey,endpoint]);
-  const [frame,setFrame]=useState<{url:string;blob:Blob;key:string}|null>(null);
-  const [status,setStatus]=useState<"loading"|"ready"|"error">("loading");
+  const [state,setState]=useState<{key:string;status:"loading"|"ready"|"error";frame:{url:string;blob:Blob;key:string}|null}>({key:"",status:"loading",frame:null});
   useEffect(()=>{
     const controller=new AbortController();let ownedURL:string|undefined;
-    setStatus("loading");setFrame(null);
-    if(!payload||!enabled){setStatus("error");return ()=>controller.abort();}
+    setState({key,status:"loading",frame:null});
+    if(!payload||!enabled){setState({key,status:"error",frame:null});return ()=>controller.abort();}
     const timer=window.setTimeout(async()=>{
       try{
         const blob=await nativePNG(payload,controller.signal,endpoint);
         if(controller.signal.aborted)return;
         ownedURL=URL.createObjectURL(blob);
-        setFrame({url:ownedURL,blob,key});setStatus("ready");
-      }catch{if(!controller.signal.aborted)setStatus("error");}
+        setState({key,status:"ready",frame:{url:ownedURL,blob,key}});
+      }catch{if(!controller.signal.aborted)setState({key,status:"error",frame:null});}
     },140);
     return ()=>{controller.abort();window.clearTimeout(timer);if(ownedURL)URL.revokeObjectURL(ownedURL);};
-    // Key represents complete serialized request; unrelated UI state is not
-    // a render trigger.
   },[key,enabled]);
-  return {frame,status,ready:status==="ready"&&frame?.key===key};
+  const matches=!!payload&&enabled&&state.key===key;
+  return {frame:matches?state.frame:null,status:matches?state.status:enabled&&payload?"loading":"error",ready:matches&&state.status==="ready"&&state.frame?.key===key} as const;
 }
 
 export function usePreviewRotation(rotation:Rotation|undefined,activeId:string,running:boolean,anchorVersion:number,onSelect:(id:string)=>void){
@@ -108,13 +106,15 @@ export interface CachedContent {
   weather?:Record<string,unknown>;
   office?:Record<string,unknown>;
   skyStatus?:Record<string,unknown>;
+  skySettings?:Record<string,unknown>;
 }
-export interface MuseumInfo {id:string;title:string;artist:string;date?:string;context?:string;credit?:string;institution?:string;rights?:string;collection?:string}
+export interface MuseumInfo {id:string;title:string;artist:string;date?:string;context?:string;credit?:string;institution?:string;rights?:string;collection?:string;source?:string}
 export interface ArtStatus {catalog?:MuseumInfo[];selected?:MuseumInfo;fallback?:boolean;selectionReason?:string;season?:string;reason?:string;date?:string;hemisphere?:string}
 export function useCachedContent(){
   const [content,setContent]=useState<CachedContent|null>(null);
   const [available,setAvailable]=useState<boolean|null>(null);
   const [asOf,setAsOf]=useState(()=>new Date());
+  const [revision,refreshNow]=useState(0);
   useEffect(()=>{
     const controller=new AbortController();let busy=false;
     const poll=async()=>{
@@ -127,14 +127,14 @@ export function useCachedContent(){
     };
     void poll();const timer=window.setInterval(poll,60000);
     return ()=>{controller.abort();window.clearInterval(timer);};
-  },[]);
-  return {content,available,asOf};
+  },[revision]);
+  return {content,available,asOf,revision,refresh:()=>refreshNow(n=>n+1)};
 }
-export function useArtStatus(scene:Scene|undefined){
+export function useArtStatus(scene:Scene|undefined,revision=0){
   const [result,setResult]=useState<{key:string;value:ArtStatus}|null>(null);
   const [failed,setFailed]=useState(false);
   const kind=scene?.kind;
-  const key=JSON.stringify([scene?.id,kind,scene?.museumWork,scene?.museumCollection,scene?.museumCaption,scene?.museumContext,scene?.seasonalMode]);
+  const key=JSON.stringify([scene?.id,kind,scene?.museumWork,scene?.museumCollection,scene?.museumCaption,scene?.museumContext,scene?.seasonalMode,revision]);
   useEffect(()=>{
     if(!scene||kind!=="museum"&&kind!=="seasonal")return;
     const controller=new AbortController();let busy=false;

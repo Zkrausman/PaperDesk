@@ -198,6 +198,41 @@ unverified locally. Next parity slice: full widget composer, private photo
 imports/curation, office/provider settings, adaptive editing and weekly
 planning, then Device Lab/setup/restore parity and planned bug bash.
 
+## Slice 3 — remaining studio tools
+
+The opt-in Next Studio now exposes the following controls, using the existing
+classic validators and local API contracts, without changing the Go renderer:
+
+- A custom widget composer with native preview, drag/drop grid and explicit
+  keyboard position controls, typography, compositions, defensive import/export,
+  presets and duplication.
+- Bounded local photo imports, thumbnails, ordered rotation, crop/dither controls,
+  album management and favorites; original assets remain private and unmodified.
+- Shared location and manual/NWS settings, official sky time/contact settings,
+  manual local forecast and ICS imports, read-only calendar subscription status.
+  Provider enablement is explicit; saved JPL contact is not returned. Missing
+  metadata disables editing related settings; failures refresh local status.
+- Adaptive fallback, ordered rules with day masks and overnight/daylight
+  conditions, read-only local evaluation and weekly schedule with current
+  representative native thumbnails (not predicted future content).
+- Device Lab with modeled wake, Wi-Fi, charge, BUSY, cooldown, last-good and
+  reboot, plus manual compatibility and first-run checks. Backup uses saved
+  configuration; restore reviews current/replacement and exact native preview,
+  requires explicit confirmation bound to identical bytes and receipt, and
+  locks stale editing after success or uncertain mutation until reload.
+- Responsive editorial layouts for the new tools, touch controls and the
+  previously scoped static-only PWA. The classic root remains available.
+
+Focused local TypeScript, 20 Next Studio tests, 44 shared classic unit tests,
+and selected production Go handler/entry-point regressions passed. No browser
+session, local production build, firmware job, live provider request or actual
+workspace mutation was performed. The interface coverage is implemented, not
+yet certified equivalent in every browser interaction. The next acceptance gate
+is the documented two-round bug bash (including actual responsive layouts,
+mobile installability, restore and offline interaction); retain classic fallback
+until that gate is complete. No change to the standalone firmware milestone
+ordering or physical panel safety requirements.
+
 ## Queued after React/PWA parity and planned bug bash: autonomous E1002
 
 Detailed [standalone capacity/design](../firmware/autonomous-design.md) and [two-round bug-bash matrix](bug-bash-matrix.md) are recorded separately.

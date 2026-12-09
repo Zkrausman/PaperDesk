@@ -77,6 +77,8 @@ export interface DeviceProfile {
   name: string;
   width: number;
   height: number;
+  flashMiB: number;
+  psramMiB: number;
   palette: {name: string; hex: string}[];
 }
 export interface Config {device: DeviceProfile}
@@ -118,6 +120,13 @@ export function createScene(w:Workspace,kind:SceneKind):{workspace:Workspace;id:
   return {workspace:{...w,scenes:[...w.scenes,scene],rotation:{...w.rotation,pageIds:[...w.rotation.pageIds,id]}},id};
 }
 
+export function duplicateScene(w:Workspace,id:string):{workspace:Workspace;id:string}|null{
+  const original=w.scenes.find(s=>s.id===id);
+  if(!original||!sceneKinds.includes(original.kind as SceneKind))return null;
+  const result=createScene(w,original.kind as SceneKind);if(!result)return null;
+  const title=Array.from(original.title).slice(0,43).join("")+" copy";
+  return {id:result.id,workspace:patchScene(result.workspace,result.id,{...structuredClone(original),title})};
+}
 export function removeScene(w:Workspace,id:string):{workspace:Workspace;id:string}|null{
   if(w.scenes.length<=1||!w.scenes.some(s=>s.id===id))return null;
   const index=w.rotation.pageIds.indexOf(id);
