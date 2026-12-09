@@ -103,6 +103,7 @@ export default function App(){
   const [running,setRunning]=useState(false),[anchorVersion,resetAnchor]=useState(0);
   const [inspector,setInspector]=useState<InspectorTab>("content");
   const [newKind,setNewKind]=useState<SceneKind>("weather");
+  const [sceneToolsOpen,setSceneToolsOpen]=useState(false);
   const [deleteConfirm,setDeleteConfirm]=useState("");
   const cached=useCachedContent();
   const pwa=usePWA();
@@ -240,11 +241,14 @@ export default function App(){
               </Stack>
             </Section>
             <Divider/>
+            <Button variant="outlined" className="pd-mobile-scene-tools-toggle" aria-expanded={sceneToolsOpen} aria-controls="pd-scene-tools" onClick={()=>setSceneToolsOpen(v=>!v)}>{sceneToolsOpen?"Hide scene tools":"Manage scenes"}</Button>
+            <Stack spacing={1.5} id="pd-scene-tools" className="pd-scene-tools" data-open={sceneToolsOpen}>
             <Stack direction="row" sx={{gap:1}}><Button disabled={idx<=0||locked} onClick={()=>move(-1)} variant="outlined">Earlier</Button><Button disabled={idx>=draft.rotation.pageIds.length-1||locked} onClick={()=>move(1)} variant="outlined">Later</Button></Stack>
             <SelectField label="New scene type" value={newKind} items={sceneKinds.map(kind=>({value:kind,label:friendlyKind(kind)}))} disabled={locked||draft.scenes.length>=8} onChange={v=>setNewKind(v as SceneKind)}/>
             <Button variant="contained" disabled={locked||draft.scenes.length>=8} onClick={add}>＋ Add scene</Button>
             <Button color="error" disabled={locked||draft.scenes.length<=1} onClick={()=>setDeleteConfirm(activeId)}>Remove selected scene</Button>
             {deleteConfirm===activeId&&<Box className="pd-inline-confirm"><Typography variant="body2">Remove “{scene.title}” from the draft? Local files remain untouched.</Typography><Stack direction="row" spacing={1}><Button onClick={()=>setDeleteConfirm("")}>Cancel</Button><Button color="error" variant="contained" disabled={locked} onClick={remove}>Confirm</Button></Stack></Box>}
+            </Stack>
             <Typography variant="caption" color="text.secondary">{draft.scenes.length} of 8 scenes · local configuration</Typography>
           </Stack>
         </Box>

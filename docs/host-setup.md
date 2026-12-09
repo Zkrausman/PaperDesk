@@ -134,3 +134,30 @@ The script/toolchain for compiling ESP32-S3 firmware is Linux x86-64 only. Windo
 With Go 1.24+ and Node already installed, in the source directory run `go test ./...`, `go vet ./...`, `go build ./...` and `node --test`. The checked release toolchain is Go **1.26.8** and Node **24.21.0**. On Linux also run `go test -race ./...`. Native Windows test execution is an outstanding acceptance gate. The Python stdlib release script is optional and builds both portable x64 host archives without dependency downloads; see repository README. The optional sample SVG rasterizer and pinned firmware preparation scripts are Linux-specific and not needed to run the host.
 
 Data license and source receipts are in `DATA-LICENSES/`. These include HYG CC BY-SA, Roman/IAU boundary data provenance, Astropy BSD attribution, Met Open Access artwork records and Go runtime license. License scope and detailed original sources are in the repository README and data attribution files.
+
+
+## Opt-in Next Studio candidate packages
+
+When the production Next Studio bundle has been built from the current
+clean checkout, `tools/build_host_release.py --modern --verify` packages a
+tagged host with the classic root still available and Next Studio at
+`/studio-next/`. It uses Go `-p 2`, includes the host-only
+`paperdesk-standalone-bundle` command, exact frontend asset hashes,
+the lockfile, the installed locked non-dev dependency notices and the three
+OFL font notices. The package does not install Node or dependencies at
+runtime. The normal build without `--modern` remains classic-only. Keep
+candidate ZIPs private and do not replace the working deployment until
+acceptance is complete.
+
+The optional browser acceptance script requires an existing local Playwright
+installation and Chromium. It creates a fresh synthetic workspace, binds an
+ephemeral loopback port and uses isolated profiles, never the owner's browser
+or real data. After a tagged host build:
+
+```sh
+PAPERDESK_PLAYWRIGHT=/path/to/local/node_modules/playwright PAPERDESK_CHROME=/path/to/chrome \
+node tools/verify_studio_browser.cjs /path/to/tagged-paperdesk /path/to/private-evidence
+```
+
+Use an exclusive verification window; this script does not install a system
+PWA or flash hardware.

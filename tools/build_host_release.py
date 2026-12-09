@@ -22,6 +22,7 @@ COMMANDS = {
     "paperdesk-device-feed": "./cmd/device-feed",
     "paperdesk-office-preview": "./cmd/office-preview",
     "paperdesk-sky-preview": "./cmd/sky-preview",
+    "paperdesk-standalone-bundle": "./cmd/standalone-bundle",
 }
 SKY_FILES = (
     "ATTRIBUTION.md", "HYG-LICENSE.txt", "ASTROPY-LICENSE.txt",
@@ -42,14 +43,16 @@ def environment(target):
                GOFLAGS="", GOPROXY="off", GOSUMDB="off")
     return env
 
-def build(target, directory):
+def build(target, directory, modern=False):
     suffix = ".exe" if target == "windows" else ""
     directory.mkdir(parents=True)
     for name, package in COMMANDS.items():
         output = directory / (name + suffix)
-        subprocess.run(["go", "build", "-mod=readonly", "-trimpath",
-                        "-buildvcs=false", "-ldflags=-buildid=",
-                        "-o", str(output), package],
+        flags = ["go", "build", "-p", "2", "-mod=readonly", "-trimpath",
+                 "-buildvcs=false", "-ldflags=-buildid="]
+        if modern and name == "paperdesk":
+            flags += ["-tags", "modernui"]
+        subprocess.run(flags + ["-o", str(output), package],
                        cwd=ROOT, env=environment(target), check=True)
     return {p.name: p.read_bytes() for p in sorted(directory.iterdir())}
 
@@ -74,11 +77,12 @@ def publish(path, data, executable=False):
         f.write(data)
     path.chmod(0o700 if executable else 0o600)
 
-def bundled_docs(goroot):
+def bundled_docs(goroot, modern=False):
     docs = {
         "HOST-SETUP.md": (ROOT / "docs/host-setup.md").read_bytes(),
         "README.md": (ROOT / "README.md").read_bytes(),
         "firmware/README.md": (ROOT / "firmware/README.md").read_bytes(),
+        "firmware/autonomous-design.md": (ROOT / "firmware/autonomous-design.md").read_bytes(),
     }
     # Distribution-packaged Go may place the complete license notices under
     # /usr/share/doc instead of the GOROOT root. Do not download or omit them.
@@ -95,13 +99,58 @@ def bundled_docs(goroot):
         docs["DATA-LICENSES/sky/" + name] = (ROOT / "internal/paperdesk/sky_assets" / name).read_bytes()
     for name in MUSEUM_RECORDS:
         docs["DATA-LICENSES/museum/" + name] = (ROOT / "internal/paperdesk/museum_assets" / name).read_bytes()
+    if modern:
+        docs["NEXT-STUDIO.md"] = (ROOT / "docs/modern-ui-migration.md").read_bytes()
+        frontend = ROOT / "frontend"
+        lock = (frontend / "package-lock.json").read_bytes()
+        docs["DATA-LICENSES/frontend/package-lock.json"] = lock
+        for name in ("inter", "space-grotesk", "jetbrains-mono"):
+            docs[f"DATA-LICENSES/frontend/fonts/{name}.txt"] = (
+                frontend / "public" / "assets" / "font-licenses" / (name + ".txt")
+            ).read_bytes()
+        # Include notices for all installed locked non-dev entries (a
+        # conservative superset of the JS runtime bundle). An absent peer
+        # or optional entry is not redistributed as installed code.
+        included, absent = [], []
+        for rel, info in sorted(json.loads(lock)["packages"].items()):
+            if not rel or info.get("dev"):
+                continue
+            folder = frontend / rel
+            if not folder.is_dir():
+                absent.append(rel)
+                continue
+            meta = json.loads((folder / "package.json").read_text())
+            if info.get("version") != meta.get("version"):
+                raise SystemExit("Installed frontend dependency differs from lockfile.")
+            notices = [f for f in folder.iterdir() if f.is_file() and
+                       f.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE"))]
+            if not notices:
+                raise SystemExit("Installed frontend dependency is missing its license notice.")
+            for f in sorted(notices):
+                docs[f"DATA-LICENSES/frontend/{rel}/{f.name}"] = f.read_bytes()
+            included.append(rel)
+        docs["DATA-LICENSES/frontend/NOTICE-INDEX.json"] = (
+            json.dumps({"installedLockedNonDevEntries": included,
+                        "absentLockedNonDevEntries": absent}, indent=2) + "\n"
+        ).encode()
     return docs
+
+def frontend_receipt():
+    dist = ROOT / "frontend" / "dist"
+    for required in ("index.html", "manifest.webmanifest", "sw.js"):
+        if not (dist / required).is_file():
+            raise SystemExit("Build the current Next Studio bundle before --modern packaging.")
+    if b"PAPERDESK_STYLE_NONCE" not in (dist / "index.html").read_bytes():
+        raise SystemExit("Next Studio production shell is invalid.")
+    return {f.relative_to(dist).as_posix(): {"sha256": sha(f.read_bytes()), "bytes": f.stat().st_size}
+            for f in sorted(dist.rglob("*")) if f.is_file()}
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--milestone", default="m14", help="archive label, e.g. m19")
     ap.add_argument("--out", type=Path, help="default: .paperdesk/releases/<milestone>")
     ap.add_argument("--verify", action="store_true")
+    ap.add_argument("--modern", action="store_true", help="embed already-built Next Studio; classic root remains available")
     args = ap.parse_args()
     if git("status", "--porcelain", "--untracked-files=all"):
         raise SystemExit("Release packaging requires a clean Git checkout.")
@@ -113,21 +162,26 @@ def main():
     env = environment("linux")
     version = subprocess.check_output(["go", "version"], cwd=ROOT, env=env, text=True).strip()
     goroot = Path(subprocess.check_output(["go", "env", "GOROOT"], cwd=ROOT, env=env, text=True).strip())
-    docs = bundled_docs(goroot)
+    docs = bundled_docs(goroot, args.modern)
+    front = frontend_receipt() if args.modern else None
     manifest = {"version": 1, "milestone": args.milestone, "commit": commit, "go": version,
-                "buildFlags": "-mod=readonly -trimpath -buildvcs=false -ldflags=-buildid=",
+                "buildFlags": "-p 2 -mod=readonly -trimpath -buildvcs=false -ldflags=-buildid=",
+                "modernStudio": args.modern,
                 "reproducibilityChecked": args.verify, "targets": {}}
+    if front is not None:
+        manifest["frontendAssets"] = front
+        manifest["editorBuildTag"] = "modernui"
     with tempfile.TemporaryDirectory(prefix="host-build-", dir=out) as temp:
         stage = Path(temp)
         for target in ("linux", "windows"):
             name = target + "-amd64"
-            bins = build(target, stage / (name + "-first"))
+            bins = build(target, stage / (name + "-first"), args.modern)
             if args.verify:
-                repeat = build(target, stage / (name + "-second"))
+                repeat = build(target, stage / (name + "-second"), args.modern)
                 if bins != repeat:
                     raise SystemExit(f"Non-reproducible binaries: {name}")
             files = dict(docs, **bins)
-            files["BUILD.txt"] = f"PaperDesk {args.milestone.upper()}\nCommit: {commit}\n{version}\nTarget: {name}\n".encode()
+            files["BUILD.txt"] = f"PaperDesk {args.milestone.upper()}\nCommit: {commit}\n{version}\nTarget: {name}\nEditor: {'modernui + classic' if args.modern else 'classic'}\n".encode()
             files["SHA256SUMS.txt"] = "".join(f"{sha(data)}  {key}\n" for key, data in sorted(files.items())).encode()
             zipname = f"paperdesk-{args.milestone}-{name}.zip"
             path = stage / zipname
@@ -148,6 +202,8 @@ def main():
                     for fn, data in bins.items()
                 }}
             print(f"{name}: {zipname} ({len(zipped)} bytes) SHA-256 {sha(zipped)}", flush=True)
+    if front is not None and front != frontend_receipt():
+        raise SystemExit("Frontend output changed during packaging.")
     publish(out / "manifest.json", (json.dumps(manifest, indent=2) + "\n").encode())
     print(out / "manifest.json", flush=True)
 
