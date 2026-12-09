@@ -393,14 +393,79 @@ precaches only static files; CSP and the renderer are unchanged.
 The desktop package builder includes ICO and 256/512 PNG under
 `icons/` for manual shortcut/launcher use; no vector recreation,
 installer or native executable resource integration. Earlier portable
-archives remain unchanged. New packaged/browser/PWA installability
-acceptance awaits the next owner-authorized heavy verification slot
-(the exact prior runtime/release receipt remains valid for its source).
+archives remain unchanged. The final enlarged-logo packaged/browser/PWA
+installability acceptance was completed in the authorized slot below.
 The six-ink physical display remains entirely unbranded.
 
 Focused verification: repeated generator output byte-matched, original
 source SHA checked, 8 icon/PWA JS cases passed, real embedded classic
 entry/asset tests and modern allowlist/MIME fixture tests passed. Hosted
 production-bundle verification includes a source-generation check and
-normal-icon declarations/serving; actual browser and installed OS icon
-behavior are separately gated.
+normal-icon declarations/serving. Actual isolated browser acceptance
+is recorded below; mobile OS installation remains separately gated.
+
+### Final larger-logo acceptance and portable refresh · 2026-12-09
+
+Exact runtime source `878c6c8d066dd637fcff71c99cd75312509ae5a6`.
+The owner's initial artwork-only revision `5517998` passed isolated
+browser/portable-package verification first, then the owner requested
+larger rendered header logos. Only header image attributes, responsive
+CSS, corresponding tests and this documentation changed; the exact
+JPEG and **all** converted icon bytes remained identical. The final
+CSS retains the full opaque square (no clip, filter, crop, mask, recolor,
+or distortion). Desktop box increases are +33.3% in both editors;
+the phone increases are +17.6% (Next) and +20% (classic).
+Both desktop toolbar heights stay compact (72px Next, 64px classic).
+
+Actual Chrome 159.0.8154.58, existing Playwright 1.64.0, synthetic
+loopback workspace and disposable browser profiles tested the final
+**packaged Linux binary**, not a development server. Forty reported
+checks and 21 screenshots. The measured logo/title/control/nav geometry
+at 1440/1920 desktop, 320/390 phone portrait and 844 landscape had no
+horizontal document or header overflow; square logo boxes measured
+56/40/48px Next, 48/36/42px classic. The classic desktop/phone/landscape
+checks and Next Carbon/Parchment/Porcelain appearances preserve decoded logo
+pixel hash `59eae4aa00b43a08a5c895d2a8345645041a2b41fa831fd7bc2660ad27847d49`.
+Fetched asset bytes match the approved source-derived hashes for
+both editors, PNG/ICO/touch and PWA normal icon set. Old SVG/maskable
+routes return 404; actual service worker caches 16 static paths only,
+including all five approved icon files and no retired artwork.
+Offline fetch returned unchanged icon bytes, reconnect preserved
+appearance. Isolated persistent Chrome profile CDP reported
+`installabilityErrors: []`; incognito's expected limitation is
+not an actual OS installation. No runtime or CSP page errors or
+external page requests. Existing native six-ink preview, synthetic
+weather/ICS/photos/widgets, adaptive plan, backup/restore and
+presentation workflows passed unchanged. No real accounts or
+personal workspace data were used.
+
+Pinned Node 24.21.0 / Vite 8.4.2 / React 19.3.1 / MUI 9.6.0 and
+Go 1.26.8; two Vite builds byte-identical. The `--modern --verify`
+package build repeated all executables/archives and checked bytes.
+Each ZIP and every member's manifest checksum verified; Linux
+packaged startup/shutdown, both editor routes and icon bytes, native
+PDK1 pack/feed offline check, standalone CLI disconnected/reboot
+simulation passed. [Exact-source Linux/Windows hosted CI](https://github.com/Zkrausman/PaperDesk/actions/runs/48419151499)
+passed. Windows executables were cross-built and checked, with
+native hosted tests—not interactive Windows application launch.
+
+| Final portable archive | Bytes | SHA-256 |
+|---|---:|---|
+| Linux x64 | 40,371,666 | `356cd0fffae405af13518367b1503c7b03c6893daa2416b201002aa9603cc739` |
+| Windows x64 | 40,650,150 | `b4f05a8e73df63b3ef8b2aa1ac9755e358faf737f12e68414b8021d884dbbc60` |
+
+Evidence: ignored `.paperdesk/final-logo-large.dq13M8/`
+(`verification-receipt.json`, `final-browser/browser-report.json`,
+actual screenshots, `portable-m26-final-logo/manifest.json` and
+ZIPs). Earlier artwork-only proof: `.paperdesk/final-logo-acceptance.5KNnjR/`.
+Original rollback archives in `.paperdesk/heavy-acceptance.ZL9Ilu/portable-m26/`
+were rechecked at their previous hashes and not overwritten.
+Firmware source unchanged; standalone target proof remains valid
+for its verified source, no redundant target compile/flashing.
+No actual user workspace, persistent browser profile or live
+deployment changed. All heavy jobs were serialized, disk-backed,
+minimum available RAM 7.25 GiB, maximum sampled memory PSI
+avg10 some/full 0.18/0.18 (below abort thresholds); heavy slot released.
+A first browser launch on the initial candidate hit the UNIX socket
+path-length limit; a shorter isolated disk-backed temporary directory
+resolved it without touching the owner's Chrome profile.
