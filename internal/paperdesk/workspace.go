@@ -7,10 +7,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"sync"
 )
 
-const WorkspaceVersion = 14
+const WorkspaceVersion = 15
 const MaxWorkspaceBytes = 64 << 10
 
 // Workspace is the editable part of the E1002 profile. The hardware profile
@@ -21,6 +22,7 @@ type Workspace struct {
 	Scenes        []Scene        `json:"scenes"`
 	Rotation      RotationModel  `json:"rotation"`
 	ThemeDefault  string         `json:"themeDefault"`
+	ThemeSchedule *ThemeSchedule `json:"themeSchedule,omitempty"`
 	Themes        []Theme        `json:"themes,omitempty"`
 	PhotoCuration *PhotoCuration `json:"photoCuration,omitempty"`
 }
@@ -142,6 +144,17 @@ func DecodeWorkspace(r io.Reader) (Workspace, error) {
 			// Preserve the page ID, including the historical reserved landscape ID,
 			// so interval order and adaptive rule references remain intact.
 		}
+		w.Version = 14
+	}
+	if w.Version == 14 {
+		// The old full-area, uncustomized surround now follows the selected theme.
+		// Deliberately chosen mat/border widths and colors stay fixed.
+		for i := range w.Scenes {
+			f := w.Scenes[i].ArtFrame
+			if f != nil && f.Mat == 0 && f.Border == 0 && strings.EqualFold(f.MatInk, white) && strings.EqualFold(f.BorderInk, black) {
+				f.ThemeInks = true
+			}
+		}
 		w.Version = WorkspaceVersion
 	}
 	return w, ValidateWorkspace(w)
@@ -206,6 +219,10 @@ func cloneWorkspace(w Workspace) Workspace {
 		w.Rotation.Adaptive = &a
 	}
 	w.Themes = append([]Theme(nil), w.Themes...)
+	if w.ThemeSchedule != nil {
+		d := *w.ThemeSchedule
+		w.ThemeSchedule = &d
+	}
 	w.PhotoCuration = cloneCuration(w.PhotoCuration)
 	return w
 }

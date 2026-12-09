@@ -95,6 +95,7 @@ func TestSeasonalNativeArtAndTheme(t *testing.T) {
 	s.ArtFrame.Mat = 24
 	s.ArtFrame.Border = 6
 	s.ArtFrame.MatInk = yellow
+	s.ArtFrame.ThemeInks = false
 	a, e := RenderSeasonalArt(s, st, nil)
 	if e != nil {
 		t.Fatal(e)

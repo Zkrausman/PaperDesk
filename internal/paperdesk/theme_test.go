@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/png"
 	"io"
+	"math"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -216,28 +217,44 @@ func TestThemeBadgeContrastFallback(t *testing.T) {
 		t.Fatal(e, string(b))
 	}
 }
-func assertSameArt(t *testing.T, a, b []byte, r image.Rectangle) {
+
+// Only letterboxed pixels may change when a photographic or historical
+// composition follows the theme. Test every source-covered pixel, not just a
+// central crop; margins must match the exact selected mat ink.
+func assertThemedContain(t *testing.T, a, b []byte, area image.Rectangle, source []byte, beforeMat, afterMat string) {
 	t.Helper()
-	x, e := png.Decode(bytes.NewReader(a))
+	src, o, e := decodePhoto(source)
 	if e != nil {
 		t.Fatal(e)
 	}
-	y, e := png.Decode(bytes.NewReader(b))
+	w, h := orientedSize(src.Bounds().Dx(), src.Bounds().Dy(), o)
+	scale := math.Min(float64(area.Dx())/float64(w), float64(area.Dy())/float64(h))
+	x0 := float64(area.Min.X) + (float64(area.Dx())-float64(w)*scale)/2
+	y0 := float64(area.Min.Y) + (float64(area.Dy())-float64(h)*scale)/2
+	x1, y1 := x0+float64(w)*scale, y0+float64(h)*scale
+	first, e := png.Decode(bytes.NewReader(a))
 	if e != nil {
 		t.Fatal(e)
 	}
-	if x.Bounds() != image.Rect(0, 0, 800, 480) || x.Bounds() != y.Bounds() {
-		t.Fatal("bounds")
+	second, e := png.Decode(bytes.NewReader(b))
+	if e != nil {
+		t.Fatal(e)
 	}
-	for yy := r.Min.Y; yy < r.Max.Y; yy++ {
-		for xx := r.Min.X; xx < r.Max.X; xx++ {
-			if color.RGBAModel.Convert(x.At(xx, yy)) != color.RGBAModel.Convert(y.At(xx, yy)) {
-				t.Fatal("art recolored", xx, yy)
+	if first.Bounds() != image.Rect(0, 0, 800, 480) || first.Bounds() != second.Bounds() {
+		t.Fatal("native bounds")
+	}
+	inkA, inkB := color.RGBAModel.Convert(photoPalette[inkIndex(beforeMat)]), color.RGBAModel.Convert(photoPalette[inkIndex(afterMat)])
+	for y := area.Min.Y; y < area.Max.Y; y++ {
+		for x := area.Min.X; x < area.Max.X; x++ {
+			p, q := color.RGBAModel.Convert(first.At(x, y)), color.RGBAModel.Convert(second.At(x, y))
+			if float64(x)+.5 >= x0 && float64(x)+.5 < x1 && float64(y)+.5 >= y0 && float64(y)+.5 < y1 {
+				if p != q {
+					t.Fatal("source art recolored", x, y)
+				}
+			} else if p != inkA || q != inkB {
+				t.Fatal("letterbox does not follow mat", x, y, p, q)
 			}
 		}
-	}
-	if color.RGBAModel.Convert(x.At(0, 0)) == color.RGBAModel.Convert(y.At(0, 0)) {
-		t.Fatal("chrome did not change")
 	}
 }
 func TestThemePhotoMuseumPreserveActualPixels(t *testing.T) {
@@ -260,7 +277,7 @@ func TestThemePhotoMuseumPreserveActualPixels(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	assertSameArt(t, a, b, image.Rect(16, 16, 784, 464))
+	assertThemedContain(t, a, b, image.Rect(16, 16, 784, 464), syntheticPhoto(t), dark.Background, blueprint.Background)
 	m := DefaultConfig().Scenes[4]
 	m.MuseumWork = "great-wave"
 	baseline, e := RenderMuseum(m, time.Time{})
@@ -271,7 +288,15 @@ func TestThemePhotoMuseumPreserveActualPixels(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	assertSameArt(t, baseline, themed, image.Rect(32, 16, 768, 396))
+	work, e := museumWorkFor("great-wave", time.Time{})
+	if e != nil {
+		t.Fatal(e)
+	}
+	_, source, e := museumSource(work)
+	if e != nil {
+		t.Fatal(e)
+	}
+	assertThemedContain(t, baseline, themed, image.Rect(32, 16, 768, 396), source, white, dark.Background)
 }
 func TestThemeAPIPreviewImportAndWorkspaceDefault(t *testing.T) {
 	root := t.TempDir()

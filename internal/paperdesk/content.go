@@ -133,6 +133,7 @@ func (c *LocalContent) routes(mux *http.ServeMux, store *WorkspaceStore) {
 	c.adaptiveRoute(mux)
 	c.museumRoute(mux)
 	c.seasonalRoute(mux)
+	c.themeCycleRoute(mux)
 	c.weekPreviewRoute(mux)
 	mux.HandleFunc("GET /api/content", func(w http.ResponseWriter, _ *http.Request) {
 		photos, e := c.Photos.List()
@@ -338,7 +339,7 @@ func (c *LocalContent) routes(mux *http.ServeMux, store *WorkspaceStore) {
 			writeError(w, 400, e.Error())
 			return
 		}
-		theme, e := themeForRequest(req.Scene, req.Theme, store)
+		theme, e := themeForRequest(req.Scene, req.Theme, store, c)
 		if e != nil {
 			writeError(w, 422, e.Error())
 			return

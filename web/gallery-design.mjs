@@ -1,5 +1,5 @@
 export const isArtFrameKind=kind=>["gallery","museum","ambient","generative","seasonal"].includes(kind);
-export const defaultArtFrame=()=>({mat:0,border:0,matInk:"#F7F5EF",borderInk:"#20201E",fit:"contain"});
+export const defaultArtFrame=()=>({mat:0,border:0,matInk:"#F7F5EF",borderInk:"#20201E",fit:"contain",themeInks:true});
 export function weekMinutes(values){
  const minutes=values.filter(Boolean).map(value=>{
   if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))throw Error("Choose valid sample times.");

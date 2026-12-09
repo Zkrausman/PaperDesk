@@ -1,3 +1,4 @@
+import {defaultCycle,cyclePhase,cycleDefault,cycleStatus,resetDeletedCycle} from "/theme-cycle.mjs";
 import {inspectorTabs,tabForKey,sceneForKey,saveShortcut,sceneTypes} from "/studio-navigation.mjs";
 import {isArtFrameKind,defaultArtFrame,weekMinutes,weekMonday} from "/gallery-design.mjs";
 import { normalizeCuration,toggleFavorite,albumNameOK,collectionIDs } from "/photo-curation.mjs";
@@ -47,6 +48,7 @@ const photoStates=new Map();
 let importing=false;
 let frameType="";
 let themePresets=[],customThemes=[],workspaceTheme=originalTheme;
+let themeSchedule=null,cycleDraft=defaultCycle(originalTheme),cyclePreview="auto",cycleState=null,cycleEpoch=0,cycleBusy=false;
 let themeDraft=null,themePreviewVersion=0,themePreviewTimer,themePreviewURL="",studioOpen=false,studioResumeRotation=false;
 function photoSettings(scene) {scene.photoIds ||= []; scene.photoFit ||= "cover"; scene.photoDither ||= "ordered"; scene.photoIntervalMinutes ||= 30;}
 function resetPhoto(index=0) {photoIndex=index;photoStates.set(activeId,{anchor:performance.now(),index});paintPhotoPosition();}
@@ -288,7 +290,7 @@ async function saveOffice(clear=false){
   library.office=saved;paintOffice();
   if(activeScene()?.kind==="astronomy"){paintSkyLocation(activeScene());try{library.skyStatus=await fetchSkyStatus();paintSkyProviderStatus();}catch{}}
   try{const st=await fetch("/api/weather/status",{cache:"no-store"});if(st.ok)library.weather=await st.json();else throw new Error("Unavailable");}catch{library.weather={provider:saved.weatherProvider,place:saved.city,available:false};}
-  paintWeatherStatus();if(activeScene()?.kind==="seasonal")paintSeasonal(activeScene());requestRender();announce(clear?"Office location cleared; live weather off.":"Office location saved.");
+  paintWeatherStatus();if(activeScene()?.kind==="seasonal")paintSeasonal(activeScene());if(cycleEnabled())await refreshThemeCycle(false);requestRender();announce(clear?"Office location cleared; live weather off.":"Office location saved.");
  }catch(e){announce(e.message);}finally{officeSaving=false;weatherEpoch++;$("#office-save").disabled=false;$("#office-clear").disabled=false;}
 }
 async function importWeather(){
@@ -425,23 +427,66 @@ function paintLayout(scene) {
 function allThemes(){return [...themePresets,...customThemes];}
 function findTheme(id){return allThemes().find(t=>t.id===id);}
 function themeOption(selector,value,text){const o=document.createElement("option");o.value=value;o.textContent=text;selector.append(o);}
+function cycleEnabled(){return !!themeSchedule?.enabled;}
+function activeTheme(scene){return effectiveTheme(scene,cycleDefault(workspaceTheme,themeSchedule,cyclePreview,cycleState),themePresets,customThemes);}
+function paintCycleStatus(scene=activeScene(),updateFrame=false){
+ const selected=activeTheme(scene);
+ $("#cycle-status").textContent=cycleStatus(cycleState)+(cyclePreview==="auto"?"":" · "+cyclePhase(cyclePreview,cycleState)+" preview")+(scene?.themeId?" · page override":"");
+ $("#page-theme-note").textContent=(selected?"Display preview uses "+selected.name+".":"Original display colors.")+" Editor appearance is separate.";if(updateFrame&&scene&&config)paintArtFrame(scene);
+}
 function paintThemeSelectors(scene=activeScene()){
  if(!scene)return;
- const page=$("#page-theme"),def=$("#workspace-theme");
- page.replaceChildren();def.replaceChildren();
- themeOption(page,"","Inherit workspace default");themeOption(page,originalTheme,"Original colors");themeOption(def,originalTheme,"Original colors");
- for(const t of allThemes()){themeOption(page,t.id,t.name);themeOption(def,t.id,t.name);}
+ const page=$("#page-theme"),def=$("#workspace-theme"),day=$("#theme-day"),night=$("#theme-night");
+ for(const select of [page,def,day,night])select.replaceChildren();
+ themeOption(page,"",cycleEnabled()?"Inherit workspace day/night":"Inherit workspace default");
+ for(const select of [page,def,day,night]){themeOption(select,originalTheme,"Original colors");for(const t of allThemes())themeOption(select,t.id,t.name);}
  page.value=scene.themeId||"";def.value=workspaceTheme;
- const selected=effectiveTheme(scene,workspaceTheme,themePresets,customThemes);
- $("#page-theme-note").textContent=selected?`Physical display uses ${selected.name}. Original accent remains the art seed.`:"Original display colors · editor light/dark is separate.";
+ $("#theme-cycle-enabled").checked=cycleEnabled();$("#theme-cycle-settings").hidden=!cycleEnabled();
+ day.value=(themeSchedule||cycleDraft).dayTheme;night.value=(themeSchedule||cycleDraft).nightTheme;
+ $("#cycle-preview").value=cyclePreview;
+ paintCycleStatus(scene,true);
 }
 function renderThemePayload(scene){
- const selected=effectiveTheme(scene,workspaceTheme,themePresets,customThemes);
- // Explicit original avoids an old saved workspace default when previewing
- // an unsaved switch back to original; a supplied palette previews draft.
+ const selected=activeTheme(scene);
+ // Explicit original avoids an old saved workspace default or cycle when
+ // previewing an unsaved switch; a supplied palette previews the draft.
  if(!selected)return {scene:{...scene,themeId:originalTheme}};
  return {scene,theme:selected};
 }
+async function refreshThemeCycle(render=true){
+ if(!cycleEnabled())return;
+ const version=++cycleEpoch;
+ try{
+  const response=await fetch("/api/theme-cycle",{cache:"no-store"});if(!response.ok)throw Error("Solar model unavailable");
+  const value=await response.json();if(!["day","night"].includes(value.phase))throw Error("Solar model unavailable");
+  if(version!==cycleEpoch||!cycleEnabled())return;
+  const before=activeTheme(activeScene())?.id||originalTheme;cycleState=value;
+  const after=activeTheme(activeScene())?.id||originalTheme;paintCycleStatus(undefined,before!==after);
+  if(render&&before!==after&&!studioOpen){paintPages();requestRender();}
+ }catch{
+  if(version!==cycleEpoch||!cycleEnabled())return;
+  const before=activeTheme(activeScene())?.id||originalTheme;
+  cycleState={phase:"day",reason:"Solar status unavailable; day palette fallback"};paintCycleStatus(undefined,before!==(activeTheme(activeScene())?.id||originalTheme));
+  if(render&&before!==(activeTheme(activeScene())?.id||originalTheme)&&!studioOpen){paintPages();requestRender();}
+ }
+}
+$("#theme-cycle-enabled").addEventListener("change",async e=>{
+ if(!workspace)return;
+ if(e.target.checked){themeSchedule={...structuredClone(themeSchedule||cycleDraft),enabled:true};cyclePreview="auto";cycleState=null;}
+ else{themeSchedule={...structuredClone(themeSchedule||cycleDraft),enabled:false};cycleDraft=structuredClone(themeSchedule);cyclePreview="auto";cycleState=null;++cycleEpoch;}
+ changed();paintThemeSelectors();paintPages();if(cycleEnabled())await refreshThemeCycle(false);requestRender();
+});
+for(const [id,key] of [["theme-day","dayTheme"],["theme-night","nightTheme"]]){
+ $("#"+id).addEventListener("change",e=>{
+  if(!workspace||!cycleEnabled())return;
+  themeSchedule[key]=e.target.value;cycleDraft=structuredClone(themeSchedule);changed();paintThemeSelectors();paintPages();requestRender();
+ });
+}
+$("#cycle-preview").addEventListener("change",e=>{
+ if(!workspace||!cycleEnabled())return;
+ cyclePreview=e.target.value;paintCycleStatus(undefined,true);paintPages();requestRender();
+});
+setInterval(async()=>{if(!workspace||!cycleEnabled()||cycleBusy)return;cycleBusy=true;try{await refreshThemeCycle();}finally{cycleBusy=false;}},60000);
 function editorMode(mode){
  mode=editorAppearance(mode);document.documentElement.dataset.editorTheme=mode;
  $("#editor-appearance").textContent=mode==="dark"?"Light editor":"Dark editor";$("#editor-appearance").setAttribute("aria-pressed",String(mode==="dark"));
@@ -502,7 +547,7 @@ function openThemeStudio(){
  if(studioOpen||!workspace||!themePresets.length)return;
  studioOpen=true;studioResumeRotation=rotationTimer!==undefined;if(studioResumeRotation)setRotationRunning(false);
  $("#page-editor").hidden=true;$("#theme-studio").hidden=false;$("#setup-open").disabled=true;$("#theme-studio-open").disabled=true;
- const active=effectiveTheme(activeScene(),workspaceTheme,themePresets,customThemes);
+ const active=activeTheme(activeScene());
  themeDraft=structuredClone(active||themePresets[0]);paintThemeDraft();
  $("#theme-save-status").textContent=dirty?"Workspace has unsaved edits.":"Theme edits are saved with the workspace.";
 }
@@ -531,10 +576,10 @@ function savedSelectedTheme(){
  return t;
 }
 function applyThemeToPage(id){const scene=activeScene();if(!scene)return;scene.themeId=id;changed();paintThemeSelectors(scene);paintPages();requestRender();$("#theme-save-status").textContent="Page theme updated · save workspace.";}
-function applyWorkspaceTheme(id){workspaceTheme=id;changed();paintThemeSelectors();paintPages();requestRender();$("#theme-save-status").textContent="Workspace default updated · save workspace.";}
+function applyWorkspaceTheme(id){workspaceTheme=id;if(!themeSchedule)cycleDraft.dayTheme=id;changed();paintThemeSelectors();paintPages();requestRender();$("#theme-save-status").textContent="Workspace default updated · save workspace.";}
 function deleteSelectedTheme(){
- const result=deleteThemeReference(themeDraft?.id,workspaceTheme,scenes,customThemes);if(!result)return;
- workspaceTheme=result.themeDefault;scenes=result.scenes;customThemes=result.themes;
+ const id=themeDraft?.id;const result=deleteThemeReference(id,workspaceTheme,scenes,customThemes);if(!result)return;
+ workspaceTheme=result.themeDefault;scenes=result.scenes;customThemes=result.themes;themeSchedule=resetDeletedCycle(themeSchedule,id);cycleDraft=resetDeletedCycle(cycleDraft,id)||defaultCycle(workspaceTheme);
  changed();themeDraft=structuredClone(themePresets[0]);paintThemeSelectors();paintThemeDraft();paintPages();requestRender();$("#theme-save-status").textContent="Theme deleted from draft; references reset. Save workspace.";
 }
 async function importTheme(){
@@ -548,13 +593,13 @@ function exportTheme(){
 }
 async function saveWorkspace() {
   if (saving || !workspace) return;
-  const doc={...workspace,scenes:structuredClone(scenes),rotation:structuredClone(config.rotation),themeDefault:workspaceTheme,themes:structuredClone(customThemes),photoCuration:structuredClone(photoCuration)};
+  const doc={...workspace,scenes:structuredClone(scenes),rotation:structuredClone(config.rotation),themeDefault:workspaceTheme,themeSchedule:structuredClone(themeSchedule),themes:structuredClone(customThemes),photoCuration:structuredClone(photoCuration)};
   saving=true;setSaveStatus("saving","Saving…"); $("#save-workspace").disabled=true;$("#theme-workspace-save").disabled=true;
   try {
     const response=await fetch("/api/workspace",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(doc)});
     const result=await response.json(); if (!response.ok) throw new Error(result.error);
     workspace=result;
-    dirty=JSON.stringify(scenes)!==JSON.stringify(doc.scenes)||JSON.stringify(config.rotation)!==JSON.stringify(doc.rotation)||workspaceTheme!==doc.themeDefault||JSON.stringify(customThemes)!==JSON.stringify(doc.themes)||JSON.stringify(photoCuration)!==JSON.stringify(doc.photoCuration);
+    dirty=JSON.stringify(scenes)!==JSON.stringify(doc.scenes)||JSON.stringify(config.rotation)!==JSON.stringify(doc.rotation)||workspaceTheme!==doc.themeDefault||JSON.stringify(themeSchedule)!==JSON.stringify(doc.themeSchedule)||JSON.stringify(customThemes)!==JSON.stringify(doc.themes)||JSON.stringify(photoCuration)!==JSON.stringify(doc.photoCuration);
     setSaveStatus(dirty?"dirty":"saved",dirty?"Unsaved changes":"Saved locally");$("#theme-save-status").textContent=dirty?"Unsaved changes":"Workspace and themes saved locally";
   } catch(error) { setSaveStatus("failed","Save failed");$("#theme-save-status").textContent="Save failed";announce(error.message); }
   finally {saving=false;$("#save-workspace").disabled=false;$("#theme-workspace-save").disabled=false;}
@@ -634,7 +679,7 @@ function paintPages() {
     button.setAttribute("aria-label", `Edit ${scene.title}`);
     const thumb = document.createElement("span");
     thumb.className = `page-thumb ${["gallery","ambient","generative","seasonal","museum"].includes(scene.kind) ? "gallery" : ""}`;
-    thumb.dataset.ink=(effectiveTheme(scene,workspaceTheme,themePresets,customThemes)?.accent||scene.accent).toUpperCase();
+    thumb.dataset.ink=(activeTheme(scene)?.accent||scene.accent).toUpperCase();
     const copy = document.createElement("span");
     const cardTitle = document.createElement("span");
     cardTitle.className = "page-card-title";
@@ -799,12 +844,12 @@ function paintArtFrame(scene){
  const frame=scene.artFrame||defaultArtFrame(), sample=scene.kind==="gallery"&&!scene.photoIds?.length;
  $("#art-frame-enabled").checked=!!scene.artFrame;$("#art-frame-settings").hidden=!scene.artFrame;
  $("#art-fullscreen").disabled=sample;$("#art-mat").value=frame.mat;$("#art-mat-value").value=frame.mat;
- $("#art-border").value=frame.border;
+ $("#art-border").value=frame.border;$("#art-theme-inks").checked=!!frame.themeInks;
  for(const [id,key] of [["art-mat-ink","matInk"],["art-border-ink","borderInk"]]){
-  const input=$("#"+id);input.replaceChildren();for(const ink of config.device.palette)themeOption(input,ink.hex,ink.name);input.value=frame[key].toUpperCase();
+  const input=$("#"+id);input.replaceChildren();for(const ink of config.device.palette)themeOption(input,ink.hex,ink.name);const theme=frame.themeInks?activeTheme(scene):null;const ink=theme?(key==="matInk"?theme.background:theme.text):frame[key];input.value=ink.toUpperCase();input.disabled=!!frame.themeInks;
  }
  $("#art-frame-fit").value=frame.fit;$("#art-frame-fit").disabled=["gallery","museum","seasonal"].includes(scene.kind);
- $("#art-frame-note").textContent=sample?"Import and select photos to frame them; sample postcards retain their original layout.":["museum","seasonal"].includes(scene.kind)?"Museum framing preserves the entire artwork; aspect ratios may leave a mat. Captions remain optional.":scene.kind==="gallery"?"Photo fit and dithering are controlled under gallery settings. Source photo stays unchanged.":"Frame inks stay exact; cover may crop the composition.";
+ $("#art-frame-note").textContent=sample?"Import and select photos to frame them; sample postcards retain their original layout.":["museum","seasonal"].includes(scene.kind)?"Museum framing preserves the entire artwork; aspect ratios may leave a mat. Captions remain optional.":scene.kind==="gallery"?"Photo fit and dithering are controlled under gallery settings. Source photo stays unchanged.":"Artwork inks stay exact; the surround may follow the theme or stay fixed. Cover may crop the composition.";
 }
 let artMatTimer;
 $("#art-frame-enabled").addEventListener("change",e=>{
@@ -819,6 +864,10 @@ $("#art-fullscreen").addEventListener("click",()=>{
  else if(["museum","seasonal"].includes(scene.kind)){scene.museumCaption=false;if(scene.kind==="museum")scene.museumContext=false;}
  else scene.artFrame.fit="cover";
  changed();syncEditor();requestRender();
+});
+$("#art-theme-inks").addEventListener("change",e=>{
+ const scene=activeScene();if(!scene?.artFrame)return;
+ scene.artFrame.themeInks=e.target.checked;changed();paintArtFrame(scene);requestRender();
 });
 for(const [id,key,number] of [["art-border","border",true],["art-mat-ink","matInk"],["art-border-ink","borderInk"],["art-frame-fit","fit"]]){
  $("#"+id).addEventListener("change",e=>{
@@ -1072,10 +1121,11 @@ async function start() {
     const saved=await fetch("/api/workspace",{cache:"no-store"});
     if(!saved.ok) throw new Error("Workspace unavailable");
     workspace=await saved.json();photoCuration=normalizeCuration(workspace.photoCuration);
- const themeResponse=await fetch("/api/themes",{cache:"no-store"});if(!themeResponse.ok)throw Error("Theme library unavailable");themePresets=await themeResponse.json();customThemes=structuredClone(workspace.themes||[]);workspaceTheme=workspace.themeDefault||originalTheme;
+ const themeResponse=await fetch("/api/themes",{cache:"no-store"});if(!themeResponse.ok)throw Error("Theme library unavailable");themePresets=await themeResponse.json();customThemes=structuredClone(workspace.themes||[]);workspaceTheme=workspace.themeDefault||originalTheme;themeSchedule=workspace.themeSchedule?structuredClone(workspace.themeSchedule):null;cycleDraft=structuredClone(themeSchedule||defaultCycle(workspaceTheme));
     try { await loadContent(); } catch(error) { announce(`Local imports unavailable: ${error.message}`); }
     scenes=structuredClone(workspace.scenes); config.rotation=structuredClone(workspace.rotation);
     activeId=config.rotation.pageIds[0];
+    if(cycleEnabled())await refreshThemeCycle(false);
     setSaveStatus(workspace.revision?"saved":"dirty",workspace.revision?"Saved locally":"Not saved");
     $("#rotation-enabled").checked=config.rotation.enabled;
     setRotationRunning(config.rotation.enabled);

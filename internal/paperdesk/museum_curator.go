@@ -243,7 +243,7 @@ func renderMuseumContext(s Scene, w MuseumWork, source []byte, t *Theme, fallbac
 			return nil, e
 		}
 	} else {
-		artData, e := renderMuseumArt(w, source, "contain", "ordered", 470, 364)
+		artData, e := renderMuseumArtMat(w, source, 470, 364, bg)
 		if e != nil {
 			return nil, e
 		}

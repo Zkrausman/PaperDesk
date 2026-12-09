@@ -253,6 +253,7 @@ func mattedPhoto(p *PhotoLibrary, s Scene, index int, t *Theme) ([]byte, error) 
 	if index < 0 || index >= len(s.PhotoIDs) {
 		return nil, errors.New("photo index out of range")
 	}
+	s.ArtFrame = themedArtFrame(s.ArtFrame, t)
 	if s.ArtFrame != nil {
 		out := image.NewPaletted(image.Rect(0, 0, 800, 480), photoPalette)
 		bg := uint8(1)
@@ -272,7 +273,11 @@ func mattedPhoto(p *PhotoLibrary, s Scene, index int, t *Theme) ([]byte, error) 
 		return b.Bytes(), e
 	}
 	const w, h = 768, 448
-	raw, e := p.renderAt(s.PhotoIDs[index], s.PhotoFit, s.PhotoDither, w, h)
+	mat := uint8(1)
+	if t != nil {
+		mat = inkIndex(t.Background)
+	}
+	raw, e := p.renderAtMat(s.PhotoIDs[index], s.PhotoFit, s.PhotoDither, w, h, mat)
 	if e != nil {
 		return nil, e
 	}
@@ -320,6 +325,7 @@ func (c *LocalContent) RenderWithTheme(s Scene, photoIndex int, t *Theme) ([]byt
 		return b, "image/png", e
 	}
 	s.themeActive = true
+	s.ArtFrame = themedArtFrame(s.ArtFrame, t)
 	data, kind, e := c.Render(s, photoIndex)
 	if e != nil {
 		return nil, "", e
@@ -369,6 +375,12 @@ func ThemePreview(t Theme, sample string) ([]byte, string, error) {
 		return b, "image/png", e
 	case "ambient":
 		s = DefaultConfig().Scenes[1]
+		svg, e = RenderSVG(s)
+	case "generative":
+		s = DefaultConfig().Scenes[2]
+		svg, e = RenderGenerative(s, now)
+	case "gallery":
+		s = LegacyConfig().Scenes[1]
 		svg, e = RenderSVG(s)
 	case "sky":
 		s = DefaultConfig().Scenes[3]

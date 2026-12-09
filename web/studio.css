@@ -329,3 +329,11 @@ input[type="checkbox"]{inline-size:15px;block-size:15px;flex:none;}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto !important;transition:none !important;}
 }
+
+/* M25: compact, local solar-cycle controls live with the display palette. */
+.theme-cycle-card{margin:16px 0 8px;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--studio-surface);}
+.cycle-toggle{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.35;margin:10px 0;}
+.cycle-palette-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0;}
+.cycle-palette-grid label{display:block;min-width:0;font-weight:650;}
+.cycle-palette-grid select{margin-top:5px;min-width:0;}
+#cycle-status{border-top:1px solid var(--line);padding-top:8px;font-weight:600;color:var(--studio-accent-text);}

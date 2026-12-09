@@ -210,6 +210,7 @@ func renderMuseum(s Scene, now time.Time, t *Theme) ([]byte, error) {
 	return renderMuseumResolved(s, candidates, t)
 }
 func renderMuseumResolved(s Scene, candidates []MuseumWork, t *Theme) ([]byte, error) {
+	s.ArtFrame = themedArtFrame(s.ArtFrame, t)
 	return renderMuseumCandidates(candidates, func(work MuseumWork, fallback bool) ([]byte, error) { return renderMuseumWork(s, work, t, fallback) }, func() ([]byte, error) { return museumOfflineFrame(t) })
 }
 func renderMuseumCandidates(candidates []MuseumWork, render func(MuseumWork, bool) ([]byte, error), offline func() ([]byte, error)) ([]byte, error) {
@@ -249,13 +250,6 @@ func museumDisplaySource(work MuseumWork, source []byte) ([]byte, error) {
 	}
 	return b.Bytes(), nil
 }
-func renderMuseumArt(work MuseumWork, source []byte, fit, dither string, width, height int) ([]byte, error) {
-	selected, e := museumDisplaySource(work, source)
-	if e != nil {
-		return nil, e
-	}
-	return renderPhotoAtMat(selected, fit, dither, width, height, 1)
-}
 func renderMuseumArtMat(work MuseumWork, source []byte, width, height int, mat uint8) ([]byte, error) {
 	selected, e := museumDisplaySource(work, source)
 	if e != nil {
@@ -279,7 +273,11 @@ func renderMuseumWork(s Scene, work MuseumWork, t *Theme, fallback bool) ([]byte
 	}
 	var art image.Image
 	if s.ArtFrame == nil {
-		rendered, e := renderMuseumArt(work, source, "contain", "ordered", width, height)
+		mat := uint8(1)
+		if t != nil {
+			mat = inkIndex(t.Background)
+		}
+		rendered, e := renderMuseumArtMat(work, source, width, height, mat)
 		if e != nil {
 			return nil, e
 		}

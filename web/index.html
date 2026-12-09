@@ -141,6 +141,7 @@
               <div class="field-row"><span class="field-label">Gallery designer</span><button id="art-fullscreen" class="quiet-button" type="button">Fit to display</button></div>
               <label><input type="checkbox" id="art-frame-enabled"> Customize mat and frame</label>
               <div id="art-frame-settings" hidden>
+                <label class="cycle-toggle"><input type="checkbox" id="art-theme-inks"> Follow display theme for mat and frame inks</label>
                 <label class="field-label" for="art-mat">Mat width · <output id="art-mat-value">0</output> px</label><input id="art-mat" type="range" min="0" max="64" step="1">
                 <label class="field-label" for="art-border">Frame rule</label><select id="art-border" class="select-input"><option value="0">None</option><option value="2">Fine · 2 px</option><option value="6">Bold · 6 px</option></select>
                 <label class="field-label" for="art-mat-ink">Mat ink</label><select id="art-mat-ink" class="select-input"></select>
@@ -152,8 +153,22 @@
             <div class="inspector-divider"></div><div class="section-label">INK &amp; TYPOGRAPHY</div>
             <label class="field-label" for="page-theme">Display theme · this page</label>
             <select id="page-theme" class="select-input"></select>
-            <label class="field-label" for="workspace-theme">Display theme · workspace default</label>
+            <label class="field-label" for="workspace-theme">Display theme · workspace base</label>
             <select id="workspace-theme" class="select-input"></select>
+            <section class="theme-cycle-card" aria-labelledby="cycle-label">
+              <div class="section-label" id="cycle-label">DAY / NIGHT THEMES</div>
+              <label class="cycle-toggle"><input type="checkbox" id="theme-cycle-enabled"> Switch at local sunset / sunrise</label>
+              <div id="theme-cycle-settings" hidden>
+                <div class="cycle-palette-grid">
+                  <label>Day palette<select id="theme-day" class="select-input"></select></label>
+                  <label>Night palette<select id="theme-night" class="select-input"></select></label>
+                </div>
+                <label class="field-label interval-label" for="cycle-preview">Preview phase</label>
+                <select id="cycle-preview" class="select-input"><option value="auto">Live · current phase</option><option value="day">Day preview</option><option value="night">Night preview</option></select>
+                <p id="cycle-status" class="rotation-note" aria-live="polite" role="status"></p>
+                <p class="rotation-note">Uses the saved office location, with a day fallback if unavailable. Inherited pages follow this cycle; explicit page palettes override it. Preview phase is not saved.</p>
+              </div>
+            </section>
             <p id="page-theme-note" class="rotation-note">Editor appearance is separate from display inks.</p>
             <div class="field-row"><span class="field-label">Original / art accent</span><span class="subtle-label">SIX COLOR PALETTE</span></div>
             <div class="swatch-row" id="swatches" role="group" aria-label="Choose an accent ink"></div>
@@ -376,7 +391,7 @@
             <p class="rotation-note">4 KiB max · imports create a new custom draft, never replace an existing theme.</p>
           </aside>
           <section class="theme-preview-panel" aria-label="Native theme preview">
-            <div class="theme-preview-header"><div><div class="eyebrow">NATIVE 800 × 480</div><h2 id="theme-preview-title">Design specimen</h2></div><label class="field-label">Preview widget<select class="select-input" id="theme-sample"><option value="dashboard">Agenda + widgets</option><option value="custom">Custom composition</option><option value="weather">Seven-day forecast</option><option value="ambient">Ambient artwork</option><option value="seasonal">Seasonal artwork</option><option value="sky">Tonight’s Sky</option><option value="museum">Personal museum</option></select></label></div>
+            <div class="theme-preview-header"><div><div class="eyebrow">NATIVE 800 × 480</div><h2 id="theme-preview-title">Design specimen</h2></div><label class="field-label">Preview widget<select class="select-input" id="theme-sample"><option value="dashboard">Agenda + widgets</option><option value="custom">Custom composition</option><option value="weather">Seven-day forecast</option><option value="ambient">Ambient artwork</option><option value="generative">Daily art</option><option value="gallery">Gallery placeholder</option><option value="seasonal">Seasonal artwork</option><option value="sky">Tonight’s Sky</option><option value="museum">Personal museum</option></select></label></div>
             <div class="theme-preview-frame"><img id="theme-preview" alt="Native six-ink sample frame"></div>
             <p class="rotation-note" id="theme-preview-status" role="status">Edit the roles to preview the native rendering.</p>
             <div class="theme-info"><strong>Six inks, not browser colors.</strong><p>Artwork and sky-map data retain their colors. The display theme changes the surrounding paper, typography, accent, and secondary role. Text is automatically assigned legible contrast. Editor light/dark preference does not change any exported frame.</p></div>

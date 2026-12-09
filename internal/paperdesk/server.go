@@ -25,7 +25,7 @@ func newHandler(embedded fs.FS, content *LocalContent, stores ...*WorkspaceStore
 		store = stores[0]
 	}
 	mux.HandleFunc("GET /api/config", handleConfig)
-	mux.HandleFunc("POST /api/render", func(w http.ResponseWriter, r *http.Request) { handleRender(w, r, store) })
+	mux.HandleFunc("POST /api/render", func(w http.ResponseWriter, r *http.Request) { handleRender(w, r, store, content) })
 	themeRoutes(mux)
 	mux.HandleFunc("POST /api/setup-simulation", func(w http.ResponseWriter, r *http.Request) { handleSetupSimulation(w, r, content, store) })
 	if content != nil {
@@ -76,19 +76,27 @@ func handleConfig(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, DefaultConfig())
 }
 
-func handleRender(w http.ResponseWriter, r *http.Request, store *WorkspaceStore) {
+func handleRender(w http.ResponseWriter, r *http.Request, store *WorkspaceStore, content *LocalContent) {
 	var scene Scene
 	if err := decodeJSON(w, r, &scene); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	theme, e := themeForRequest(scene, nil, store)
+	theme, e := themeForRequest(scene, nil, store, content)
 	if e != nil {
 		writeError(w, 422, e.Error())
 		return
 	}
-	if scene.Kind == "museum" {
-		png, err := renderMuseum(scene, time.Now(), theme)
+	if scene.Kind == "museum" || scene.Kind == "seasonal" {
+		var png []byte
+		var err error
+		if content != nil {
+			png, _, err = content.RenderWithTheme(scene, 0, theme)
+		} else if scene.Kind == "seasonal" {
+			png, err = RenderSeasonalArt(scene, ResolveSeasonal(time.Now(), OfficeProfile{}, scene.SeasonalMode), theme)
+		} else {
+			png, err = renderMuseum(scene, time.Now(), theme)
+		}
 		if err != nil {
 			writeError(w, http.StatusUnprocessableEntity, err.Error())
 			return
@@ -100,6 +108,7 @@ func handleRender(w http.ResponseWriter, r *http.Request, store *WorkspaceStore)
 	}
 	if theme != nil {
 		scene.themeActive = true
+		scene.ArtFrame = themedArtFrame(scene.ArtFrame, theme)
 	}
 	svg, err := RenderSVG(scene)
 	if err != nil {
@@ -142,7 +151,7 @@ func handleSetupSimulation(w http.ResponseWriter, r *http.Request, content *Loca
 	if req.Scene != nil {
 		found = req.Scene.ID == req.SceneID
 		if found {
-			theme, e := themeForRequest(*req.Scene, req.Theme, store)
+			theme, e := themeForRequest(*req.Scene, req.Theme, store, content)
 			if e != nil {
 				writeError(w, 422, e.Error())
 				return
@@ -151,12 +160,16 @@ func handleSetupSimulation(w http.ResponseWriter, r *http.Request, content *Loca
 				_, _, err := content.RenderWithTheme(*req.Scene, req.PhotoIndex, theme)
 				found = err == nil
 			} else {
-				if req.Scene.Kind == "museum" {
+				if req.Scene.Kind == "seasonal" {
+					_, err := RenderSeasonalArt(*req.Scene, ResolveSeasonal(time.Now(), OfficeProfile{}, req.Scene.SeasonalMode), theme)
+					found = err == nil
+				} else if req.Scene.Kind == "museum" {
 					_, err := renderMuseum(*req.Scene, time.Now(), theme)
 					found = err == nil
 				} else {
 					scene := *req.Scene
 					scene.themeActive = theme != nil
+					scene.ArtFrame = themedArtFrame(scene.ArtFrame, theme)
 					svg, err := RenderSVG(scene)
 					if err == nil && theme != nil {
 						_, err = themeSVG([]byte(svg), scene, *theme)

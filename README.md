@@ -615,3 +615,55 @@ tablet and narrow screens, but computed geometry, screenshots, visual
 interaction, and physical display behavior require browser/device acceptance;
 they are not established by static tests. No running workspace is restarted
 or edited during release verification.
+
+## M25 — Day/night display palettes
+
+Every scene type accepts the existing six-ink presets and validated custom
+palettes. Choose the scene palette or inherit the workspace base palette in
+**Appearance**. Gallery, Seasonal Art and Museum scenes preserve original
+source colors and content; alternate themes change only the surrounding
+mat, frame, captions and other chrome. The same applies to procedural
+artwork and sky-map geometry. The optional **Follow display theme for mat
+and frame inks** uses the theme's background and text roles; a deliberately
+custom mat can remain fixed. A full-bleed image with no visible surround
+or caption may understandably look identical under both palettes.
+
+Enable **Switch at local sunset / sunrise** and choose separate day and
+night palettes. Turning it off keeps the chosen palettes for later use. The automatic workspace cycle applies to inherited scenes;
+an explicit per-scene theme remains an override. The local host selects
+the palette using the saved office coordinates and timezone, the current
+civil date, and the same approximate NOAA solar-elevation calculation used
+by adaptive scenes. The status shows local modeled sunrise and sunset.
+No extra provider, account, web request per render or wall-clock display
+is required. With no valid location, the configured day palette is the
+explicit fallback; polar daylight retains day, polar night retains night,
+and one-crossing days follow modeled elevation. DST offsets apply to the
+local civil day, not the physical UTC calculation. Terrain and very short
+grazing events are not measured; times are approximate.
+
+**Live · current phase**, **Day preview** and **Night preview** let you
+inspect the palette immediately. The forced preview is browser-only,
+not stored in the workspace. The live editor checks local status at
+one-minute intervals and rerenders only on an effective palette change.
+It neither automatically publishes a frame nor bypasses device full-refresh
+spacing, busy handling, maintenance or cache rules.
+
+Workspace v15 adds an optional theme schedule (off by default) and
+theme-following art-frame ink preference. Previous base/page palettes,
+scene IDs, schedule, explicit custom mats, and header/footer settings remain.
+Only uncustomized zero-width white/black surrounds migrate to theme-following
+inks; new frames start with theme-following enabled. Browser light/dark
+appearance is a separate preference.
+
+Offline native comparisons (fixed synthetic date/data):
+[weather day](samples/theme-cycle/weather-day.png) /
+[weather night](samples/theme-cycle/weather-night.png),
+[seasonal day](samples/theme-cycle/seasonal-day.png) /
+[seasonal night](samples/theme-cycle/seasonal-night.png),
+[museum night](samples/theme-cycle/museum-night.png),
+and [all light and dark examples](samples/theme-cycle/).
+Use `go run ./cmd/export-theme-cycle-samples` and
+`python3 tools/rasterize_samples.py samples/theme-cycle/*.svg`
+to regenerate using the existing optional local rasterizer. These are native
+frames, not editor screenshots. No real location, photos, account details,
+device behavior or future weather readings are represented.

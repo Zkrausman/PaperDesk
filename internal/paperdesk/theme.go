@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -126,6 +127,9 @@ func validateWorkspaceThemes(w Workspace) error {
 	if w.ThemeDefault == "" || !known[w.ThemeDefault] {
 		return errors.New("workspace default theme is unknown")
 	}
+	if w.ThemeSchedule != nil && (!known[w.ThemeSchedule.DayTheme] || !known[w.ThemeSchedule.NightTheme]) {
+		return errors.New("day and night themes must reference known palettes")
+	}
 	for _, s := range w.Scenes {
 		if s.ThemeID != "" && !known[s.ThemeID] {
 			return fmt.Errorf("page %q references unknown theme", s.ID)
@@ -182,7 +186,7 @@ func DecodeThemeFile(data []byte) (Theme, error) {
 	}
 	return normalizedTheme(f.Theme), nil
 }
-func themeForRequest(s Scene, provided *Theme, store *WorkspaceStore) (*Theme, error) {
+func themeForRequest(s Scene, provided *Theme, store *WorkspaceStore, contents ...*LocalContent) (*Theme, error) {
 	if provided != nil {
 		t := normalizedTheme(*provided)
 		if e := ValidateTheme(t); e != nil {
@@ -194,7 +198,20 @@ func themeForRequest(s Scene, provided *Theme, store *WorkspaceStore) (*Theme, e
 		return &t, nil
 	}
 	if store != nil {
-		return ResolveTheme(store.Get(), s)
+		w := store.Get()
+		if s.ThemeID == "" && w.ThemeSchedule != nil && w.ThemeSchedule.Enabled {
+			p := OfficeProfile{}
+			now := time.Now()
+			if len(contents) > 0 && contents[0] != nil {
+				c := contents[0]
+				now = c.now()
+				if profile, e := c.Office.Profile(); e == nil {
+					p = profile
+				}
+			}
+			return ResolveThemeAt(w, s, p, now)
+		}
+		return ResolveTheme(w, s)
 	}
 	return ResolveTheme(Workspace{ThemeDefault: OriginalTheme}, s)
 }

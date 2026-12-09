@@ -16,6 +16,7 @@ type ArtFrame struct {
 	MatInk    string `json:"matInk"`
 	BorderInk string `json:"borderInk"`
 	Fit       string `json:"fit"`
+	ThemeInks bool   `json:"themeInks,omitempty"`
 }
 
 func artFrameKind(kind string) bool {
@@ -38,7 +39,18 @@ func validateArtFrame(s Scene) error {
 	return nil
 }
 func DefaultArtFrame() *ArtFrame {
-	return &ArtFrame{Mat: 0, Border: 0, MatInk: white, BorderInk: black, Fit: "contain"}
+	return &ArtFrame{Mat: 0, Border: 0, MatInk: white, BorderInk: black, Fit: "contain", ThemeInks: true}
+}
+
+// Theme-following surrounds change only the mat and rule, never art pixels.
+func themedArtFrame(frame *ArtFrame, t *Theme) *ArtFrame {
+	if frame == nil || t == nil || !frame.ThemeInks {
+		return frame
+	}
+	f := *frame
+	f.MatInk = t.Background
+	f.BorderInk = t.Text
+	return &f
 }
 func artDisplayArea(s Scene) image.Rectangle {
 	top, bottom := 0, 480

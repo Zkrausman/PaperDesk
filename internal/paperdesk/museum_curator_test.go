@@ -3,6 +3,7 @@ package paperdesk
 import (
 	"bytes"
 	"errors"
+	"image"
 	"image/png"
 	"strings"
 	"testing"
@@ -102,19 +103,14 @@ func TestMuseumCuratorVerifiedAndThemed(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		im, _ := png.Decode(bytes.NewReader(art))
-		other, _ := png.Decode(bytes.NewReader(themed))
-		if im.Bounds().Dx() != 800 || im.Bounds().Dy() != 480 {
-			t.Fatal("wrong dimensions")
+		_, source, e := museumSource(work)
+		if e != nil {
+			t.Fatal(e)
 		}
-		for y := 74; y < 438; y++ {
-			for x := 24; x < 494; x++ {
-				r, g, b, a := im.At(x, y).RGBA()
-				rr, gg, bb, aa := other.At(x, y).RGBA()
-				if r != rr || g != gg || b != bb || a != aa {
-					t.Fatal("theme recolored artwork")
-				}
-			}
+		selectedSource, e := museumDisplaySource(work, source)
+		if e != nil {
+			t.Fatal(e)
 		}
+		assertThemedContain(t, art, themed, image.Rect(24, 74, 494, 438), selectedSource, white, dark.Background)
 	}
 }
