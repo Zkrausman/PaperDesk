@@ -1,12 +1,13 @@
 # E1002 standalone configure-and-send · feasibility design
 
-**2026-12-09 · host v1 and portable target integration source implemented;
-target compile, authenticated provisioning and hardware acceptance remain pending.** Owner
+**2026-12-09 · host v1 and target integration compiled and verified off-device;
+authenticated provisioning and physical hardware acceptance remain pending.** Owner
 requires an E1002 to continue routine operation after the PaperDesk host stops,
 including reboot. Following the lightweight bug-bash rounds, the owner
 authorized this bounded offline slice while heavier acceptance remains gated.
-The default read-only host feed is preserved. No new firmware binary, partition
-change, credentials, SD initialization or physical device test was performed.
+The default read-only host feed is preserved. Both target variants now have
+compile-only proof; no physical partition change, real credentials, SD
+initialization or device test was performed.
 
 ## Verified hardware and allocation
 
@@ -177,8 +178,9 @@ buffer, boot/cooldown, BUSY timeout or daily maintenance.
   offline with no external calls. Count serialized bytes, write attempts,
   changed records, wakes and clean-cache maintenance with zero writes.
 - Target compile/physical tests only in separately authorized slot; physical
-  fault/power-loss tests while panel idle. The later source-only target integration is described below; no standalone
-  target firmware has been compiled or run. Do not infer physical autonomy.
+  fault/power-loss tests while panel idle. The later source integration and compile-only proof are described below;
+  no standalone firmware has run on an actual device. Do not infer physical
+  autonomy.
 
 
 ## Implemented host-only v1 wire format and deterministic simulator
@@ -314,9 +316,10 @@ build, release, provider connection or hardware operation was run.
 
 Next separate gates for this original host slice were the portable C++ parser,
 two-slot storage, RTC, authenticated provisioning, and target verification.
-The following increment implements the first three at source level.
+The following increment implements the first three at source level;
+a separate compile-only verification follows.
 
-## Portable target integration slice · 2026-12-09
+## Portable target integration slice · 2026-12-09 (initial source-only checkpoint)
 
 Implemented `firmware/e1002/src/standalone.{hpp,cpp}` with the identical v1
 PDP1/PDB1/PDS1 wire format and static-selection semantics. The core accepts
@@ -424,3 +427,21 @@ validity-limited content/civil schedules and direct public provider/TLS
 feasibility. Do not enable either experimental private flag or deploy
 this source before the applicable gates. Prior accepted binary and
 private workspace remain unchanged.
+
+### Exclusive target verification follow-up · 2026-12-09
+
+See [exact-source firmware verification](verification.md#standalone-target-compile-and-reproducibility--2026-12-09)
+for both pinned target compilations, clean repeat, ELF symbols and
+partition/size proofs, sanitizer and focused Go race results. The
+standalone-enabled fixture compiled at exact source
+`1d88985ebf25ec2bf5553bed2168b650c5ef072f` with 1,064,448 B app,
+62,976 B reported static RAM; four flash artifacts plus ELF and map
+were byte-identical on a clean repeat. The default feed build also
+passed. The generated 32 MiB partition table matches the pinned CSV
+and yields 23,986,176 B LittleFS gross; a max-sized v1 pair requires
+8,035,680 B logical pre-stage free. The source-level provisioning
+functions compiled to object code but no authenticated device caller
+exists. No firmware flashed, RTC set, physical partition mounted,
+assets provisioned or real device tested. Both experimental flags
+remain false in the actual example; the synthetic staged build is
+proof, not deployment. Heavy verification slot released.

@@ -1,8 +1,10 @@
 # PaperDesk M4–M5 — E1002 device candidate
 
 The prior ESP32-S3 feed candidate is compiled (see [verification](verification.md)).
-The later opt-in standalone source is **host-tested, not target-compiled**;
-see [autonomous design](autonomous-design.md) for the bounded package,
+The later opt-in standalone source is **host-tested and target-compiled**
+(including a reproducible synthetic standalone/RTC-enabled build);
+see [verification](verification.md#standalone-target-compile-and-reproducibility--2026-12-09)
+and [autonomous design](autonomous-design.md) for the bounded package,
 journal, read-only RTC adapter and still-missing authenticated provisioner.
 Keep both experimental private flags false. No device was connected,
 flashed, or measured. The browser preview remains local; the separate device

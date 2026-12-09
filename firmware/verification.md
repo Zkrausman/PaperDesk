@@ -189,3 +189,85 @@ No full firmware or release build, no browser or full race, no flashing.
 Pinned target SDK declarations reviewed read-only; actual target
 linking, mounted LittleFS/POSIX persistence, RTC trust and physical
 behavior remain unverified. See [autonomous design](autonomous-design.md).
+
+## Standalone target compile and reproducibility · 2026-12-09
+
+Exact source `1d88985ebf25ec2bf5553bed2168b650c5ef072f`.
+Owner granted an exclusive bounded local heavy slot. Compiled two isolated
+sketch variants from the ten tracked source/example files: default
+feed and standalone/RTC enabled by toggling only the two example flags
+in a **synthetic staged** header. All credential fields remained empty;
+the real private header was neither read nor modified. Arduino CLI 1.6.0,
+Arduino ESP32 3.3.10, ESP-IDF 5.5.4, esptool 5.3.0, pinned Seeed
+GxEPD2/Adafruit commits and the 32M/OPI/LittleFS FQBN were checked.
+All three full target builds used `--jobs 2 --clean` with disk-backed
+temporary/build/cache directories and `SOURCE_DATE_EPOCH=1796852442`.
+
+| Variant | Compiler-reported program bytes / 4,718,592 | BIN bytes | Static RAM bytes / 327,680 |
+|---|---:|---:|---:|
+| Default feed | 1,062,091 (22%) | 1,062,336 | 62,968 (19%) |
+| Standalone + RTC fixture | 1,064,211 (22%) | 1,064,448 | 62,976 (19%) |
+
+Standalone clean rebuild at the same staged path was byte-identical
+for application, bootloader, partition table, complete 32 MiB merged
+image, ELF and map. ESP image-info verified the ESP32-S3 image,
+32 MB header, checksum and validation hash; generated flash arguments
+and partition table agree. The pinned QIO board menu specifies a DIO
+image header and QIO boot; compile includes and the linker map select
+`qio_opi` and `libesp_psram.a`, with octal PSRAM in its SDK header.
+The prebuilt SDK's flash-size configuration remains a 16 MB library
+default; the 32 MB image headers and partition geometry do not themselves
+prove the physical flash/PSRAM or runtime usable storage. Measure
+identified flash, PSRAM, mounted LittleFS and actual free bytes on the
+real device before activation.
+
+| Verified artifact | SHA-256 |
+|---|---|
+| Standalone app (1,064,448 B) | `20a9ce79c9e0ab9a1335142c1201ac54b994d4614902081566a4aaf92a77b775` |
+| Standalone merged (33,554,432 B) | `c57b13f4abb6de62a0c7f867851254047b33901a98fe82bd1dbd4d2f39d24297` |
+| Default app (1,062,336 B) | `ca6af696d5bce65b3ac1fe9bf10587ca832354e4c67f989a4875099e2b0e7f76` |
+| Default merged (33,554,432 B) | `6fe7b48d4d17ddb918c682a9c677c1c87e7a88128710750bad0d54620886efd6` |
+| Shared bootloader (19,984 B) | `c31d7fa1bfbd3650b4f949ceab15949cbbc867475d26c2909c5748fbd8f60c0e` |
+| Shared partition table (3,072 B) | `d8bdbdc14e4638b764b6b67fbe7dd2ad82592f8ee24a8615e781d7ed0dbcd0af` |
+
+Decoded six actual partition entries, checked table MD5, exact pinned
+CSV geometry, non-overlap and bounds, and app/bootloader/table bytes
+at their merged-image offsets. Both initial images have an entirely
+erased LittleFS region; no content was installed. App headroom for
+standalone is 3,654,144 B; the LittleFS partition is 23,986,176 B gross
+(22.875 MiB). Max v1 bundle + schedule = 3,841,376 B; envelope
+3,841,392 B. Pre-stage free threshold 8,035,680 B; two such generations
+plus legacy cache, future data allowance and reserve total 13,309,712 B,
+leaving 10,676,464 B gross before filesystem overhead/other data.
+No mounted-free-space or write durability measurement is asserted.
+
+ELF symbols verify the actual standalone boot scan, scene source,
+frame reader, LittleFS bank, Mbed TLS SHA adapter and RTC read path were
+linked. `Journal::activate` and `activateEnvelope` compiled into the
+portable target object; the executable has no caller for these and
+the unused functions were not linked. That is expected until a local
+authenticated provisioner exists. The fixture RTC flag proves
+compilation, not a trusted RTC or physical provisioning.
+
+Portable C++17 standalone tests under ASan/UBSan passed all five groups
+(including max assets/slots, corruption, interruption and rollback,
+RTC and real shared Engine offline selection); legacy portable feed
+simulation passed all 22 checks under the same sanitizers. Focused
+`go test -p 2 -race -count=1 ./internal/standalone ./cmd/standalone-bundle`
+passed both packages. [Exact-source hosted Linux/Windows focused CI](https://github.com/Zkrausman/PaperDesk/actions/runs/48411837165)
+also passed; portable C++ step was Linux only.
+
+Evidence: ignored `.paperdesk/standalone-target.drofLA/`:
+`verification-receipt.json`, `partition-and-artifact-receipt.json`,
+compile and sanitizer logs, `standalone-repeat-check.txt`,
+ELF symbol/image-info/SDK selection receipts, exact staged input
+hashes and proof-only binaries. Prior accepted app binary hash
+`98221372f78d389d0f036db91e91f54524caeda944e6f783f066d0fe411b8a76`
+was rechecked unchanged. All jobs were run serially, minimum sampled
+available memory 8.07 GiB, maximum memory PSI avg10 some/full 0.00/0.00;
+heavy slot released. No firmware flash, USB/serial operations,
+real configuration, hardware measurements, new host release, or
+browser/bundle suite. Do not deploy the fixture-enabled build.
+Remaining gates: authenticated explicit local provisioning and RTC
+establishment; real E1002 capacity, fault/power-loss, panel and
+battery acceptance.
