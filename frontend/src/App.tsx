@@ -201,7 +201,7 @@ export default function App(){
     <AppBar position="static" color="transparent" elevation={0} className="pd-topbar" component="header">
       <a className="pd-skip" href="#pd-main">Skip to content</a>
       <Toolbar className="pd-toolbar">
-        <Box className="pd-brand"><img className="pd-logo" src="/studio-next/icons/icon-192.png" alt="" width="42" height="42"/><Box><Typography component="div" className="pd-wordmark">PaperDesk</Typography><Typography variant="caption" className="pd-brand-tag">NEXT STUDIO · LOCAL</Typography></Box></Box>
+        <Box className="pd-brand"><img className="pd-logo" src="/studio-next/icons/icon-192.png" alt="" width="56" height="56"/><Box><Typography component="div" className="pd-wordmark">PaperDesk</Typography><Typography variant="caption" className="pd-brand-tag">NEXT STUDIO · LOCAL</Typography></Box></Box>
         <button type="button" className="pd-appearance-trigger" aria-label={"Editor color scheme: "+prefs.preset} aria-haspopup="dialog" aria-expanded={appearanceOpen} onClick={openAppearance}><i aria-hidden="true"/>{prefs.preset}</button>
         <Box className="pd-top-actions">
           <RelayStatus kind={statusKind}>{workspaceStatus}</RelayStatus>

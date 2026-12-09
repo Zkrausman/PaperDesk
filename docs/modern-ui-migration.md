@@ -382,6 +382,9 @@ uses integer pixel-area overlap over its full dimensions, and writes
 opaque native PNGs (180/192/256/512px) and PNG-in-ICO (16/32/48/64/128/256px).
 Classic and Next Studio header and favicon use identical source-derived
 artwork; the header does not recolor with the selected editor appearance.
+Owner-requested larger header boxes: Next Studio 56px desktop, 48px
+tablet/short landscape, 40px phone; classic 48px desktop, 42px
+tablet/landscape, 36px phone. The source image retains its full square.
 PWA declares the normal 192/512 `any` icons only, plus the 180px Apple
 touch icon link; **no maskable asset** is shipped, served, declared or
 precached. The production worker hashes exact approved asset bytes and

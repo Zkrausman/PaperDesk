@@ -104,3 +104,19 @@ test("both editor entries use the same unmodified logo and PWA declares only nor
   for(const icon of ["PaperDesk.ico","PaperDesk-256.png","PaperDesk-512.png"])assert.ok(release.includes(icon));
   assert.doesNotMatch(release,/PaperDesk\.svg|maskable-512/);
 });
+
+test("header logo boxes enlarge proportionally without changing the approved artwork",()=>{
+  const app=readFileSync(new URL("../src/App.tsx",import.meta.url),"utf8");
+  const classic=readFileSync(new URL("../../web/index.html",import.meta.url),"utf8");
+  const modernCSS=readFileSync(new URL("../src/studio.css",import.meta.url),"utf8");
+  const classicCSS=readFileSync(new URL("../../web/styles.css",import.meta.url),"utf8");
+  const classicStudio=readFileSync(new URL("../../web/studio.css",import.meta.url),"utf8");
+  assert.match(app,/<img className="pd-logo"[^>]*width="56" height="56"/);
+  assert.match(classic,/<img class="brand-mark"[^>]*width="48" height="48"/);
+  assert.match(modernCSS,/\.pd-logo\{display:block;width:56px;height:56px;object-fit:contain;flex:none\}/);
+  assert.match(modernCSS,/@media\(max-width:840px\)\{[\s\S]*?\.pd-logo\{width:48px;height:48px\}/);
+  assert.match(modernCSS,/@media\(max-width:620px\)\{[\s\S]*?\.pd-logo\{width:40px;height:40px\}/);
+  assert.match(classicCSS,/\.brand-mark\s*\{[^}]*width: 48px; height: 48px; object-fit: contain/);
+  assert.match(classicStudio,/@media\(max-width:1049px\)\{[\s\S]*?\.brand-mark\{width:42px;height:42px;\}/);
+  assert.match(classicStudio,/@media\(max-width:720px\)\{[\s\S]*?\.brand-mark\{width:36px;height:36px;\}/);
+});

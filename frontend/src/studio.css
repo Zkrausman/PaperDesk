@@ -20,9 +20,9 @@ button:disabled{cursor:default}
 .pd-skip{position:absolute;left:-500px;top:0;z-index:1500}
 .pd-skip:focus{left:12px;top:6px;background:#000;color:#fff;padding:10px 14px;border-radius:4px}
 .pd-topbar{background:var(--pd-surface)!important;border-bottom:1px solid var(--pd-rule);padding-top:env(safe-area-inset-top,0px)}
-.pd-toolbar{display:flex;align-items:center;gap:20px;width:100%;max-width:1600px;margin:auto;min-height:72px!important;padding:14px max(clamp(18px,3vw,50px),env(safe-area-inset-right)) 14px max(clamp(18px,3vw,50px),env(safe-area-inset-left))!important}
+.pd-toolbar{display:flex;align-items:center;gap:20px;width:100%;max-width:1600px;margin:auto;min-height:72px!important;padding:8px max(clamp(18px,3vw,50px),env(safe-area-inset-right)) 8px max(clamp(18px,3vw,50px),env(safe-area-inset-left))!important}
 .pd-brand{display:flex;align-items:center;gap:12px;flex:none}
-.pd-logo{display:block;width:42px;height:42px;object-fit:contain;flex:none}
+.pd-logo{display:block;width:56px;height:56px;object-fit:contain;flex:none}
 .pd-wordmark{font:700 29px/1.06 var(--pd-heading)!important;letter-spacing:-.065em!important}
 .pd-brand-tag{display:block;color:var(--pd-muted-surface);font:10px/1.4 var(--pd-mono)!important;letter-spacing:.04em}
 .pd-appearance-trigger{display:flex;flex:none;align-items:center;gap:8px;margin-left:auto;border:1px solid var(--pd-rule);border-radius:20px;background:transparent;color:var(--pd-header-label);padding:8px 13px;font:12px var(--pd-mono)}
@@ -189,13 +189,15 @@ button:disabled{cursor:default}
   .pd-nav-note{display:none}
   .pd-main{border:0;padding:22px max(14px,env(safe-area-inset-right)) 30px max(14px,env(safe-area-inset-left))}
   .pd-toolbar{gap:10px;flex-wrap:wrap}.pd-top-actions{flex:1 0 100%;justify-content:flex-start}
+  .pd-logo{width:48px;height:48px}
   .pd-brand-tag{display:none}
   .pd-week-board{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+@media(min-width:621px) and (max-width:900px) and (max-height:500px){.pd-logo{width:48px;height:48px}}
 @media(max-width:620px){
   :root{--pd-panel-pad:16px}
   .pd-toolbar{padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left))!important;gap:10px}
-  .pd-logo{width:34px;height:34px}
+  .pd-logo{width:40px;height:40px}
 .pd-wordmark{font-size:26px!important}
   .pd-app-nav{justify-content:space-around;padding:6px 3px;gap:0}
   .pd-app-nav button{flex:1 0 0;min-width:58px;flex-direction:column;gap:3px;font-size:11px;padding:5px 4px;white-space:normal;text-align:center;min-height:56px}
