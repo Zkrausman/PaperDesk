@@ -538,3 +538,23 @@ func TestModernSceneDefaultsRenderThroughHost(t *testing.T) {
 		t.Fatal("render mutated saved workspace")
 	}
 }
+
+// The original application icon is also available from the classic root
+// without altering its controls or renderer.
+func TestClassicIconAssets(t *testing.T) {
+	h := paperdesk.NewHandler(webFiles)
+	page := httptest.NewRecorder()
+	h.ServeHTTP(page, httptest.NewRequest("GET", "/", nil))
+	for _, asset := range []struct{ path, media string }{{"/paperdesk.svg", "image/svg+xml"}, {"/favicon.ico", "image/x-icon"}} {
+		if page.Code != 200 || !strings.Contains(page.Body.String(), `href="`+asset.path+`"`) {
+			t.Fatal("classic favicon declaration missing", asset.path)
+		}
+		for _, method := range []string{"GET", "HEAD"} {
+			r := httptest.NewRecorder()
+			h.ServeHTTP(r, httptest.NewRequest(method, asset.path, nil))
+			if r.Code != 200 || r.Header().Get("Content-Type") != asset.media || r.Header().Get("X-Content-Type-Options") != "nosniff" {
+				t.Fatal("classic icon unavailable", asset.path, r.Code)
+			}
+		}
+	}
+}

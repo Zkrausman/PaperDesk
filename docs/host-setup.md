@@ -161,3 +161,13 @@ node tools/verify_studio_browser.cjs /path/to/tagged-paperdesk /path/to/private-
 
 Use an exclusive verification window; this script does not install a system
 PWA or flash hardware.
+
+### Desktop icon assets
+
+New portable packages include `icons/PaperDesk.ico` (16–256 px sizes)
+for Windows shortcuts, `icons/PaperDesk.svg` and
+`icons/PaperDesk-256.png` / `icons/PaperDesk-512.png` for Linux
+launchers/icons. The SVG is the original app mark; the ICO and PNGs
+are generated locally. These are desktop assets rather than an
+installer or executable-resource change. The existing host process and
+previously generated ZIPs are not modified by icon generation.

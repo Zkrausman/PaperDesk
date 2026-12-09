@@ -85,6 +85,12 @@ def bundled_docs(goroot, modern=False):
         "firmware/autonomous-design.md": (ROOT / "firmware/autonomous-design.md").read_bytes(),
         "firmware/verification.md": (ROOT / "firmware/verification.md").read_bytes(),
     }
+    icon_root = ROOT / "frontend" / "public" / "icons"
+    for target, source in (("PaperDesk.svg", "paperdesk.svg"),
+                           ("PaperDesk.ico", "favicon.ico"),
+                           ("PaperDesk-256.png", "icon-256.png"),
+                           ("PaperDesk-512.png", "icon-512.png")):
+        docs["icons/" + target] = (icon_root / source).read_bytes()
     # Distribution-packaged Go may place the complete license notices under
     # /usr/share/doc instead of the GOROOT root. Do not download or omit them.
     if (goroot / "LICENSE").is_file():

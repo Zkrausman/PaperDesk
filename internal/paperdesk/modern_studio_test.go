@@ -24,6 +24,10 @@ func TestModernStudioOptionalRouteAndNonce(t *testing.T) {
 		"manifest.webmanifest":           {Data: []byte(`{"scope":"/studio-next/"}`)},
 		"sw.js":                          {Data: []byte("const staticShell = true;")},
 		"offline.html":                   {Data: []byte("<html>Offline</html>")},
+		"icons/paperdesk.svg":            {Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg"></svg>`)},
+		"icons/favicon.ico":              {Data: []byte("ico fixture")},
+		"icons/touch-180.png":            {Data: []byte("png fixture")},
+		"icons/icon-256.png":             {Data: []byte("png fixture")},
 		"icons/icon-192.png":             {Data: []byte("fixture")},
 		"icons/private.png":              {Data: []byte("not allowed")},
 		"index.html":                     {Data: []byte(`<meta name="paperdesk-style-nonce" content="PAPERDESK_STYLE_NONCE"><script type="module" src="/studio-next/assets/index.js"></script>`)},
@@ -56,6 +60,10 @@ func TestModernStudioOptionalRouteAndNonce(t *testing.T) {
 		{"/studio-next/sw.js", "text/javascript; charset=utf-8"},
 		{"/studio-next/offline.html", "text/html; charset=utf-8"},
 		{"/studio-next/icons/icon-192.png", "image/png"},
+		{"/studio-next/icons/paperdesk.svg", "image/svg+xml"},
+		{"/studio-next/icons/favicon.ico", "image/x-icon"},
+		{"/studio-next/icons/touch-180.png", "image/png"},
+		{"/studio-next/icons/icon-256.png", "image/png"},
 	} {
 		r := request(modern, "GET", tc.url)
 		if r.Code != 200 || r.Header().Get("Content-Type") != tc.media || r.Header().Get("Cache-Control") != "no-cache" {

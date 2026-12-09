@@ -228,16 +228,20 @@ func TestSetupReadinessUsesSavedSceneAndNeverClaimsDeviceCheck(t *testing.T) {
 
 func TestEmbeddedStaticMIMEIndependentOfHost(t *testing.T) {
 	web := fstest.MapFS{
-		"web/index.html": &fstest.MapFile{Data: []byte("<html></html>")},
-		"web/module.mjs": &fstest.MapFile{Data: []byte("export const fixture = true;")},
-		"web/script.js":  &fstest.MapFile{Data: []byte("const fixture = true;")},
-		"web/style.css":  &fstest.MapFile{Data: []byte("body {}")},
+		"web/index.html":    &fstest.MapFile{Data: []byte("<html></html>")},
+		"web/module.mjs":    &fstest.MapFile{Data: []byte("export const fixture = true;")},
+		"web/script.js":     &fstest.MapFile{Data: []byte("const fixture = true;")},
+		"web/style.css":     &fstest.MapFile{Data: []byte("body {}")},
+		"web/paperdesk.svg": &fstest.MapFile{Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg"></svg>`)},
+		"web/favicon.ico":   &fstest.MapFile{Data: []byte("icon fixture")},
 	}
 	h := NewHandler(web)
 	for _, tc := range []struct{ path, media string }{
 		{"/module.mjs", "text/javascript; charset=utf-8"},
 		{"/script.js", "text/javascript; charset=utf-8"},
 		{"/style.css", "text/css; charset=utf-8"},
+		{"/paperdesk.svg", "image/svg+xml"},
+		{"/favicon.ico", "image/x-icon"},
 	} {
 		for _, method := range []string{"GET", "HEAD"} {
 			r := httptest.NewRecorder()

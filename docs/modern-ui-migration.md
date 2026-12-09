@@ -357,3 +357,30 @@ being pushed below the viewport. The standalone target remains future
 work; actual physical panel, native Windows interactive and mobile OS
 installation checks remain separately qualified. No classic default
 switch or deployment was performed.
+
+## Original app icon · 2026-12-09
+
+The editor-only brand mark is an original amber landscape e-paper frame
+with a dashboard tile and ordered lines on Relay Carbon. The single
+[SVG master](../frontend/public/icons/paperdesk.svg) is rasterized by
+`python3 frontend/tools/generate_icons.py` using only Python stdlib.
+A 16px optical hint aligns the outline and two simplified lines to
+pixel boundaries so the tiny favicon is legible; larger sizes retain
+the full three-line mark. The Relay header uses the same frame geometry
+with its selected theme accent/surface.
+
+Both classic and Next Studio declare the local SVG and multi-size ICO
+(16, 32, 48, 64, 128, 256). PWA 192/512 any-purpose and opaque 512px
+maskable icons remain declared, with an opaque 180px Apple touch icon.
+The entire maskable mark stays within the 40%-radius safe circle
+(maximum marked pixel radius 195.33px, limit 204.8px). The production
+worker precaches only the declared static icons; explicit SVG/ICO MIME
+is portable on Linux/Windows and no CSP policy is loosened.
+
+The desktop package builder includes the SVG, Windows ICO and 256/512
+PNG files under `icons/` for manual shortcut/desktop use. No installer
+or native executable resource integration is implied. Previously built
+candidate archives remain unchanged; rebuilding them needs a separately
+authorized heavy slot. Repeated local icon generation matched bytes;
+36 modern tests, 54 classic tests and focused Go route checks passed.
+The new icon is not included in any physical six-ink frame.

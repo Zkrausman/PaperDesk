@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"image/png"
@@ -110,6 +111,39 @@ func TestModernEmbeddedBundle(t *testing.T) {
 		n := request(noticeURL)
 		if n.Code != 200 || n.Header().Get("Content-Type") != "text/plain; charset=utf-8" || !strings.Contains(n.Body.String(), "SIL Open Font License, Version 1.1") || !strings.Contains(worker.Body.String(), noticeURL) {
 			t.Fatalf("font notice unavailable: %s", name)
+		}
+	}
+	// Actual production favicon declarations and the static-only precache.
+	for _, tc := range []struct {
+		path, media string
+		size        int
+	}{
+		{"/studio-next/icons/paperdesk.svg", "image/svg+xml", 0},
+		{"/studio-next/icons/favicon.ico", "image/x-icon", 0},
+		{"/studio-next/icons/touch-180.png", "image/png", 180},
+		{"/studio-next/icons/icon-256.png", "image/png", 256},
+	} {
+		r := request(tc.path)
+		if r.Code != 200 || r.Header().Get("Content-Type") != tc.media || !strings.Contains(worker.Body.String(), tc.path) {
+			t.Fatalf("icon delivery/cache mismatch: %s", tc.path)
+		}
+		if tc.size > 0 {
+			cfg, e := png.DecodeConfig(bytes.NewReader(r.Body.Bytes()))
+			if e != nil || cfg.Width != tc.size || cfg.Height != tc.size {
+				t.Fatalf("wrong icon size %s", tc.path)
+			}
+		}
+		if tc.size != 256 && !strings.Contains(page.Body.String(), tc.path) {
+			t.Fatalf("icon link missing: %s", tc.path)
+		}
+		if tc.media == "image/svg+xml" && !strings.Contains(r.Body.String(), `viewBox="0 0 512 512"`) {
+			t.Fatal("icon master missing")
+		}
+		if tc.media == "image/x-icon" {
+			data := r.Body.Bytes()
+			if len(data) < 6 || binary.LittleEndian.Uint16(data[2:4]) != 1 || binary.LittleEndian.Uint16(data[4:6]) != 6 {
+				t.Fatal("multi-resolution ICO invalid")
+			}
 		}
 	}
 	for _, icon := range m.Icons {

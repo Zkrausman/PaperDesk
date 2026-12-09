@@ -201,7 +201,14 @@ export default function App(){
     <AppBar position="static" color="transparent" elevation={0} className="pd-topbar" component="header">
       <a className="pd-skip" href="#pd-main">Skip to content</a>
       <Toolbar className="pd-toolbar">
-        <Box className="pd-brand"><Box className="pd-logo" aria-hidden="true">P</Box><Box><Typography component="div" className="pd-wordmark">PaperDesk</Typography><Typography variant="caption" className="pd-brand-tag">NEXT STUDIO · LOCAL</Typography></Box></Box>
+        <Box className="pd-brand"><Box className="pd-logo" aria-hidden="true"><svg viewBox="0 0 512 512" width="34" height="34" aria-hidden="true" focusable="false">
+          <rect x="82" y="150" width="348" height="212" rx="24" fill="currentColor"/>
+          <rect x="110" y="178" width="292" height="156" rx="8" fill="var(--pd-accent)"/>
+          <rect x="136" y="204" width="132" height="104" rx="6" fill="currentColor"/>
+          <rect x="294" y="204" width="80" height="26" rx="5" fill="currentColor"/>
+          <rect x="294" y="246" width="80" height="26" rx="5" fill="currentColor"/>
+          <rect x="294" y="288" width="54" height="20" rx="5" fill="currentColor"/>
+        </svg></Box><Box><Typography component="div" className="pd-wordmark">PaperDesk</Typography><Typography variant="caption" className="pd-brand-tag">NEXT STUDIO · LOCAL</Typography></Box></Box>
         <button type="button" className="pd-appearance-trigger" aria-label={"Editor color scheme: "+prefs.preset} aria-haspopup="dialog" aria-expanded={appearanceOpen} onClick={openAppearance}><i aria-hidden="true"/>{prefs.preset}</button>
         <Box className="pd-top-actions">
           <RelayStatus kind={statusKind}>{workspaceStatus}</RelayStatus>

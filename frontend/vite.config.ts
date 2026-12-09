@@ -4,7 +4,7 @@ import {fileURLToPath,URL} from "node:url";
 import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 
-const staticFiles=["manifest.webmanifest","offline.html","offline.css","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","assets/font-licenses/inter.txt","assets/font-licenses/space-grotesk.txt","assets/font-licenses/jetbrains-mono.txt"];
+const staticFiles=["manifest.webmanifest","offline.html","offline.css","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","icons/paperdesk.svg","icons/favicon.ico","icons/touch-180.png","icons/icon-256.png","assets/font-licenses/inter.txt","assets/font-licenses/space-grotesk.txt","assets/font-licenses/jetbrains-mono.txt"];
 function staticShell():Plugin{
   return {
     name:"paperdesk-private-offline-shell",
