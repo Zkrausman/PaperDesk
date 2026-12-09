@@ -1,0 +1,26 @@
+// Reuse the legacy canonical quantizer, not a new palette or renderer.
+import {quantizeRGBA} from "../../web/quantize.mjs";
+import {WIDTH,HEIGHT} from "./model.ts";
+
+export async function nativePNG(payload:unknown,signal:AbortSignal):Promise<Blob> {
+  const response=await fetch("/api/render-content",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal});
+  if(!response.ok)throw new Error("Local render unavailable");
+  const blob=await response.blob();
+  const mediaType=blob.type.split(";",1)[0].trim().toLowerCase();
+  if(mediaType!=="image/png" && mediaType!=="image/svg+xml")throw new Error("Unexpected render format");
+  const url=URL.createObjectURL(blob);
+  try {
+    const image=new Image();image.src=url;await image.decode();
+    if(signal.aborted)throw new DOMException("Preview replaced","AbortError");
+    if(image.naturalWidth!==WIDTH||image.naturalHeight!==HEIGHT)throw new Error("Unexpected frame size");
+    // Server-generated native PNGs already meet the strict six-ink contract.
+    // Preserve their bytes exactly, like the classic editor's download path.
+    if(mediaType==="image/png")return blob;
+    const canvas=document.createElement("canvas");canvas.width=WIDTH;canvas.height=HEIGHT;
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw new Error("Canvas unavailable");
+    ctx.drawImage(image,0,0,WIDTH,HEIGHT);
+    const rgba=ctx.getImageData(0,0,WIDTH,HEIGHT);
+    rgba.data.set(quantizeRGBA(rgba.data,WIDTH,HEIGHT));ctx.putImageData(rgba,0,0);
+    return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(out=>out?resolve(out):reject(new Error("PNG unavailable")),"image/png"));
+  } finally {URL.revokeObjectURL(url);}
+}

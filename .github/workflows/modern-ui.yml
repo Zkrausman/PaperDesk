@@ -1,0 +1,61 @@
+name: PaperDesk Next Studio
+# Owner-approved, branch-scoped frontend acceptance only. No deployment,
+# secrets, browser job, firmware job, or release artifact upload.
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/audit-host-correctness]
+    paths:
+      - 'frontend/**'
+      - 'internal/paperdesk/modern_studio*'
+      - 'modern_assets*'
+      - 'main.go'
+      - '.github/workflows/modern-ui.yml'
+permissions:
+  contents: read
+jobs:
+  next-studio:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env:
+      GOTOOLCHAIN: local
+      GOPROXY: 'off'
+      GOSUMDB: 'off'
+      CGO_ENABLED: '0'
+      GOAMD64: v1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24.21.0'
+          package-manager-cache: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: '1.26.8'
+          cache: false
+      - name: Locked dependencies
+        working-directory: frontend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: TypeScript
+        working-directory: frontend
+        run: npm run typecheck
+      - name: Focused frontend tests
+        working-directory: frontend
+        run: npm test
+      - name: Build local production assets
+        working-directory: frontend
+        run: npm run build
+      - name: Legacy quantizer and setup regressions
+        run: node --test web/quantize.test.mjs web/setup-readiness.test.mjs web/setup-wizard.test.mjs web/studio-structure.test.mjs
+      - name: Local Go route and restore regressions
+        run: go test -count=1 ./internal/paperdesk -run '^(TestModernStudio|TestWorkspaceRestore|TestSetup|TestFrame)'
+      - name: Embedded production bundle acceptance
+        run: go test -tags modernui -count=1 . -run '^(TestModernEmbeddedBundle|TestEmbeddedEditorEntryPoint)$'
+      - name: Compile tagged host without external Go dependencies
+        run: go build -tags modernui -mod=readonly -trimpath -buildvcs=false .

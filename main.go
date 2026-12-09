@@ -88,7 +88,7 @@ func main() {
 	go func() { defer close(officeDone); content.Office.Run(officeCtx) }()
 	defer func() { cancelOffice(); <-officeDone; <-skyDone }()
 	server := &http.Server{
-		Handler:           paperdesk.NewContentHandler(webFiles, store, content),
+		Handler:           paperdesk.WithModernStudio(paperdesk.NewContentHandler(webFiles, store, content), modernAssetFS()),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

@@ -2,6 +2,8 @@
 
 PaperDesk host is a local-only Go application with embedded editor, six-ink renderer, curated museum images and astronomy catalog. The portable archive is not an installer: it changes no system settings, installs no dependencies, and requires no Go/Node runtime. It does not contain the owner's workspace, coordinates, calendar, contact information, Wi-Fi credentials, weather/sky caches or private previews.
 
+**Modern editor migration:** the complete classic editor remains the default. The optional Next Studio build is an incremental React/Material UI migration; see the [migration ledger](modern-ui-migration.md) for scope, tagged source builds, and pending acceptance. Existing portable packages have not changed and do not need npm.
+
 **Status:** Linux x64 native tests/startup tested. Windows x64 build and test executables cross-compiled; the Windows-specific reader/replacement implementation still requires native Windows acceptance. The provided manual CI OS matrix can run that acceptance when authorized. No physical E1002 has been flashed.
 
 ## Quick start
