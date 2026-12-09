@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type KeyboardEvent as ReactKeyboardEvent} from "react";
 import {Alert,AppBar,Box,Button,Chip,CssBaseline,Divider,FormControlLabel,Paper,Stack,Switch,TextField,ThemeProvider,Toolbar,Typography,createTheme} from "@mui/material";
 import {allThemes,createScene,removeScene,duplicateScene,sceneKinds,friendlyKind,moveScene,ORIGINAL_THEME,patchScene,renderPayload,setScheduleTheme,themeIdFor,titleValid,toggleSchedule,type DeviceProfile,type DisplayMode,type DisplayTheme,type Scene,type SceneKind,type ScenePatch,type Rotation,type SolarPhase,type Workspace} from "./model.ts";
 import {loadStudio,localSolar,RequestFailure,saveStudio} from "./api.ts";
@@ -11,6 +11,7 @@ import DeviceLab from "./DeviceLab.tsx";
 import type {RunLocal} from "./local.ts";
 import {VirtualDevice} from "../../web/virtual-device.mjs";
 import {useNativeFrame,usePreviewRotation,usePhotoRotation,useCachedContent,useArtStatus,contentFrameKey} from "./hooks.ts";
+import {shouldSaveWorkspace,sceneKeyboardTarget,inspectorKeyboardTarget,inspectorOrder,type InspectorTab} from "./navigation.ts";
 import {usePWA} from "./pwa.ts";
 import "./studio.css";
 
@@ -105,7 +106,7 @@ export default function App(){
     try{return await action();}finally{localBusyRef.current=false;setLocalBusy(false);}
   };
   const [running,setRunning]=useState(false),[anchorVersion,resetAnchor]=useState(0);
-  const [inspector,setInspector]=useState<"content"|"appearance"|"schedule">("content");
+  const [inspector,setInspector]=useState<InspectorTab>("content");
   const [newKind,setNewKind]=useState<SceneKind>("weather");
   const [deleteConfirm,setDeleteConfirm]=useState("");
   const cached=useCachedContent();
@@ -142,7 +143,7 @@ export default function App(){
     }finally{savingRef.current=false;setSaving(false);}
   },[draft,dirty,valid,themeDirty,recoveryRequired]);
   useEffect(()=>{
-    const key=(event:KeyboardEvent)=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"){event.preventDefault();void save();}};
+    const key=(event:KeyboardEvent)=>{if(shouldSaveWorkspace(event)){event.preventDefault();void save();}};
     const unload=(event:BeforeUnloadEvent)=>{if(dirty||themeDirty||savingRef.current||localBusyRef.current){event.preventDefault();event.returnValue="";}};
     window.addEventListener("keydown",key);window.addEventListener("beforeunload",unload);
     return ()=>{window.removeEventListener("keydown",key);window.removeEventListener("beforeunload",unload);};
@@ -153,6 +154,21 @@ export default function App(){
   const rotationStatus=usePreviewRotation(draft?.rotation,activeId,running&&!secondaryView&&!localBusy&&!recoveryRequired,anchorVersion,id=>{if(!localBusyRef.current){setActiveId(id);setDeleteConfirm("");}});
   const refreshKey=contentFrameKey(scene,cached.content,cached.asOf,art.value);
   function selectManual(id:string){if(localBusyRef.current||recoveryRequired)return;setActiveId(id);setDeleteConfirm("");resetAnchor(n=>n+1);}
+  function focusSceneByKey(event:ReactKeyboardEvent<HTMLButtonElement>,id:string){
+    if(!draft||locked)return;
+    const target=sceneKeyboardTarget(draft.rotation.pageIds,id,event.key);
+    if(target===null)return;
+    event.preventDefault();
+    const button=Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button[data-scene-id]")||[]).find(b=>b.dataset.sceneId===target);
+    button?.focus({preventScroll:true});button?.scrollIntoView({block:"nearest",inline:"nearest"});
+  }
+  function inspectorByKey(event:ReactKeyboardEvent<HTMLButtonElement>,tab:InspectorTab){
+    if(locked)return;
+    const target=inspectorKeyboardTarget(tab,event.key);
+    if(target===null)return;
+    event.preventDefault();setInspector(target);
+    Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button[data-inspector-tab]")||[]).find(b=>b.dataset.inspectorTab===target)?.focus();
+  }
   function edit(patch:ScenePatch){
     if(savingRef.current||recoveryRequired)return;setDraft(w=>w?patchScene(w,activeId,patch):w);
   }
@@ -208,7 +224,7 @@ export default function App(){
               <Stack spacing={1} className="pd-scene-list">
                 {draft.rotation.pageIds.map((id,i)=>{
                   const item=draft.scenes.find(s=>s.id===id)!;
-                  return <Button key={id} onClick={()=>selectManual(id)} disabled={locked} fullWidth variant={id===activeId?"contained":"text"} aria-pressed={id===activeId} className="pd-scene">
+                  return <Button key={id} data-scene-id={id} onKeyDown={event=>focusSceneByKey(event,id)} onClick={()=>selectManual(id)} disabled={locked} fullWidth variant={id===activeId?"contained":"text"} aria-pressed={id===activeId} className="pd-scene">
                     <Box className="pd-scene-number">{String(i+1).padStart(2,"0")}</Box>
                     <Box className="pd-scene-text"><Typography variant="body2" sx={{fontWeight:650}}>{item.title||"Untitled"}</Typography><Typography variant="caption">{friendlyKind(item.kind)}</Typography></Box>
                   </Button>;
@@ -226,7 +242,7 @@ export default function App(){
         </Box>
         <NativePreview doc={draft} scene={scene} presets={presets} phase={solar.phase} displayMode={previewMode} device={device} photoIndex={photo.index} refreshKey={refreshKey} onNext={next}/>
         <Box component="aside" className="pd-inspector" aria-label="Scene and display configuration">
-          <Box className="pd-inspector-head"><Typography variant="overline" color="text.secondary">Selected scene</Typography><Typography variant="h2" component="h2">{friendlyKind(scene.kind)}</Typography><Box className="pd-inspector-tabs" role="group" aria-label="Inspector sections">{(["content","appearance","schedule"] as const).map(tab=><Button key={tab} size="small" aria-pressed={inspector===tab} disabled={locked} variant={inspector===tab?"contained":"text"} onClick={()=>setInspector(tab)}>{tab[0].toUpperCase()+tab.slice(1)}</Button>)}</Box></Box>
+          <Box className="pd-inspector-head"><Typography variant="overline" color="text.secondary">Selected scene</Typography><Typography variant="h2" component="h2">{friendlyKind(scene.kind)}</Typography><Box className="pd-inspector-tabs" role="group" aria-label="Inspector sections">{inspectorOrder.map(tab=><Button key={tab} data-inspector-tab={tab} onKeyDown={event=>inspectorByKey(event,tab)} size="small" aria-pressed={inspector===tab} disabled={locked} variant={inspector===tab?"contained":"text"} onClick={()=>setInspector(tab)}>{tab[0].toUpperCase()+tab.slice(1)}</Button>)}</Box></Box>
           <Stack spacing={2.5}>
             <TextField fullWidth label="Page title" value={scene.title} onChange={e=>edit({title:e.target.value})} disabled={locked} error={!titleValid(scene.title)} helperText="1–48 characters"/>
             {inspector==="content"&&<Section title="Scene content"><PageInspector key={scene.id} scene={scene} workspace={draft} edit={edit} onWorkspace={updateWorkspace} disabled={locked} metadataAvailable={cached.available} content={cached.content} art={art.value} artFailed={art.failed} photoIndex={photo.index} onNextPhoto={photo.next} runLocal={runLocal} refresh={cached.refresh} onDuplicate={duplicate}/>{cached.available!==true&&<Typography variant="caption" color="text.secondary">{cached.available===false?"Local metadata unavailable; last verified values are read-only.":"Refreshing metadata; local content edits are temporarily disabled."}</Typography>}</Section>}

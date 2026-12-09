@@ -46,9 +46,10 @@ durability/restore and civil-time/schedule behavior plus four host entry
 point tests; portable C++17 core simulation (`-O0`, existing four synthetic
 PDK1 fixtures) passed its recovery, coalescing, timeout, offline, maintenance
 and clear-frame cases. No target firmware build or live provider use.
-Hosted Linux/Windows workflow now additionally runs the selected renderer,
-durable-state and calendar/time regressions. Round 2 remains conditional on
-its exact-head success; browser visual and hardware acceptance are not implied.
+Hosted Linux/Windows workflow additionally ran selected renderer, durable-state
+and calendar/time regressions. Both jobs passed [run 48378433757](https://github.com/Zkrausman/PaperDesk/actions/runs/48378433757)
+on exact commit 2f7875c64e41f6c868b906feb0c4d1fbaa964c87. Browser visual
+and hardware acceptance are not implied.
 
 ## Round 2 — integration, visual and delivery acceptance
 
@@ -66,6 +67,45 @@ Physical tests require hardware arrival and explicit safe owner authorization.
 | Full render/package | Full Go race, regular tests and JS; exact samples/hashes, locked Vite production bundle/licenses, deterministic Linux/Windows portable packages; startup/shutdown and classic fallback | Logs, artifact hashes, actual Windows runtime; no public publishing |
 | Device firmware | Pinned target build, portable host simulation, measured receipts; verify model/stock rollback/empty SD, swatches/orientation, BUSY/full-only timing/spacing/daily maintenance, reboot/offline and cache interruption only while panel idle | Physical observations and measured latencies/free flash/current if authorized. Stop for BUSY/unknown power; never interrupt waveform |
 | Review/release | Reproduce integration defects, correct, rerun exact-head impacted local/hosted gates, second independent review, privacy audit; no default switch or release until owner approval | Separate candidate/reviewed/tested/delivered results and residual limitations |
+
+### Round 2 progress within the lightweight/hosted boundary
+
+Confirmed ordinary keyboard regression: Next Studio intercepted Ctrl/Meta+S
+with Alt/Shift, repeat or an already-prevented event, unlike classic. The
+`Next Studio save-key handling respects classic modifiers and repeat protection`
+fixture first failed for Ctrl+Alt+S. The shared classic shortcut helper now
+governs the global key handler. Scene-list arrow/Home/End focus and inspector
+arrow/Home/End selection now reuse classic navigation logic; selection and
+save are still guarded by the existing local-operation state. The focused
+shortcut and navigation tests pass. DOM focus and accessibility acceptance
+still require an actual browser.
+
+The second-round native integration fixture compares requests through the
+classic exported theme-selection functions against React across all nine
+scene kinds, two workspace defaults, enabled/disabled schedules, three preview
+modes, two actual phases and four page overrides (864 combinations).
+A fixed-time synthetic test calls the real Go content handler with explicit
+page theme ID vs supplied draft palette, for 27 scene/theme combinations
+(original, newspaper, midnight). It checks byte-identical PNG or SVG output,
+800×480 PNG PDK1 validation including palette/checksum, SVG dimensions,
+no-store headers and unchanged workspace revision. This is meaningful
+server/API parity, not browser canvas pixel acceptance or a simulation
+of all user interactions.
+
+Local TypeScript passes, all 25 modern tests and 54 shared JS tests pass,
+and the focused 27-case Go route test passes. Existing hosted CI will also run
+these selected cases. The independent second-round read-only reviewer found
+no confirmed remaining integration defect in the reviewed delta and confirmed
+that request parity + handler byte parity is layered evidence, not actual
+browser SVG/canvas pixels or all custom-theme/schedule renderer states.
+No production renderer or firmware change was made.
+
+Remaining heavy gate: actual desktop/mobile visual and keyboard interactions,
+PWA install/update/offline browser and CacheStorage inspection, release
+packaging/launch, full race and target firmware build. Native Windows
+interactive runtime and physical panel acceptance are separate gates. Keep
+classic as the default and autonomous E1002 implementation on hold until
+full acceptance.
 
 After full parity + bug bash, the separate
 [autonomous E1002 design](../firmware/autonomous-design.md) begins with
