@@ -1,7 +1,8 @@
 # E1002 standalone configure-and-send · feasibility design
 
-**2026-12-09 · host v1 and target integration compiled and verified off-device;
-authenticated provisioning and physical hardware acceptance remain pending.** Owner
+**2026-12-09 · host v1 and earlier target integration compiled off-device;
+local authenticated provisioning source and portable tests now implemented.
+The new target compile and physical hardware acceptance remain pending.** Owner
 requires an E1002 to continue routine operation after the PaperDesk host stops,
 including reboot. Following the lightweight bug-bash rounds, the owner
 authorized this bounded offline slice while heavier acceptance remains gated.
@@ -445,3 +446,178 @@ exists. No firmware flashed, RTC set, physical partition mounted,
 assets provisioned or real device tested. Both experimental flags
 remain false in the actual example; the synthetic staged build is
 proof, not deployment. Heavy verification slot released.
+
+## Local authenticated USB provisioning slice · 2026-12-09
+
+The prior target compile is for `1d88985`, before this increment.
+This increment adds a **default-disabled** local USB provisioner in
+`firmware/e1002/src/provision.*`, `provision_device.*`,
+`internal/provision` and `cmd/standalone-provision`. It does not
+change the existing read-only feed, expose a network endpoint, open
+a real device, set the RTC, or configure any personal key or location.
+The earlier approved host release/firmware artifacts remain intact.
+The future host release builder includes `paperdesk-standalone-provision`;
+no new release was built in this light lane.
+
+### Physical/local authorization and key custody
+
+Both compile-time private flags must be true (`STANDALONE_ENABLED`,
+`USB_PROVISION_ENABLED` with their `PAPERDESK_` prefix); default flags
+are false, and existing private headers work without changes. A continuous
+middle-button hold during early boot (750ms sample window) deliberately
+allows **one** local binary session before any panel worker starts.
+Seeed's [E-Series user-button guide](https://wiki.seeedstudio.com/reterminal_e10xx_with_arduino_peripherals/#user-buttons)
+identifies E1002 KEY1/middle as active-low GPIO4 with an onboard pull-up.
+The [E-Series serial guide](https://wiki.seeedstudio.com/reterminal_e10xx_with_arduino_peripherals_2/)
+uses the carrier USB-UART bridge with Serial1 RX44/TX43 at 115200 8N1,
+distinct from USB-CDC Serial. Use those documented pins solely in
+the approved provisioning mode; actual board revision, USB bridge,
+button and serial behavior remain physical-test gates. No GPIO or
+serial changes when provisioning is disabled. No refresh, radio
+worker or sleep interrupts the approved session; the normal Engine
+boots after it ends and honors the usual full-refresh hold.
+
+A unique 32-byte cryptographically random per-device secret is
+required in the ignored configured header and an owner-controlled
+local host key file (64 hex digits, optional final LF/CRLF).
+All-zero, empty, malformed or wrong-length keys are rejected; the
+host reader is bounded, regular-file-only, and on Linux rejects
+group/world permissions. Windows owners must use a private ACL-protected
+folder; POSIX mode bits alone do not prove Windows ACLs. Do not print
+the key, place it in a command line, commit the configured header,
+or share the configured binary. No actual key was generated here;
+all tests use an explicitly synthetic, public fixture key,
+**never use that test key on hardware**. This first implementation
+uses a compile-time secret; no claim of hardware secure storage,
+flash encryption or key rotation without a configured rebuild.
+No confidentiality encryption is provided by the local UART protocol;
+a physical trusted cable is required and must not be bridged to a
+network or shared serial service.
+
+The host requires an explicit `-confirm` flag, selected local
+serial port, private key-file path, and exactly one of package or
+inspection. It validates the selected complete PDP1 locally before
+opening a port. No device discovery or arbitrary file/URL/socket
+transport. Linux accepts only direct `/dev/ttyUSBn` or
+`/dev/ttyACMn` nodes, no symlinks, verifies character device and
+sets exclusive open/raw 115200 8N1. Windows accepts uppercase
+`COMn` and opens the Win32 device namespace with exclusive share
+mode; sets raw 8N1 with finite COM timeouts. Adapters restore
+prior port settings on close where possible. Opening/closing the
+real USB bridge and its DTR/RTS/reset behavior is not yet verified;
+do not connect until the target compile and owner hardware gate.
+
+### PDPV1 authenticated wire protocol
+
+All sizes below are exact bytes, integers unsigned big-endian.
+The existing PDP1/PDB1/PDS1 formats are unchanged. Here `H,C,R,Y,F`
+are bodies only. Each device/host tag is HMAC-SHA256 with the
+32-byte key over the ASCII domain (no NUL) followed by the listed
+fixed-length transcript bodies. The real HMAC primitive uses the
+existing incremental SHA provider; standard HMAC inner/outer pads,
+constant-length tag comparison, and separate message domains.
+Host randomness comes from Go crypto/rand. Target entropy uses
+ESP-IDF's pinned `bootloader_random_enable/disable` around
+`esp_fill_random` while RF, ADC and I2S are unused; the actual
+board/RNG behavior remains unmeasured. Fresh nonzero 32-byte
+host and device nonces bind every signed request, result and
+ready acknowledgement. Replay with a different nonce fails.
+
+| Record | Body | Size incl. tag | HMAC domain + body transcript |
+|---|---|---:|---|
+| H | `PDH1` + 32-byte host nonce | 36 (no tag) | — |
+| C | `PDA1` + 32-byte device nonce + active gen u64 + free bytes u32 + max envelope u32 + available flag u32 (0/1) + 32-byte active PDB1 SHA + 32-byte active complete PDS1 SHA (both zero if no active) | 152 | `PaperDesk/PDPV1/challenge` + H,C |
+| R | `PDR1` + envelope bytes u32 + generation u64 + complete PDP1 SHA-256 (32) | 80 | `PaperDesk/PDPV1/request` + H,C,R |
+| Y | `PDY1` + status u32 | 40 | `PaperDesk/PDPV1/ready` + H,C,R,Y |
+| payload | Exact immutable signed PDP1 envelope bytes, no extra fields | bounded by signed length | Exact digest in authenticated R |
+| F | `PDF1` + status u32 + active generation u64 + echoed requested PDP1 SHA-256 (32) | 80 | `PaperDesk/PDPV1/result` + H,C,R,F |
+
+Status values: 0 accepted/success, 1 invalid integrity/format,
+2 capacity, 3 non-increasing generation, 4 indeterminate storage
+or commit, 5 interrupted. Unknown statuses are not success.
+The target first scans both durable slots. If capacity/read state
+is unavailable, C is still authenticated with flag zero and maximum
+zero; no transfer allowed. Explicit status-only `PDI1` replaces
+R magic and requires 44 zero bytes, using the same request HMAC.
+If C advertises availability, the target acknowledges a valid
+inspection with signed Y and ends with no payload or write; if
+unavailable it ends after C. The host verifies C before accepting
+status or sending R; it verifies Y before sending any payload.
+The target validates the authenticated request before allocation.
+A signed successful F must identify the exact requested generation
+and digest. Lost/invalid F or write interruption after Y is reported
+as uncertain, never automatic retry.
+
+Inspect returns the active verified bundle and complete schedule
+digests, matching `standalone-bundle -inspect` receipts. If C is
+unavailable, even a readable fallback may coexist with ambiguous
+storage; report its identity, not proof of an unknown newer slot.
+To reconcile a lost receipt, use a new physically approved inspect
+session and compare both authenticated digests and generation to
+the intended local package receipt; an ambiguous/unavailable scan
+must not be treated as permission to overwrite.
+
+### Capacity and interruption rules
+
+Use a measured PSRAM staging allocation, not a third flash copy.
+Existing five frame buffers consume 960,100 B; the maximum actual
+v1 envelope is 3,841,392 B (about 333s UART line time at 115200
+8N1). The hard envelope cap is 4,210,704 B. Combined maximum cap
+and buffers total 5,170,804 B before runtime/driver allocations.
+Advertise at most the minimum of the hard cap, actual largest
+PSRAM block, measured PSRAM free minus 256 KiB margin, and actual
+LittleFS free minus 4 MiB reserve plus the 16-byte envelope header.
+No assumption about physical PSRAM or free blocks. If allocation
+fails, no transfer; recheck actual journal free-space before flash.
+One immutable envelope held only in RAM, zeroed before free.
+Complete byte count and signed digest plus declared-vs-actual
+generation and existing full PDK1/manifest/schedule verification
+are mandatory before any retire/write. No routine flash writes
+and no new persisted credentials or files except existing two-slot
+bundle/config journal during an explicitly approved valid activation.
+
+Wait 45s for hello (after target scan), 15s per control exchange,
+480s absolute body transfer with 10s device idle timeout; bounded
+host I/O and a 90s result wait accommodate checked sync/readback.
+Driver/target actual latency must be measured. No unbounded
+sockets, retries, transfer resume or partial activation. A
+disconnect/truncated/corrupt/auth-failed/overbudget payload causes
+zero flash operations. Once validated, only the known inactive
+slot may be retired/staged; commit config last and verify. Failed
+write/sync/readback preserves prior active pair and blocks further
+provisioning until reopen. A completely durable but response-uncertain
+new pair may win on next boot; an incomplete pair cannot.
+Rollback remains explicit reissue of previous content at a higher
+generation with normal authentication/capacity gates. No erase
+or format to make room.
+
+### Portable evidence and next gates
+
+Focused Go protocol tests cover approval/key preflight, device
+authentication, signed readiness, capacity/reserve/generation,
+invalid result and uncertainty, no retry, and read-only inspection.
+CLI tests ensure invalid key/package/approval never opens a port,
+and arbitrary/nonlocal names are rejected. The portable C++ tests
+consume independent Python stdlib HMAC golden transcripts over real
+Go-produced PDP1 fixtures, including rejected replay, modified and
+truncated payload, authorized malformed package, failed allocation,
+capacity, wrong generation, stale request, lost receipt and
+sync-ambiguous recovery. An actual **Go client ↔ C++ receiver**
+interop test uses isolated child pipes, synthetic key and the real
+portable journal; verified activation and inspect without ports or
+network. `firmware/tools/standalone-host-tests.sh` and focused Go
+tests passed; portable C++ suite now reports six groups.
+The pinned SDK header/API and entropy symbols were reviewed
+read-only. No full target build, race, browser, bundle, physical
+serial open, actual secrets or flash changes in this increment.
+
+Next exclusive slot: compile default and fixture-enabled target
+against the pinned toolchain with synthetic flags only; sanitizer
+and portable package proof, no physical flashing. Later owner
+hardware acceptance: check exact board/CH340K/serial settings,
+button hold and timeout behavior, RTC trust, DTR/RTS/reset and
+longest successful transfer, peak RAM/PSRAM, real measured
+LittleFS capacity and fault/power-loss recovery while panel idle.
+Validate receipt loss/inspect against both real durable slots.
+Then verify autonomous cycles with host disconnected; dynamic
+provider and civil-time validity scheduling remain separate.

@@ -5,7 +5,9 @@ The later opt-in standalone source is **host-tested and target-compiled**
 (including a reproducible synthetic standalone/RTC-enabled build);
 see [verification](verification.md#standalone-target-compile-and-reproducibility--2026-12-09)
 and [autonomous design](autonomous-design.md) for the bounded package,
-journal, read-only RTC adapter and still-missing authenticated provisioner.
+journal, read-only RTC adapter and new source-only local authenticated provisioner.
+The later provisioner has portable tests but is not part of the earlier
+compiled binary; see the target verification gate in the design.
 Keep both experimental private flags false. No device was connected,
 flashed, or measured. The browser preview remains local; the separate device
 feed exposes only validated frames.
@@ -215,3 +217,58 @@ The [standalone feasibility, wire format, storage budget and offline CLI](autono
 - [ ] Before proposing or implementing pin changes, identify the actual board revision and cross-check the E1002-specific wiring and SD power/detect/chip-select functions against the [official E1002 schematic linked under Resources](https://wiki.seeedstudio.com/getting_started_with_reterminal_e1002/#resources) and Seeed's [onboard peripherals cookbook](https://wiki.seeedstudio.com/reterminal_e10xx_with_arduino_peripherals/). Do not copy assumptions from another reTerminal model. With the panel idle and the device powered off, insert a backed-up test card; confirm card access and full panel refresh coexist without SPI contention, stuck BUSY, corruption, or changes to refresh scheduling. Repeat the empty-slot baseline. This is not part of current first-day acceptance; no SD initialization or pin changes are introduced here.
 
 Vendor guidance checked 2026-12-09; all physical checks above remain pending.
+
+## Future local USB configure-and-send (source-only candidate)
+
+**Do not enable or use on hardware yet**: the new local provisioner
+needs its own pinned target compile and physical acceptance. Existing
+default feed setup and previously compiled binary remain valid for
+their tested sources. The provisioner has no network endpoint, USB
+auto-discovery, calendar/account sync or remote administration.
+
+After the applicable acceptance gates and owner authorization:
+
+1. Establish a unique random 32-byte per-device key in a private
+   file (64 hex characters) and the matching ignored
+   `PAPERDESK_PROVISION_KEY_HEX` configured header. Keep it private;
+   do not put literals in CLI arguments or share configured binaries.
+   Enable standalone and USB provisioning flags only deliberately.
+   Keep RTC trust false until UTC and oscillator/backup are verified.
+2. Use the package exporter with explicitly approved timeless static
+   scenes and a safe fallback. Inspect the local package/digests
+   before transfer. No personal content or dynamic data is implicit.
+3. With the panel idle, use a data USB-C cable, select the actual
+   carrier serial device, close other serial monitors, and hold
+   the E1002 middle button at boot long enough for explicit physical
+   approval. The future hardware test must confirm the precise
+   timing and bridge reset behavior. The target gives one bounded
+   session per approved boot, then returns to the normal conservative
+   boot hold. Do not repeatedly power-cycle or interrupt a panel.
+4. Run an explicitly confirmed local status or package session, using
+   only the actual selected `/dev/ttyUSBn` or `/dev/ttyACMn` (Linux)
+   or `COMn` (Windows) and the key-file path. Examples with placeholders:
+
+```sh
+go run ./cmd/standalone-provision -port /dev/ttyUSB0 -key-file PRIVATE_KEY_FILE -inspect -confirm
+go run ./cmd/standalone-provision -port /dev/ttyUSB0 -key-file PRIVATE_KEY_FILE -package APPROVED_STATIC.pdp -confirm
+```
+
+Use `paperdesk-standalone-provision.exe` and e.g. `-port COM3`
+on Windows in a future verified portable package. Each command needs
+a fresh physical approval; status-only inspection never writes.
+No future package includes a real key. Max package can take
+several minutes at 115200 baud. The CLI prints digest, count,
+generation and measured advertised limits only after authenticated
+status/receipt, never secrets, photo/calendar payloads or private
+paths. The physical cable is trusted; HMAC authenticates integrity
+but does not encrypt the transfer.
+
+If interrupted, do not retry automatically. A missing final
+receipt is ambiguous. After the panel is safely idle, make
+a new physically approved `-inspect` session and compare active
+generation, PDB1 SHA-256 and complete PDS1 SHA-256 to the local
+packer's inspection receipt. Unavailable/ambiguous storage requires
+reconciliation, never formatting or forced overwrite. A verified
+previous package may be reissued with a higher generation and the
+same normal authenticated capacity and commit gates. No RTC or
+dynamic provider provisioning is included in this slice.

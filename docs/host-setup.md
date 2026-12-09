@@ -172,3 +172,12 @@ are proportional full-square downsampled copies, with no maskable
 or vector redraw. These are desktop assets rather than an
 installer or executable-resource change. The existing host process and
 previously generated ZIPs are not modified by icon generation.
+
+### Future standalone local provisioning CLI
+
+The later source-only `cmd/standalone-provision` implements an
+explicitly approved, mutually authenticated local serial session
+and status inspection. See [firmware setup](../firmware/README.md#future-local-usb-configure-and-send-source-only-candidate).
+The current verified portable release is unchanged and does not
+contain this new CLI; a future package build and target/hardware
+acceptance are required before connecting an E1002.

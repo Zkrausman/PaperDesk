@@ -72,8 +72,11 @@ Result verify(Reader& bundle,Reader& schedule,Hash& hash,std::uint8_t* scratch,P
     p.anchor=be64(s+48);p.slotCount=be16(s+56);p.fallback=be16(s+58);
     if(p.anchor>=kMaxUTC||!p.slotCount||p.slotCount>kMaxSlots||p.fallback>=p.assetCount||
        be32(s+60)!=sn||sn!=64U+p.slotCount*4U+32U)return Result::invalid;
-    if(!hashBytes(hash,s,sn-32,p.scheduleDigest))return Result::indeterminate;
-    if(std::memcmp(p.scheduleDigest.data(),s+sn-32,32))return Result::invalid;
+    Digest schedulePrefix{};
+    if(!hashBytes(hash,s,sn-32,schedulePrefix))return Result::indeterminate;
+    if(std::memcmp(schedulePrefix.data(),s+sn-32,32))return Result::invalid;
+    // Retain complete PDS1 wire identity, matching host receipt.
+    if(!hashBytes(hash,s,sn,p.scheduleDigest))return Result::indeterminate;
     for(unsigned i=0;i<p.slotCount;++i){
         auto& slot=p.slots[i];slot={be16(s+64+i*4),be16(s+66+i*4)};
         if(slot.asset>=p.assetCount||slot.minutes<5||slot.minutes>1440)return Result::invalid;

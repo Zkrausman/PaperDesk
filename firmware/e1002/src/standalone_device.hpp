@@ -4,7 +4,7 @@
 
 namespace paperdesk::standalone {
 // These fixed-path VFS records are private to standalone mode. No user path
-// or network access is accepted; activation is not exposed to a transport.
+// or network access is accepted; only the local approved session may activate.
 class VfsRecord final : public Reader {
 public:
     VfsRecord(const char* path):path_(path){}

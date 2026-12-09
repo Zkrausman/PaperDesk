@@ -271,3 +271,21 @@ browser/bundle suite. Do not deploy the fixture-enabled build.
 Remaining gates: authenticated explicit local provisioning and RTC
 establishment; real E1002 capacity, fault/power-loss, panel and
 battery acceptance.
+
+## Local provisioner source checkpoint · 2026-12-09
+
+Default-disabled local USB session and CLI implemented; earlier target
+binary/hash receipts above are unchanged and do **not** include it.
+Focused Go protocol/CLI and existing standalone packages passed.
+Portable C++17 six-group fixture suite passed, including independent
+Python stdlib HMAC expected bytes over Go-generated envelopes and
+real Go client/C++ receiver activation/inspect via isolated child
+pipes. Auth/approval, replay, invalid signature/digest, capacity,
+generation, interruption, uncertain commit and prior recovery tested.
+Source review verified pinned SDK UART and entropy API declarations
+and bootloader entropy symbol availability. Actual target compilation,
+UART/USB bridge timing, entropy, physical button, PSRAM and LittleFS
+durability are still unverified. No target compile, physical device
+access, actual credentials, local heavy job, package build, deployment,
+or owner configuration change in this increment. See
+[protocol and remaining gates](autonomous-design.md#local-authenticated-usb-provisioning-slice--2026-12-09).

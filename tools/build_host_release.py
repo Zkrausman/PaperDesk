@@ -23,6 +23,7 @@ COMMANDS = {
     "paperdesk-office-preview": "./cmd/office-preview",
     "paperdesk-sky-preview": "./cmd/sky-preview",
     "paperdesk-standalone-bundle": "./cmd/standalone-bundle",
+    "paperdesk-standalone-provision": "./cmd/standalone-provision",
 }
 SKY_FILES = (
     "ATTRIBUTION.md", "HYG-LICENSE.txt", "ASTROPY-LICENSE.txt",

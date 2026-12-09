@@ -1,6 +1,7 @@
 #include "device.hpp"
 #include "core.hpp"
 #include "standalone_device.hpp"
+#include "provision_device.hpp"
 #include <Arduino.h>
 #include <SPI.h>
 #include <GxEPD2_7C.h>
@@ -32,6 +33,12 @@
 #endif
 #ifndef PAPERDESK_RTC_PROVISIONED_UTC
 #define PAPERDESK_RTC_PROVISIONED_UTC false
+#endif
+#ifndef PAPERDESK_USB_PROVISION_ENABLED
+#define PAPERDESK_USB_PROVISION_ENABLED false
+#endif
+#ifndef PAPERDESK_PROVISION_KEY_HEX
+#define PAPERDESK_PROVISION_KEY_HEX ""
 #endif
 
 namespace {
@@ -240,6 +247,7 @@ void report(const Stats& s){
 
 void paperdeskDeviceSetup(){
     Serial.begin(115200);WiFi.persistent(false);WiFi.mode(WIFI_OFF);
+    const bool provisionApproved=PAPERDESK_STANDALONE_ENABLED&&PAPERDESK_USB_PROVISION_ENABLED&&provision::ownerHeldMiddle();
     if(!psramFound()){Serial.println("PaperDesk: OPI PSRAM required; no refresh attempted");return;}
     for(auto& allocation:allocations){allocation=static_cast<std::uint8_t*>(heap_caps_malloc(kFrameSize,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));if(!allocation){for(auto* p:allocations)if(p)heap_caps_free(p);Serial.println("PaperDesk: frame memory unavailable; no refresh attempted");return;}}
     const bool mounted=slots.begin(!PAPERDESK_STANDALONE_ENABLED&&PAPERDESK_FORMAT_CACHE_IF_UNMOUNTABLE);
@@ -251,7 +259,13 @@ void paperdeskDeviceSetup(){
         if(!mounted){Serial.println("PaperDesk: standalone storage unavailable; screen unchanged");return;}
         standaloneJournal=new(std::nothrow) standalone::Journal(standaloneBank,standaloneHash,allocations[4]);
         if(!standaloneJournal)return;
-        standaloneJournal->open();
+        if(provisionApproved){
+            // The panel engine has not booted and no radio worker exists.
+            // Only one physically approved local session per boot.
+            const auto status=provision::runUSB(*standaloneJournal,standaloneBank,standaloneHash,PAPERDESK_PROVISION_KEY_HEX);
+            if(status==provision::Status::ok)Serial.println("PaperDesk: approved local session complete");
+            else Serial.println("PaperDesk: local session ended; inspect verified storage before retry");
+        }else standaloneJournal->open();
         if(!standaloneJournal->active()){Serial.println("PaperDesk: no verified standalone package; screen unchanged");return;}
         if(standaloneJournal->blocked())Serial.println("PaperDesk: standalone storage ambiguous; provisioning blocked");
         if(!standaloneClock.begin())Serial.println("PaperDesk: UTC not provisioned; timeless fallback only");

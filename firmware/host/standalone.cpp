@@ -1,4 +1,5 @@
 #include "../e1002/src/standalone.hpp"
+#include "../e1002/src/provision.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -105,9 +106,118 @@ void rebind(MemoryRecord& b,MemoryRecord& s,SystemHash& h){
     sa::Digest d{};CHECK(h.begin()&&h.update(b.bytes.data(),b.bytes.size())&&h.finish(d));
     std::copy(d.begin(),d.end(),s.bytes.begin()+16);rehashSchedule(s,h);
 }
+
+namespace pv=paperdesk::provision;
+Bytes fileBytes(const std::string& path){std::ifstream in(path,std::ios::binary);CHECK(in.good());return Bytes(std::istreambuf_iterator<char>(in),{});}
+struct TestLink final:pv::Link{
+    Bytes input,output;std::size_t position=0;unsigned reads=0,writes=0;int failWrite=0;
+    explicit TestLink(Bytes in):input(std::move(in)){}
+    Millis now() override{return 100;}
+    bool readExact(std::uint8_t* out,std::size_t n,Millis deadline,Millis idle) override{
+        CHECK(deadline>now()&&idle>0);++reads;
+        if(n>input.size()-position)return false;
+        std::copy_n(input.data()+position,n,out);position+=n;return true;
+    }
+    bool writeExact(const std::uint8_t* bytes,std::size_t n,Millis deadline) override{
+        CHECK(deadline>now());++writes;if(failWrite==static_cast<int>(writes))return false;
+        output.insert(output.end(),bytes,bytes+n);return true;
+    }
+};
+struct TestEntropy final:pv::Random{
+    unsigned seed=41;
+    bool fill(std::uint8_t* out,std::size_t n) override{for(std::size_t i=0;i<n;++i)out[i]=std::uint8_t(seed+i);return true;}
+};
+struct TestStage final:pv::Stage{
+    Bytes bytes;
+    std::size_t cap=pv::kMaxEnvelope;
+    unsigned allocations=0,releases=0;bool fail=false;
+    std::size_t maxBytes() override{return cap;}
+    std::uint8_t* allocate(std::size_t n) override{++allocations;if(fail||n>cap)return nullptr;bytes.resize(n);return bytes.data();}
+    void release(std::uint8_t* p,std::size_t n) override{CHECK(p==bytes.data()&&n==bytes.size());++releases;bytes.clear();}
+};
+void provisioningChecks(const std::string& dir,SystemHash& hash,Bytes& scratch){
+    const auto load=[&](const char* name,const char* ext){return fileBytes(dir+"/"+name+ext);};
+    pv::Key key{};for(unsigned i=0;i<key.size();++i)key[i]=std::uint8_t(i+1);
+    pv::Key parsed{};CHECK(!pv::parseKey("",parsed));CHECK(!pv::parseKey("0000000000000000000000000000000000000000000000000000000000000000",parsed));
+    CHECK(pv::parseKey("0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",parsed)&&parsed==key);
+    const auto golden=load("provision-one",".in"),answer=load("provision-one",".out");
+    TestEntropy rng;
+    {
+        MemoryBank bank;sa::Journal j(bank,hash,scratch.data());j.open();TestStage stage;TestLink link(golden);
+        CHECK(pv::serve(link,rng,stage,j,bank,hash,key,false)==pv::Status::unauthorized&&link.reads==0&&link.writes==0&&bank.writes==0);
+        CHECK(pv::serve(link,rng,stage,j,bank,hash,key,true)==pv::Status::ok);
+        CHECK(link.output==answer&&link.position==link.input.size()&&bank.writes==2&&bank.retires==1&&j.active()->generation==1&&stage.allocations==1&&stage.releases==1);
+        // Independent Python HMAC vector with the Go-produced envelope.
+        TestLink inspect(load("provision-inspect",".in"));const auto before=bank.writes;
+        CHECK(pv::serve(inspect,rng,stage,j,bank,hash,key,true)==pv::Status::ok&&inspect.output==load("provision-inspect",".out")&&bank.writes==before&&stage.allocations==1);
+        TestLink stale(load("provision-stale",".in"));
+        CHECK(pv::serve(stale,rng,stage,j,bank,hash,key,true)==pv::Status::generation&&stale.output==load("provision-stale",".out")&&bank.writes==before);
+        // A complete but sync-uncertain new config may be recovered only
+        // after reopen; the old active pair remains untouched.
+        const auto original=bank.parts[0][0].bytes;
+        const auto priorSchedule=bank.parts[0][1].bytes;
+        auto partial=load("provision-two",".in");partial.pop_back();TestLink truncated(std::move(partial));
+        CHECK(pv::serve(truncated,rng,stage,j,bank,hash,key,true)==pv::Status::interrupted);
+        CHECK(bank.writes==before&&bank.parts[0][0].bytes==original&&bank.parts[0][1].bytes==priorSchedule&&j.active()->generation==1);
+        bank.failPart=1;bank.syncFailure=true;
+        TestLink ambiguous(load("provision-two",".in"));
+        CHECK(pv::serve(ambiguous,rng,stage,j,bank,hash,key,true)==pv::Status::indeterminate);
+        CHECK(j.blocked()&&j.active()->generation==1&&bank.parts[0][0].bytes==original);
+        j.open();CHECK(j.active()->generation==2);
+    }
+    for(const std::string mode:{"wrong-key","replay","bad-request","truncated","modified","authorized-corrupt","wrong-generation","over-limit","allocate-fail","capacity"}){
+        MemoryBank bank;sa::Journal j(bank,hash,scratch.data());j.open();TestStage stage;TestEntropy entropy;pv::Key secret=key;
+        Bytes input=golden;pv::Status wanted=pv::Status::unauthorized;
+        if(mode=="wrong-key")secret[0]^=1;
+        if(mode=="replay")entropy.seed++;
+        if(mode=="bad-request")input[36+79]^=1;
+        if(mode=="truncated"){input.pop_back();wanted=pv::Status::interrupted;}
+        if(mode=="modified"){input.back()^=1;wanted=pv::Status::invalid;}
+        if(mode=="authorized-corrupt"){input=load("provision-corrupt",".in");wanted=pv::Status::invalid;}
+        if(mode=="wrong-generation"){input=load("provision-wrong-generation",".in");wanted=pv::Status::invalid;}
+        if(mode=="over-limit"){input=load("provision-too-large",".in");wanted=pv::Status::budget;}
+        if(mode=="allocate-fail"){stage.fail=true;wanted=pv::Status::budget;}
+        if(mode=="capacity"){bank.free=sa::kFreeReserve;wanted=pv::Status::budget;}
+        TestLink link(std::move(input));
+        CHECK(pv::serve(link,entropy,stage,j,bank,hash,secret,true)==wanted);
+        CHECK(bank.writes==0&&bank.retires==0&&!j.active());
+        if(wanted==pv::Status::unauthorized||mode=="capacity"||mode=="over-limit")CHECK(stage.allocations==0);
+        if(mode=="authorized-corrupt")CHECK(link.output==load("provision-corrupt",".out"));
+        if(mode=="wrong-generation")CHECK(link.output==load("provision-wrong-generation",".out"));
+        if(mode=="over-limit")CHECK(link.output==load("provision-too-large",".out"));
+    }
+    {
+        MemoryBank bank;sa::Journal j(bank,hash,scratch.data());j.open();TestStage stage;TestLink link(golden);link.failWrite=3;
+        CHECK(pv::serve(link,rng,stage,j,bank,hash,key,true)==pv::Status::indeterminate&&j.active()->generation==1&&bank.writes==2);
+        j.open();CHECK(j.active()->generation==1);
+    }
+    // Full verified prior-gen recovery uses the same real journal; no
+    // external device or serial port is opened by these fixtures.
+    std::cout<<"PASS mutually authenticated Python/Go/C++ transcript, physical approval, replay and integrity rejection, bounds, no partial writes, inspect and uncertain commit recovery\n";
+}
+
+// Test-only duplex pipe adapter: no serial hardware or sockets. The invoking
+// Go test has an absolute process deadline; protocol logic remains identical.
+struct StdioProvisionLink final:pv::Link{
+    Millis now() override{return 100;}
+    bool readExact(std::uint8_t* p,std::size_t n,Millis,Millis) override{
+        std::cin.read(reinterpret_cast<char*>(p),static_cast<std::streamsize>(n));
+        return std::cin.gcount()==static_cast<std::streamsize>(n);
+    }
+    bool writeExact(const std::uint8_t* p,std::size_t n,Millis) override{
+        std::cout.write(reinterpret_cast<const char*>(p),static_cast<std::streamsize>(n));std::cout.flush();return bool(std::cout);
+    }
+};
+int stdioProvision(){
+    SystemHash hash;MemoryBank bank;Bytes scratch(kFrameSize);sa::Journal j(bank,hash,scratch.data());j.open();
+    TestEntropy entropy;TestStage stage;StdioProvisionLink link;pv::Key key{};
+    for(unsigned i=0;i<key.size();++i)key[i]=std::uint8_t(i+1);
+    return pv::serve(link,entropy,stage,j,bank,hash,key,true)==pv::Status::ok?0:1;
+}
 int main(int argc,char** argv){
+    if(argc==2&&std::string(argv[1])=="--stdio-provision")return stdioProvision();
     try{
-        CHECK(argc==5);
+        CHECK(argc==6);
         Fixture one(argv[1]),two(argv[2]),rollback(argv[3]),maximum(argv[4]);SystemHash hash;Bytes scratch(kFrameSize),out(kFrameSize);
         sa::Package pkg{};
         CHECK(sa::verify(one.bundle,one.schedule,hash,scratch.data(),pkg)==sa::Result::verified);
@@ -222,6 +332,7 @@ int main(int argc,char** argv){
         CHECK(source.start(out.data(),out.size())&&source.poll().state==State::success&&std::equal(out.begin(),out.end(),one.bundle.bytes.begin()+104));
         j.open();CHECK(!j.active());CHECK(!source.start(out.data(),out.size()));
         std::cout<<"PASS actual portable Engine offline selection, fresh-at-refresh, cooldown, maintenance, zero routine writes, corrupt-asset fallback and reboot\n";
+        provisioningChecks(argv[5],hash,scratch);
         return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
 }

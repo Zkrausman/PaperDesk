@@ -16,3 +16,10 @@
 #define PAPERDESK_STANDALONE_ENABLED false
 // Only true after explicit verified UTC/century/oscillator provisioning.
 #define PAPERDESK_RTC_PROVISIONED_UTC false
+
+// Experimental local USB provisioning. Requires standalone mode and the
+// middle button held at boot. Keep false until target/hardware acceptance.
+#define PAPERDESK_USB_PROVISION_ENABLED false
+// Unique 32-byte random secret, 64 hex characters, same as private host
+// key file. Never commit or share a configured binary. Empty disables.
+#define PAPERDESK_PROVISION_KEY_HEX ""
