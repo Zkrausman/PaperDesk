@@ -63,11 +63,12 @@ func TestModernEmbeddedBundle(t *testing.T) {
 		StartURL string `json:"start_url"`
 		Display  string `json:"display"`
 		Icons    []struct {
-			Src   string `json:"src"`
-			Sizes string `json:"sizes"`
+			Src     string `json:"src"`
+			Sizes   string `json:"sizes"`
+			Purpose string `json:"purpose"`
 		} `json:"icons"`
 	}
-	if manifest.Code != 200 || json.Unmarshal(manifest.Body.Bytes(), &m) != nil || m.Scope != "/studio-next/" || m.StartURL != "/studio-next/" || m.Display != "standalone" || len(m.Icons) != 3 {
+	if manifest.Code != 200 || json.Unmarshal(manifest.Body.Bytes(), &m) != nil || m.Scope != "/studio-next/" || m.StartURL != "/studio-next/" || m.Display != "standalone" || len(m.Icons) != 2 {
 		t.Fatal("production manifest invalid")
 	}
 	if !strings.Contains(page.Body.String(), "/studio-next/manifest.webmanifest") {
@@ -118,7 +119,7 @@ func TestModernEmbeddedBundle(t *testing.T) {
 		path, media string
 		size        int
 	}{
-		{"/studio-next/icons/paperdesk.svg", "image/svg+xml", 0},
+		{"/studio-next/icons/icon-192.png", "image/png", 192},
 		{"/studio-next/icons/favicon.ico", "image/x-icon", 0},
 		{"/studio-next/icons/touch-180.png", "image/png", 180},
 		{"/studio-next/icons/icon-256.png", "image/png", 256},
@@ -136,9 +137,6 @@ func TestModernEmbeddedBundle(t *testing.T) {
 		if tc.size != 256 && !strings.Contains(page.Body.String(), tc.path) {
 			t.Fatalf("icon link missing: %s", tc.path)
 		}
-		if tc.media == "image/svg+xml" && !strings.Contains(r.Body.String(), `viewBox="0 0 512 512"`) {
-			t.Fatal("icon master missing")
-		}
 		if tc.media == "image/x-icon" {
 			data := r.Body.Bytes()
 			if len(data) < 6 || binary.LittleEndian.Uint16(data[2:4]) != 1 || binary.LittleEndian.Uint16(data[4:6]) != 6 {
@@ -149,8 +147,13 @@ func TestModernEmbeddedBundle(t *testing.T) {
 	for _, icon := range m.Icons {
 		r := request(icon.Src)
 		cfg, e := png.DecodeConfig(bytes.NewReader(r.Body.Bytes()))
-		if e != nil || r.Code != 200 || cfg.Width != cfg.Height || (cfg.Width != 192 && cfg.Width != 512) {
+		if e != nil || r.Code != 200 || cfg.Width != cfg.Height || (cfg.Width != 192 && cfg.Width != 512) || icon.Purpose != "any" || !strings.Contains(worker.Body.String(), icon.Src) {
 			t.Fatal("production icon invalid", e)
+		}
+	}
+	for _, old := range []string{"/studio-next/icons/paperdesk.svg", "/studio-next/icons/maskable-512.png"} {
+		if request(old).Code != 404 || strings.Contains(worker.Body.String(), old) || strings.Contains(page.Body.String(), old) {
+			t.Fatal("retired icon still served, linked or cached", old)
 		}
 	}
 	offline := request("/studio-next/offline.html")

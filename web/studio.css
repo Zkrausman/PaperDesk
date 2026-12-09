@@ -34,8 +34,7 @@ a{color:var(--blue);}
  padding:0 22px;background:var(--panel);border-color:var(--line);
 }
 .brand{font-size:23px;letter-spacing:-.85px;gap:10px;white-space:nowrap;}
-.brand-mark{width:28px;height:28px;padding:5px;border-radius:8px;transform:none;}
-.brand-mark i{width:4px;}
+
 .topbar-context{font-size:10px;letter-spacing:1.05px;color:var(--muted);white-space:nowrap;}
 .topbar-actions,.studio-tools,.save-cluster{display:flex;align-items:center;gap:8px;min-width:0;}
 .topbar-actions{flex-wrap:nowrap;}
@@ -282,7 +281,7 @@ input[type="checkbox"]{inline-size:15px;block-size:15px;flex:none;}
  .scene-add-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
  .topbar{position:sticky;top:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:9px 12px;height:auto;min-height:0;flex-basis:auto;}
  .brand{font-size:20px;gap:7px;}
- .brand-mark{width:24px;height:24px;padding:4px;}
+ .brand-mark{width:30px;height:30px;}
  .topbar-actions{display:contents;}
  .save-cluster{grid-column:2;grid-row:1;margin:0;border:0;padding:0;gap:7px;}
  .save-status{font-size:10px;}

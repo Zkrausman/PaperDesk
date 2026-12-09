@@ -539,13 +539,13 @@ func TestModernSceneDefaultsRenderThroughHost(t *testing.T) {
 	}
 }
 
-// The original application icon is also available from the classic root
+// The owner-approved application icon is also available from the classic root
 // without altering its controls or renderer.
 func TestClassicIconAssets(t *testing.T) {
 	h := paperdesk.NewHandler(webFiles)
 	page := httptest.NewRecorder()
 	h.ServeHTTP(page, httptest.NewRequest("GET", "/", nil))
-	for _, asset := range []struct{ path, media string }{{"/paperdesk.svg", "image/svg+xml"}, {"/favicon.ico", "image/x-icon"}} {
+	for _, asset := range []struct{ path, media string }{{"/paperdesk.png", "image/png"}, {"/favicon.ico", "image/x-icon"}} {
 		if page.Code != 200 || !strings.Contains(page.Body.String(), `href="`+asset.path+`"`) {
 			t.Fatal("classic favicon declaration missing", asset.path)
 		}
@@ -554,6 +554,12 @@ func TestClassicIconAssets(t *testing.T) {
 			h.ServeHTTP(r, httptest.NewRequest(method, asset.path, nil))
 			if r.Code != 200 || r.Header().Get("Content-Type") != asset.media || r.Header().Get("X-Content-Type-Options") != "nosniff" {
 				t.Fatal("classic icon unavailable", asset.path, r.Code)
+			}
+			if method == "GET" && asset.media == "image/png" {
+				cfg, err := png.DecodeConfig(bytes.NewReader(r.Body.Bytes()))
+				if err != nil || cfg.Width != 192 || cfg.Height != 192 {
+					t.Fatal("owner-approved classic icon invalid", err)
+				}
 			}
 		}
 	}

@@ -1,70 +1,63 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {existsSync,readFileSync,readdirSync} from "node:fs";
+import {createHash} from "node:crypto";
 import {inflateSync} from "node:zlib";
 
-const read=(name)=>readFileSync(new URL("../public/icons/"+name,import.meta.url));
-const carbon=[32,31,33,255],amber=[255,208,91,255];
-const same=(a,b)=>a.every((v,i)=>v===b[i]);
+const read=name=>readFileSync(new URL("../public/icons/"+name,import.meta.url));
+const sha=bytes=>createHash("sha256").update(bytes).digest("hex");
+const approved="34efa92fd8108d09909d87c9ea86a05b1121986571d745bab8bf714d392691cf";
+// Golden hashes from the approved JPEG's full-square area conversions.
+// The independent generator -check is also run in CI to compare every
+// output byte from the unchanged source; no optical hint or crop.
+const hashes={
+  "icon-192.png":"19db283d28ffc16fbb90a80f4bcbd4bd25d3f1fe4b993866ab0e5ff7a841daf8",
+  "icon-256.png":"d96d28ea384ae081281e7e597ed6a8a35a6ddad1cc660f6a2011b948685caaab",
+  "icon-512.png":"15e4bcf15ff892d7a33e9cd1dab740701ed77d027d11270bf9f47bf877bbbf02",
+  "touch-180.png":"7ba330e2b7b85a2397451df16ea465dfe1c459163dbe65001db8bcdab02b29e5",
+  "favicon.ico":"db9eb0e986998107e295e0a48c9cb1072ca7d8885092eef46f92f07d83d311c5"
+};
 
-// Generator uses deterministic unfiltered RGBA PNGs. Decode full pixel data
-// rather than trusting dimensions or the maskable manifest declaration.
-function decodePNG(bytes){
+// Check actual PNG size and full scanline payload; JPEG artwork is opaque,
+// so every output retains the original background (RGB, no alpha mask).
+function checkPNG(bytes,size){
   assert.deepEqual([...bytes.subarray(0,8)],[137,80,78,71,13,10,26,10]);
-  let pos=8,width,height,data=[];
+  let pos=8,header=false,ended=false,data=[];
   while(pos+12<=bytes.length){
     const n=bytes.readUInt32BE(pos),tag=bytes.subarray(pos+4,pos+8).toString();
     assert.ok(pos+12+n<=bytes.length);
     const payload=bytes.subarray(pos+8,pos+8+n);
-    if(tag==="IHDR"){width=payload.readUInt32BE(0);height=payload.readUInt32BE(4);assert.deepEqual([...payload.subarray(8)],[8,6,0,0,0]);}
+    if(tag==="IHDR"){
+      assert.equal(payload.readUInt32BE(0),size);
+      assert.equal(payload.readUInt32BE(4),size);
+      assert.deepEqual([...payload.subarray(8)],[8,2,0,0,0]);
+      header=true;
+    }
     if(tag==="IDAT")data.push(payload);
-    pos+=12+n;if(tag==="IEND")break;
+    pos+=12+n;
+    if(tag==="IEND"){ended=true;break;}
   }
-  assert.equal(pos,bytes.length);assert.ok(width>0&&height>0);
-  const raw=inflateSync(Buffer.concat(data)),stride=width*4+1;
-  assert.equal(raw.length,stride*height);
-  for(let y=0;y<height;y++)assert.equal(raw[y*stride],0);
-  const at=(x,y)=>[...raw.subarray(y*stride+1+x*4,y*stride+5+x*4)];
-  return {width,height,at};
+  assert.ok(header&&ended);assert.equal(pos,bytes.length);
+  const raw=inflateSync(Buffer.concat(data)),stride=size*3+1;
+  assert.equal(raw.length,stride*size);
+  for(let y=0;y<size;y++)assert.ok(raw[y*stride]<=4);
 }
 
-test("SVG master is original, local and the classic copy and theme-aware glyph share geometry",()=>{
-  const master=read("paperdesk.svg").toString();
-  assert.match(master,/viewBox="0 0 512 512"/);
-  assert.match(master,/#201f21/);assert.match(master,/#ffd05b/);
-  assert.doesNotMatch(master,/<script|<image|href=|url\(/i);
-  assert.deepEqual(readFileSync(new URL("../../web/paperdesk.svg",import.meta.url)),read("paperdesk.svg"));
-  const app=readFileSync(new URL("../src/App.tsx",import.meta.url),"utf8");
-  const geometry=s=>[...s.matchAll(/<rect (x="\d+" y="\d+" width="\d+" height="\d+" rx="\d+")/g)].map(m=>m[1]);
-  const header=app.match(/className="pd-logo"[\s\S]*?<\/svg>/)?.[0]||"";
-  assert.deepEqual(geometry(header),geometry(master).slice(1));
+test("owner-approved JPEG is retained byte-for-byte and exact derived icons are present",()=>{
+  const original=readFileSync(new URL("../artwork/paperdesk-approved.jpeg",import.meta.url));
+  assert.equal(sha(original),approved);
+  assert.deepEqual(readdirSync(new URL("../public/icons/",import.meta.url)).sort(),Object.keys(hashes).sort());
+  for(const [name,hash] of Object.entries(hashes))assert.equal(sha(read(name)),hash,name);
+  assert.deepEqual(readFileSync(new URL("../../web/paperdesk.png",import.meta.url)),read("icon-192.png"));
+  assert.deepEqual(readFileSync(new URL("../../web/favicon.ico",import.meta.url)),read("favicon.ico"));
+  assert.equal(existsSync(new URL("../../web/paperdesk.svg",import.meta.url)),false);
 });
 
-test("normal PNG variants retain rounded corners and PWA maskable mark stays in the 40% safe circle",()=>{
-  for(const [name,size] of [["icon-192.png",192],["icon-256.png",256],["icon-512.png",512]]){
-    const img=decodePNG(read(name));
-    assert.equal(img.width,size);assert.equal(img.height,size);
-    assert.equal(img.at(0,0)[3],0);
-    assert.ok(same(img.at(Math.round(size*.32),Math.round(size*.42)),amber));
-  }
-  const mask=decodePNG(read("maskable-512.png"));
-  assert.equal(mask.width,512);assert.equal(mask.height,512);
-  let marked=0;
-  for(let y=0;y<512;y++)for(let x=0;x<512;x++){
-    const c=mask.at(x,y);
-    assert.equal(c[3],255,"maskable background must be opaque");
-    if(!same(c,carbon)){
-      marked++;
-      assert.ok(Math.hypot(x+.5-256,y+.5-256)<=204.8,"mark outside safe circle");
-    }
-  }
-  assert.ok(marked>25000,"maskable mark should remain substantial");
-  const touch=decodePNG(read("touch-180.png"));
-  assert.equal(touch.width,180);assert.equal(touch.height,180);
-  for(let y=0;y<180;y++)for(let x=0;x<180;x++)assert.equal(touch.at(x,y)[3],255);
+test("normal icon variants retain the full opaque square at all requested sizes",()=>{
+  for(const [name,size] of [["icon-192.png",192],["icon-256.png",256],["icon-512.png",512],["touch-180.png",180]])checkPNG(read(name),size);
 });
 
-test("multi-resolution ICO embeds exact-sized PNGs and has a crisp optically hinted 16px mark",()=>{
+test("multi-resolution ICO contains proportional PNGs, not a traced small-size mark",()=>{
   const ico=read("favicon.ico");
   assert.equal(ico.readUInt16LE(0),0);assert.equal(ico.readUInt16LE(2),1);
   assert.equal(ico.readUInt16LE(4),6);
@@ -75,30 +68,39 @@ test("multi-resolution ICO embeds exact-sized PNGs and has a crisp optically hin
     assert.equal(ico.readUInt16LE(at+6),32);
     const bytes=ico.readUInt32LE(at+8),offset=ico.readUInt32LE(at+12);
     assert.equal(offset,next);next=offset+bytes;
-    const img=decodePNG(ico.subarray(offset,next));
-    assert.equal(img.width,size);assert.equal(img.height,size);
-    if(size===16){
-      for(const [x,y] of [[3,4],[2,7],[4,6],[9,6],[9,8],[12,11]])assert.ok(same(img.at(x,y),amber),`16px amber geometry ${x},${y}`);
-      for(const [x,y] of [[3,7],[8,6],[9,7],[9,10]])assert.ok(same(img.at(x,y),carbon),`16px negative space ${x},${y}`);
-    }
+    const png=ico.subarray(offset,next);checkPNG(png,size);
+    if(size===256)assert.deepEqual(png,read("icon-256.png"));
   });
   assert.equal(next,ico.length);
-  assert.deepEqual(readFileSync(new URL("../../web/favicon.ico",import.meta.url)),ico);
 });
 
-test("both editor entries declare local favicon assets and PWA retains its required install icons",()=>{
-  const modern=readFileSync(new URL("../index.html",import.meta.url),"utf8"),classic=readFileSync(new URL("../../web/index.html",import.meta.url),"utf8");
-  assert.match(modern,/rel="icon" type="image\/svg\+xml" href="\/studio-next\/icons\/paperdesk.svg"/);
-  assert.match(modern,/rel="icon" type="image\/x-icon" href="\/studio-next\/icons\/favicon.ico"/);
-  assert.match(modern,/rel="apple-touch-icon" sizes="180x180" href="\/studio-next\/icons\/touch-180.png"/);
-  assert.match(classic,/rel="icon" type="image\/svg\+xml" href="\/paperdesk.svg"/);
-  assert.match(classic,/rel="icon" type="image\/x-icon" href="\/favicon.ico"/);
+test("both editor entries use the same unmodified logo and PWA declares only normal icons",()=>{
+  const modern=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+  const classic=readFileSync(new URL("../../web/index.html",import.meta.url),"utf8");
+  const app=readFileSync(new URL("../src/App.tsx",import.meta.url),"utf8");
+  const modernCSS=readFileSync(new URL("../src/studio.css",import.meta.url),"utf8");
+  const classicCSS=readFileSync(new URL("../../web/styles.css",import.meta.url),"utf8");
+  assert.match(modern,/rel="icon" type="image\/png" sizes="192x192" href="\/studio-next\/icons\/icon-192\.png"/);
+  assert.match(modern,/rel="icon" type="image\/x-icon" href="\/studio-next\/icons\/favicon\.ico"/);
+  assert.match(modern,/rel="apple-touch-icon" sizes="180x180" href="\/studio-next\/icons\/touch-180\.png"/);
+  assert.match(classic,/rel="icon" type="image\/png" sizes="192x192" href="\/paperdesk\.png"/);
+  assert.match(classic,/rel="icon" type="image\/x-icon" href="\/favicon\.ico"/);
+  assert.match(app,/<img className="pd-logo" src="\/studio-next\/icons\/icon-192\.png" alt=""/);
+  assert.match(classic,/<img class="brand-mark" src="\/paperdesk\.png"[^>]*alt=""/);
+  for(const [css,selector] of [[modernCSS,"pd-logo"],[classicCSS,"brand-mark"]]){
+    const rule=css.match(new RegExp("\\."+selector+"\\s*\\{([^}]+)\\}"))?.[1]||"";
+    assert.match(rule,/object-fit\s*:\s*contain/);
+    assert.doesNotMatch(rule,/border-radius|filter\s*:|background\s*:|transform\s*:|clip-path|mask/);
+  }
   const manifest=JSON.parse(readFileSync(new URL("../public/manifest.webmanifest",import.meta.url),"utf8"));
   assert.deepEqual(manifest.icons.map(({src,sizes,purpose})=>[src,sizes,purpose]),[
     ["/studio-next/icons/icon-192.png","192x192","any"],
-    ["/studio-next/icons/icon-512.png","512x512","any"],
-    ["/studio-next/icons/maskable-512.png","512x512","maskable"]
+    ["/studio-next/icons/icon-512.png","512x512","any"]
   ]);
   const vite=readFileSync(new URL("../vite.config.ts",import.meta.url),"utf8");
-  for(const icon of ["paperdesk.svg","favicon.ico","touch-180.png","icon-256.png","icon-192.png","icon-512.png","maskable-512.png"])assert.ok(vite.includes(`"icons/${icon}"`));
+  for(const icon of Object.keys(hashes))assert.ok(vite.includes(`"icons/${icon}"`));
+  assert.doesNotMatch(modern+classic+vite,/maskable-512|paperdesk\.svg/);
+  const release=readFileSync(new URL("../../tools/build_host_release.py",import.meta.url),"utf8");
+  for(const icon of ["PaperDesk.ico","PaperDesk-256.png","PaperDesk-512.png"])assert.ok(release.includes(icon));
+  assert.doesNotMatch(release,/PaperDesk\.svg|maskable-512/);
 });

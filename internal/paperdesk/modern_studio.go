@@ -86,8 +86,8 @@ func modernAssetAllowed(name string) bool {
 		return true
 	}
 	switch name {
-	case "manifest.webmanifest", "sw.js", "offline.html", "offline.css", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png",
-		"icons/paperdesk.svg", "icons/favicon.ico", "icons/touch-180.png", "icons/icon-256.png":
+	case "manifest.webmanifest", "sw.js", "offline.html", "offline.css", "icons/icon-192.png", "icons/icon-512.png",
+		"icons/favicon.ico", "icons/touch-180.png", "icons/icon-256.png":
 		return true
 	default:
 		return false

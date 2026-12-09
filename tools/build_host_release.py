@@ -86,8 +86,7 @@ def bundled_docs(goroot, modern=False):
         "firmware/verification.md": (ROOT / "firmware/verification.md").read_bytes(),
     }
     icon_root = ROOT / "frontend" / "public" / "icons"
-    for target, source in (("PaperDesk.svg", "paperdesk.svg"),
-                           ("PaperDesk.ico", "favicon.ico"),
+    for target, source in (("PaperDesk.ico", "favicon.ico"),
                            ("PaperDesk-256.png", "icon-256.png"),
                            ("PaperDesk-512.png", "icon-512.png")):
         docs["icons/" + target] = (icon_root / source).read_bytes()

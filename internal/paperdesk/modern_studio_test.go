@@ -24,7 +24,9 @@ func TestModernStudioOptionalRouteAndNonce(t *testing.T) {
 		"manifest.webmanifest":           {Data: []byte(`{"scope":"/studio-next/"}`)},
 		"sw.js":                          {Data: []byte("const staticShell = true;")},
 		"offline.html":                   {Data: []byte("<html>Offline</html>")},
-		"icons/paperdesk.svg":            {Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg"></svg>`)},
+		"icons/paperdesk.svg":            {Data: []byte("obsolete icon")},
+		"icons/maskable-512.png":         {Data: []byte("obsolete icon")},
+		"icons/icon-512.png":             {Data: []byte("png fixture")},
 		"icons/favicon.ico":              {Data: []byte("ico fixture")},
 		"icons/touch-180.png":            {Data: []byte("png fixture")},
 		"icons/icon-256.png":             {Data: []byte("png fixture")},
@@ -60,7 +62,7 @@ func TestModernStudioOptionalRouteAndNonce(t *testing.T) {
 		{"/studio-next/sw.js", "text/javascript; charset=utf-8"},
 		{"/studio-next/offline.html", "text/html; charset=utf-8"},
 		{"/studio-next/icons/icon-192.png", "image/png"},
-		{"/studio-next/icons/paperdesk.svg", "image/svg+xml"},
+		{"/studio-next/icons/icon-512.png", "image/png"},
 		{"/studio-next/icons/favicon.ico", "image/x-icon"},
 		{"/studio-next/icons/touch-180.png", "image/png"},
 		{"/studio-next/icons/icon-256.png", "image/png"},
@@ -81,8 +83,10 @@ func TestModernStudioOptionalRouteAndNonce(t *testing.T) {
 			}
 		}
 	}
-	if r := request(modern, "GET", "/studio-next/icons/private.png"); r.Code != 404 {
-		t.Fatal("unlisted icon served")
+	for _, old := range []string{"/studio-next/icons/private.png", "/studio-next/icons/paperdesk.svg", "/studio-next/icons/maskable-512.png"} {
+		if r := request(modern, "GET", old); r.Code != 404 {
+			t.Fatal("unlisted or retired icon served", old)
+		}
 	}
 	if r := request(modern, "GET", "/studio-next/private.txt"); r.Code != 404 {
 		t.Fatal("nonasset served")

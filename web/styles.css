@@ -31,9 +31,7 @@ button { color: inherit; }
 }
 .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--ink); font-size: 20px; font-weight: 780; letter-spacing: -.8px; text-decoration: none; }
 .brand-light { font-weight: 450; }
-.brand-mark { width: 25px; height: 25px; display: flex; align-items: end; gap: 3px; padding: 4px; border-radius: 7px; background: var(--ink); transform: rotate(-5deg); }
-.brand-mark i { display: block; width: 4px; border-radius: 2px; background: var(--yellow); }
-.brand-mark i:nth-child(1) { height: 8px; }.brand-mark i:nth-child(2) { height: 14px; background: var(--red); }.brand-mark i:nth-child(3) { height: 11px; background: #f7f5ef; }
+.brand-mark { display: block; width: 36px; height: 36px; object-fit: contain; flex: none; }
 .topbar-context { color: #73736c; font-size: 9px; font-weight: 750; letter-spacing: 1.25px; display: flex; align-items: center; gap: 9px; }
 .local-dot, .live-pill span { width: 6px; height: 6px; display: inline-block; background: var(--green); border-radius: 50%; box-shadow: 0 0 0 3px rgba(88,132,105,.13); }
 .context-divider { color: #c2c0b8; margin: 0 3px; }

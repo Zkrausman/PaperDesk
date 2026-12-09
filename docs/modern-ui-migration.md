@@ -153,7 +153,7 @@ actions have explicit confirmation/discard controls.
 ### Installable mobile PWA (acceptance pending browser slot)
 
 The tagged modern bundle includes a scoped standalone manifest, generated
-original 192/512 px PNG icons and maskable 512 px icon, touch controls,
+normal 192/512 px PNG install icons, touch controls,
 portrait/landscape layouts and safe-area padding. The service worker is
 restricted to `/studio-next/`. Its cache version hashes the exact compiled
 static assets, worker and static public files. Installation precaches only
@@ -263,7 +263,7 @@ and notices, without caching private data or live HTML. CSS uses the
 Material UI gets its concrete equivalent.
 Dynamic custom color variables come from nonce-bearing Emotion global
 styles and are inherited by portaled dialogs; CSP remains self-only.
-Launch shell and original product mark use Carbon and amber.
+Launch shell uses Carbon and amber; the final owner-approved artwork is fixed independently of editor themes.
 
 The product-specific Relay shell has a 184px destination rail and
 max-width 1600 surface, 840px horizontal switch, 620px phone layout and
@@ -358,29 +358,46 @@ work; actual physical panel, native Windows interactive and mobile OS
 installation checks remain separately qualified. No classic default
 switch or deployment was performed.
 
-## Original app icon · 2026-12-09
+## Owner-approved app logo · 2026-12-09
 
-The editor-only brand mark is an original amber landscape e-paper frame
-with a dashboard tile and ordered lines on Relay Carbon. The single
-[SVG master](../frontend/public/icons/paperdesk.svg) is rasterized by
-`python3 frontend/tools/generate_icons.py` using only Python stdlib.
-A 16px optical hint aligns the outline and two simplified lines to
-pixel boundaries so the tiny favicon is legible; larger sizes retain
-the full three-line mark. The Relay header uses the same frame geometry
-with its selected theme accent/surface.
+The owner supplied the final 2048×2048 JPEG. The exact approved bytes
+are retained in [the artwork source](../frontend/artwork/paperdesk-approved.jpeg),
+SHA-256 `34efa92fd8108d09909d87c9ea86a05b1121986571d745bab8bf714d392691cf`.
+This supersedes the original frame/glyph concept at `f62ae4c`.
+No tracing, redraw, crop, color adjustment, rounded mask, transparent
+corners, optical hint or geometry additions are used. The source's full
+square—including its existing margin, dark background and gold tones—is
+preserved proportionally in every downsampled image. The tiny favicon
+therefore retains the source proportions rather than maximizing its mark.
 
-Both classic and Next Studio declare the local SVG and multi-size ICO
-(16, 32, 48, 64, 128, 256). PWA 192/512 any-purpose and opaque 512px
-maskable icons remain declared, with an opaque 180px Apple touch icon.
-The entire maskable mark stays within the 40%-radius safe circle
-(maximum marked pixel radius 195.33px, limit 204.8px). The production
-worker precaches only the declared static icons; explicit SVG/ICO MIME
-is portable on Linux/Windows and no CSP policy is loosened.
+Regenerate or check using Go stdlib only, from the repository root:
 
-The desktop package builder includes the SVG, Windows ICO and 256/512
-PNG files under `icons/` for manual shortcut/desktop use. No installer
-or native executable resource integration is implied. Previously built
-candidate archives remain unchanged; rebuilding them needs a separately
-authorized heavy slot. Repeated local icon generation matched bytes;
-36 modern tests, 54 classic tests and focused Go route checks passed.
-The new icon is not included in any physical six-ink frame.
+```sh
+go run -p 1 frontend/tools/generate_icons.go
+go run -p 1 frontend/tools/generate_icons.go -check
+```
+
+The generator verifies exact source hash/dimensions, decodes the JPEG,
+uses integer pixel-area overlap over its full dimensions, and writes
+opaque native PNGs (180/192/256/512px) and PNG-in-ICO (16/32/48/64/128/256px).
+Classic and Next Studio header and favicon use identical source-derived
+artwork; the header does not recolor with the selected editor appearance.
+PWA declares the normal 192/512 `any` icons only, plus the 180px Apple
+touch icon link; **no maskable asset** is shipped, served, declared or
+precached. The production worker hashes exact approved asset bytes and
+precaches only static files; CSP and the renderer are unchanged.
+
+The desktop package builder includes ICO and 256/512 PNG under
+`icons/` for manual shortcut/launcher use; no vector recreation,
+installer or native executable resource integration. Earlier portable
+archives remain unchanged. New packaged/browser/PWA installability
+acceptance awaits the next owner-authorized heavy verification slot
+(the exact prior runtime/release receipt remains valid for its source).
+The six-ink physical display remains entirely unbranded.
+
+Focused verification: repeated generator output byte-matched, original
+source SHA checked, 8 icon/PWA JS cases passed, real embedded classic
+entry/asset tests and modern allowlist/MIME fixture tests passed. Hosted
+production-bundle verification includes a source-generation check and
+normal-icon declarations/serving; actual browser and installed OS icon
+behavior are separately gated.

@@ -232,7 +232,7 @@ func TestEmbeddedStaticMIMEIndependentOfHost(t *testing.T) {
 		"web/module.mjs":    &fstest.MapFile{Data: []byte("export const fixture = true;")},
 		"web/script.js":     &fstest.MapFile{Data: []byte("const fixture = true;")},
 		"web/style.css":     &fstest.MapFile{Data: []byte("body {}")},
-		"web/paperdesk.svg": &fstest.MapFile{Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg"></svg>`)},
+		"web/paperdesk.png": &fstest.MapFile{Data: []byte("png fixture")},
 		"web/favicon.ico":   &fstest.MapFile{Data: []byte("icon fixture")},
 	}
 	h := NewHandler(web)
@@ -240,7 +240,7 @@ func TestEmbeddedStaticMIMEIndependentOfHost(t *testing.T) {
 		{"/module.mjs", "text/javascript; charset=utf-8"},
 		{"/script.js", "text/javascript; charset=utf-8"},
 		{"/style.css", "text/css; charset=utf-8"},
-		{"/paperdesk.svg", "image/svg+xml"},
+		{"/paperdesk.png", "image/png"},
 		{"/favicon.ico", "image/x-icon"},
 	} {
 		for _, method := range []string{"GET", "HEAD"} {
