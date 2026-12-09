@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useRef,useState,type KeyboardEvent as ReactKeyboardEvent} from "react";
-import {Alert,AppBar,Box,Button,Chip,CssBaseline,Divider,FormControlLabel,Paper,Stack,Switch,TextField,ThemeProvider,Toolbar,Typography,createTheme} from "@mui/material";
+import {Alert,AppBar,Box,Button,CssBaseline,Divider,FormControlLabel,Paper,Stack,Switch,TextField,ThemeProvider,Toolbar,Typography} from "@mui/material";
 import {allThemes,createScene,removeScene,duplicateScene,sceneKinds,friendlyKind,moveScene,ORIGINAL_THEME,patchScene,renderPayload,setScheduleTheme,themeIdFor,titleValid,toggleSchedule,type DeviceProfile,type DisplayMode,type DisplayTheme,type Scene,type SceneKind,type ScenePatch,type Rotation,type SolarPhase,type Workspace} from "./model.ts";
 import {loadStudio,localSolar,RequestFailure,saveStudio} from "./api.ts";
 import {SelectField,Section,IntervalField} from "./controls.tsx";
@@ -13,20 +13,10 @@ import {VirtualDevice} from "../../web/virtual-device.mjs";
 import {useNativeFrame,usePreviewRotation,usePhotoRotation,useCachedContent,useArtStatus,contentFrameKey} from "./hooks.ts";
 import {shouldSaveWorkspace,sceneKeyboardTarget,inspectorKeyboardTarget,inspectorOrder,type InspectorTab} from "./navigation.ts";
 import {usePWA} from "./pwa.ts";
+import {AppearanceDialog,AppearanceSettings,RelayGlobals,RelayStatus,useRelayAppearance} from "./RelayAppearance.tsx";
+import {relayEditorTheme} from "./relayTheme.ts";
+import {canNavigateStudio,studioDestinations,type StudioView} from "./relayAppearance.ts";
 import "./studio.css";
-
-type EditorMode="light"|"dark";
-const preferenceKey="paperdesk-editor-theme";
-function readMode():EditorMode { try{return localStorage.getItem(preferenceKey)==="dark"?"dark":"light";}catch{return "light";} }
-function editorTheme(mode:EditorMode) {
-  const dark=mode==="dark";
-  return createTheme({
-    palette:{mode,primary:{main:dark?"#adc9c2":"#315751"},secondary:{main:dark?"#e6bb82":"#865b32"},background:{default:dark?"#141b1b":"#f0eee8",paper:dark?"#202a29":"#faf8f2"},text:{primary:dark?"#f3f0e8":"#24312f",secondary:dark?"#adbcb7":"#596a64"},divider:dark?"#3e4c48":"#d4dbd2"},
-    shape:{borderRadius:14},
-    typography:{fontFamily:'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',h1:{fontSize:"1.75rem",fontWeight:650,letterSpacing:"-.045em"},h2:{fontSize:"1.3rem",fontWeight:650},button:{textTransform:"none",fontWeight:600}},
-    components:{MuiButton:{defaultProps:{disableElevation:true,disableRipple:true}},MuiPaper:{defaultProps:{variant:"outlined"}}}
-  });
-}
 
 function NativePreview({doc,scene,presets,phase,displayMode,device,photoIndex,refreshKey,onNext}:{doc:Workspace;scene:Scene;presets:DisplayTheme[];phase:SolarPhase;displayMode:DisplayMode;device:DeviceProfile;photoIndex:number;refreshKey:string;onNext:()=>void}){
   const [epoch,refresh]=useState(0);
@@ -49,7 +39,7 @@ function NativePreview({doc,scene,presets,phase,displayMode,device,photoIndex,re
     <Stack spacing={2}>
       <Box className="pd-preview-head">
         <Box><Typography variant="overline" color="text.secondary">Live display preview</Typography><Typography component="h1" className="pd-editorial-title">{scene.title||"Untitled scene"}</Typography></Box>
-        <Chip label={ready?"Native frame ready":status==="error"?"Preview unavailable":"Rendering…"} color={ready?"success":status==="error"?"error":"default"} role="status"/>
+        <RelayStatus kind={ready?"passed":status==="error"?"failed":"pending"}>{ready?"Native frame ready":status==="error"?"Preview unavailable":"Rendering…"}</RelayStatus>
       </Box>
       <Box className="pd-frame" aria-busy={!ready&&status!=="error"}>
         {ready&&frame?<img src={frame.url} alt={`${scene.title}, exact 800 by 480 six-ink display preview`}/>:<Stack className="pd-preview-message" spacing={1} role="status">
@@ -77,8 +67,12 @@ function NativePreview({doc,scene,presets,phase,displayMode,device,photoIndex,re
 }
 
 export default function App(){
-  const [mode,setMode]=useState<EditorMode>(readMode);
-  const theme=useMemo(()=>editorTheme(mode),[mode]);
+  const {prefs,save:saveAppearance,persistent}=useRelayAppearance();
+  const theme=useMemo(()=>relayEditorTheme(prefs),[prefs]);
+  const [appearanceOpen,setAppearanceOpen]=useState(false);
+  const appearanceOpenRef=useRef(false);
+  function openAppearance(){appearanceOpenRef.current=true;setAppearanceOpen(true);}
+  function closeAppearance(){appearanceOpenRef.current=false;setAppearanceOpen(false);}
   const [device,setDevice]=useState<DeviceProfile|null>(null);
   const [presets,setPresets]=useState<DisplayTheme[]>([]);
   const [saved,setSaved]=useState<Workspace|null>(null);
@@ -91,15 +85,16 @@ export default function App(){
   const [previewMode,setPreviewMode]=useState<DisplayMode>("auto");
   const [solar,setSolar]=useState<{phase:SolarPhase;reason:string}>({phase:"day",reason:"Local solar status not yet checked; day fallback"});
   const [reloadEpoch,reload]=useState(0);
-  const [themeOpen,setThemeOpen]=useState(false),[themeDirty,setThemeDirty]=useState(false);
-  const [weekOpen,setWeekOpen]=useState(false),[labOpen,setLabOpen]=useState(false),[recoveryRequired,setRecoveryRequired]=useState(false);
+  const [view,setView]=useState<StudioView>("workspace"),[themeDirty,setThemeDirty]=useState(false);
+  const [recoveryRequired,setRecoveryRequired]=useState(false);
+  const themeOpen=view==="themes",weekOpen=view==="week",labOpen=view==="device";
   const [localBusy,setLocalBusy]=useState(false);
   const localBusyRef=useRef(false);
   const virtualDevice=useRef(new VirtualDevice());
   const virtualURLs=useRef(new Set<string>());
   useEffect(()=>()=>{for(const url of virtualURLs.current)URL.revokeObjectURL(url);virtualURLs.current.clear();},[]);
   const locked=saving||localBusy||recoveryRequired;
-  const secondaryView=themeOpen||weekOpen||labOpen;
+  const secondaryView=view!=="workspace";
   const runLocal:RunLocal=async action=>{
     if(localBusyRef.current||savingRef.current||recoveryRequired)throw Error("Another local action is in progress");
     localBusyRef.current=true;setLocalBusy(true);
@@ -111,7 +106,7 @@ export default function App(){
   const [deleteConfirm,setDeleteConfirm]=useState("");
   const cached=useCachedContent();
   const pwa=usePWA();
-  useEffect(()=>{try{localStorage.setItem(preferenceKey,mode);}catch{}},[mode]);
+  useEffect(()=>{document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute("content",prefs.surface);},[prefs.surface]);
   useEffect(()=>{
     const controller=new AbortController();
     setState("loading");
@@ -143,15 +138,15 @@ export default function App(){
     }finally{savingRef.current=false;setSaving(false);}
   },[draft,dirty,valid,themeDirty,recoveryRequired]);
   useEffect(()=>{
-    const key=(event:KeyboardEvent)=>{if(shouldSaveWorkspace(event)){event.preventDefault();void save();}};
+    const key=(event:KeyboardEvent)=>{if(!appearanceOpenRef.current&&view!=="settings"&&shouldSaveWorkspace(event)){event.preventDefault();void save();}};
     const unload=(event:BeforeUnloadEvent)=>{if(dirty||themeDirty||savingRef.current||localBusyRef.current){event.preventDefault();event.returnValue="";}};
     window.addEventListener("keydown",key);window.addEventListener("beforeunload",unload);
     return ()=>{window.removeEventListener("keydown",key);window.removeEventListener("beforeunload",unload);};
-  },[save,dirty,themeDirty]);
+  },[save,dirty,themeDirty,view]);
   const scene=draft?.scenes.find(s=>s.id===activeId);
   const photo=usePhotoRotation(scene);
   const art=useArtStatus(scene,cached.revision);
-  const rotationStatus=usePreviewRotation(draft?.rotation,activeId,running&&!secondaryView&&!localBusy&&!recoveryRequired,anchorVersion,id=>{if(!localBusyRef.current){setActiveId(id);setDeleteConfirm("");}});
+  const rotationStatus=usePreviewRotation(draft?.rotation,activeId,running&&!secondaryView&&!appearanceOpen&&!localBusy&&!recoveryRequired,anchorVersion,id=>{if(!localBusyRef.current&&!appearanceOpenRef.current){setActiveId(id);setDeleteConfirm("");}});
   const refreshKey=contentFrameKey(scene,cached.content,cached.asOf,art.value);
   function selectManual(id:string){if(localBusyRef.current||recoveryRequired)return;setActiveId(id);setDeleteConfirm("");resetAnchor(n=>n+1);}
   function focusSceneByKey(event:ReactKeyboardEvent<HTMLButtonElement>,id:string){
@@ -184,7 +179,11 @@ export default function App(){
   }
   function updateWorkspace(value:Workspace){if(!savingRef.current&&!recoveryRequired)setDraft(value);}
   function duplicate(){if(!draft||locked)return;const result=duplicateScene(draft,activeId);if(result){setDraft(result.workspace);selectManual(result.id);}}
-  function closeSecondary(){if(localBusyRef.current||recoveryRequired)return;setThemeOpen(false);setThemeDirty(false);setWeekOpen(false);setLabOpen(false);resetAnchor(n=>n+1);}
+  function closeSecondary(){if(localBusyRef.current||savingRef.current||recoveryRequired)return;setThemeDirty(false);setView("workspace");resetAnchor(n=>n+1);}
+  function navigate(target:StudioView){
+    if(!canNavigateStudio(view,target,state==="ready",locked||localBusyRef.current||savingRef.current,themeDirty)||target===view)return;
+    setView(target);setThemeDirty(false);resetAnchor(n=>n+1);
+  }
   function downloadDraft(){
     if(!draft)return;
     const url=URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)],{type:"application/json"}));
@@ -195,28 +194,37 @@ export default function App(){
   const options=[{value:ORIGINAL_THEME,label:"Original display inks"},...range.map(t=>({value:t.id,label:t.name}))];
   const idx=draft?.rotation.pageIds.indexOf(activeId)??-1;
   const effective=draft&&scene?range.find(t=>t.id===themeIdFor(draft,scene,previewMode,solar.phase)):undefined;
-  return <ThemeProvider theme={theme}><CssBaseline/><Box className="pd-shell" data-mode={mode}>
-    <AppBar position="static" color="transparent" elevation={0} className="pd-topbar">
+  const workspaceStatus=recoveryRequired?"Reload required":localBusy?"Local operation…":saving?"Saving…":themeDirty?"Unstaged display theme":dirty?"Unsaved changes":state==="ready"?"Saved workspace":state==="error"?"Workspace unavailable":"Loading workspace";
+  const statusKind=recoveryRequired||state==="error"?"failed":localBusy||saving||themeDirty||dirty||state==="loading"?"pending":"passed";
+  return <ThemeProvider theme={theme}><CssBaseline/><RelayGlobals prefs={prefs}/><Box className={"pd-shell"+(prefs.compact?" compact":"")} data-preset={prefs.preset}>
+    <AppBar position="static" color="transparent" elevation={0} className="pd-topbar" component="header">
+      <a className="pd-skip" href="#pd-main">Skip to content</a>
       <Toolbar className="pd-toolbar">
-        <Box className="pd-brand"><Box className="pd-logo" aria-hidden="true">P</Box><Box><Typography variant="h2">PaperDesk</Typography><Typography variant="caption" color="text.secondary">NEXT STUDIO · LOCAL PREVIEW</Typography></Box></Box>
+        <Box className="pd-brand"><Box className="pd-logo" aria-hidden="true">P</Box><Box><Typography component="div" className="pd-wordmark">PaperDesk</Typography><Typography variant="caption" className="pd-brand-tag">NEXT STUDIO · LOCAL</Typography></Box></Box>
+        <button type="button" className="pd-appearance-trigger" aria-label={"Editor color scheme: "+prefs.preset} aria-haspopup="dialog" aria-expanded={appearanceOpen} onClick={openAppearance}><i aria-hidden="true"/>{prefs.preset}</button>
         <Box className="pd-top-actions">
-          <Chip size="small" label={recoveryRequired?"Reload required":localBusy?"Local operation…":saving?"Saving…":themeDirty?"Unstaged theme":dirty?"Unsaved changes":state==="ready"?"Saved workspace":"Local workspace"} color={dirty||themeDirty?"warning":"default"} role="status"/>
-          <Button onClick={()=>setMode(m=>m==="dark"?"light":"dark")} aria-pressed={mode==="dark"}>{mode==="dark"?"Light editor":"Dark editor"}</Button>
-          <Button onClick={()=>setThemeOpen(true)} disabled={secondaryView||state!=="ready"||locked} variant="text">Themes</Button>
-          <Button onClick={()=>setWeekOpen(true)} disabled={secondaryView||state!=="ready"||locked} variant="text">Week plan</Button>
-          <Button onClick={()=>setLabOpen(true)} disabled={secondaryView||state!=="ready"||locked} variant="text">{saved?.revision===0?"Start setup":"Device lab"}</Button>
+          <RelayStatus kind={statusKind}>{workspaceStatus}</RelayStatus>
           {pwa.available&&<Button onClick={()=>void pwa.install()}>Install app</Button>}
-          {!recoveryRequired&&<Button href="/" disabled={localBusy} variant="outlined">Classic tools</Button>}
+          {!recoveryRequired&&<Button href="/" disabled={localBusy||saving||themeDirty} variant="text">Classic tools</Button>}
           <Button onClick={()=>void save()} variant="contained" disabled={!dirty||!valid||locked||themeDirty}>Save workspace</Button>
         </Box>
       </Toolbar>
     </AppBar>
+    <AppearanceDialog open={appearanceOpen} onClose={closeAppearance} prefs={prefs} save={saveAppearance}/>
+    <Box className="pd-layout">
+    <Box component="nav" className="pd-app-nav" aria-label="Application">
+      {studioDestinations.map(destination=><button type="button" key={destination.id} aria-current={view===destination.id?"page":undefined}
+        disabled={!canNavigateStudio(view,destination.id,state==="ready",locked,themeDirty)} onClick={()=>navigate(destination.id)}>
+        <span className="pd-nav-glyph" aria-hidden="true">{destination.glyph}</span>{destination.id==="device"&&saved?.revision===0?"Start setup":destination.label}</button>)}
+      <Box className="pd-nav-note"><Typography variant="caption">Local studio</Typography><Typography variant="caption">E1002 · 800×480</Typography></Box>
+    </Box>
+    <Box component="main" id="pd-main" tabIndex={-1} className="pd-main">
     {saveError&&<Alert className="pd-save-error" severity="error">{saveError}</Alert>}
-    {state==="loading"?<Box className="pd-centered"><span className="pd-spinner" aria-hidden="true"/><Typography role="status">Loading local workspace…</Typography></Box>:state==="error"||!draft||!scene||!device?
+    {view==="settings"?<AppearanceSettings prefs={prefs} save={saveAppearance} persistent={persistent}/>:state==="loading"?<Box className="pd-centered"><span className="pd-spinner" aria-hidden="true"/><Typography role="status">Loading local workspace…</Typography></Box>:state==="error"||!draft||!scene||!device?
       <Box className="pd-centered"><Alert severity="error">The local editor could not load its configuration. Check the host and your saved workspace; do not delete private files.</Alert><Button onClick={()=>reload(n=>n+1)}>Retry</Button><Button href="/">Open classic editor</Button></Box>:
       themeOpen?<ThemeStudio workspace={draft} presets={presets} device={device} activeId={activeId} disabled={locked} onWorkspace={updateWorkspace} onClose={closeSecondary} onDraftChange={setThemeDirty}/>:
       weekOpen?<WeekPlanner workspace={draft} presets={presets} activeId={activeId} officeConfigured={!!cached.content?.office?.configured} phase={solar.phase} displayMode={previewMode} onClose={closeSecondary}/>:
-      labOpen?<DeviceLab workspace={draft} scene={scene} device={device} presets={presets} phase={solar.phase} displayMode={previewMode} photoIndex={photo.index} dirty={dirty} busy={locked} runLocal={runLocal} onClose={closeSecondary} onRecoveryRequired={()=>setRecoveryRequired(true)} virtualDevice={virtualDevice.current} virtualURLs={virtualURLs.current}/>:<Box component="main" className="pd-workspace">
+      labOpen?<DeviceLab workspace={draft} scene={scene} device={device} presets={presets} phase={solar.phase} displayMode={previewMode} photoIndex={photo.index} dirty={dirty} busy={locked} runLocal={runLocal} onClose={closeSecondary} onRecoveryRequired={()=>setRecoveryRequired(true)} virtualDevice={virtualDevice.current} virtualURLs={virtualURLs.current}/>:<Box component="section" className="pd-workspace">
         <Box component="nav" className="pd-sidebar" aria-label="Scenes">
           <Stack spacing={2}>
             <Section eyebrow="Workspace" title="Scenes">
@@ -233,9 +241,9 @@ export default function App(){
             </Section>
             <Divider/>
             <Stack direction="row" sx={{gap:1}}><Button disabled={idx<=0||locked} onClick={()=>move(-1)} variant="outlined">Earlier</Button><Button disabled={idx>=draft.rotation.pageIds.length-1||locked} onClick={()=>move(1)} variant="outlined">Later</Button></Stack>
-            <SelectField label="New scene type" value={newKind} items={sceneKinds.map(kind=>({value:kind,label:friendlyKind(kind)}))} disabled={saving||draft.scenes.length>=8} onChange={v=>setNewKind(v as SceneKind)}/>
-            <Button variant="contained" disabled={saving||draft.scenes.length>=8} onClick={add}>＋ Add scene</Button>
-            <Button color="error" disabled={saving||draft.scenes.length<=1} onClick={()=>setDeleteConfirm(activeId)}>Remove selected scene</Button>
+            <SelectField label="New scene type" value={newKind} items={sceneKinds.map(kind=>({value:kind,label:friendlyKind(kind)}))} disabled={locked||draft.scenes.length>=8} onChange={v=>setNewKind(v as SceneKind)}/>
+            <Button variant="contained" disabled={locked||draft.scenes.length>=8} onClick={add}>＋ Add scene</Button>
+            <Button color="error" disabled={locked||draft.scenes.length<=1} onClick={()=>setDeleteConfirm(activeId)}>Remove selected scene</Button>
             {deleteConfirm===activeId&&<Box className="pd-inline-confirm"><Typography variant="body2">Remove “{scene.title}” from the draft? Local files remain untouched.</Typography><Stack direction="row" spacing={1}><Button onClick={()=>setDeleteConfirm("")}>Cancel</Button><Button color="error" variant="contained" disabled={locked} onClick={remove}>Confirm</Button></Stack></Box>}
             <Typography variant="caption" color="text.secondary">{draft.scenes.length} of 8 scenes · local configuration</Typography>
           </Stack>
@@ -255,7 +263,7 @@ export default function App(){
             </Section>
             <ArtFrameControls scene={scene} device={device} effective={effective} edit={edit} disabled={locked}/>
             <Divider/>
-            <Section eyebrow="Physical display · separate from editor mode" title="Workspace theme">
+            <Section eyebrow="Physical display · separate from editor appearance" title="Workspace theme">
               <SelectField label="Default display theme" value={draft.themeDefault} items={options} disabled={locked} onChange={value=>{if(!savingRef.current)setDraft(w=>w?{...w,themeDefault:value}:w);}}/>
               <FormControlLabel control={<Switch checked={scheduled} disabled={locked} onChange={e=>{if(!savingRef.current)setDraft(w=>w?toggleSchedule(w,e.target.checked):w);}}/>} label="Automatic sunset-to-sunrise theme"/>
               {scheduled&&<>
@@ -276,10 +284,11 @@ export default function App(){
               <Typography variant="caption" color="text.secondary">Missed slots coalesce; no physical feed publication or device refresh is performed.</Typography>
             </Section>}
             {dirty&&<Button variant="outlined" onClick={downloadDraft}>Download private unsaved draft</Button>}
-            <Typography variant="caption" color="text.secondary">Editor light/dark changes only this UI. The physical refresh policy and all existing data remain unchanged.</Typography>
+            <Typography variant="caption" color="text.secondary">Relay editor appearance changes only this UI. The physical refresh policy and all existing data remain unchanged.</Typography>
           </Stack>
         </Box>
       </Box>}
+    </Box></Box>
     <Box component="footer" className="pd-footer"><Typography variant="caption" color="text.secondary">Next Studio · Local-first display design</Typography><Typography variant="caption" color="text.secondary" role="status">{pwa.status} · no hardware connection</Typography></Box>
   </Box></ThemeProvider>;
 }

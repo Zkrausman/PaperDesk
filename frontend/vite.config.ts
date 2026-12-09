@@ -4,7 +4,7 @@ import {fileURLToPath,URL} from "node:url";
 import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 
-const staticFiles=["manifest.webmanifest","offline.html","offline.css","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png"];
+const staticFiles=["manifest.webmanifest","offline.html","offline.css","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","assets/font-licenses/inter.txt","assets/font-licenses/space-grotesk.txt","assets/font-licenses/jetbrains-mono.txt"];
 function staticShell():Plugin{
   return {
     name:"paperdesk-private-offline-shell",
@@ -16,7 +16,7 @@ function staticShell():Plugin{
       for(const name of assets){const item=bundle[name];hash.update(name).update(item.type==="asset"?item.source:item.code);}
       for(const name of staticFiles)hash.update(readFileSync(new URL("public/"+name,import.meta.url)));
       const version=hash.digest("hex").slice(0,24);
-      const files=[...staticFiles,...assets].map(name=>"/studio-next/"+name);
+      const files=[...new Set([...staticFiles,...assets])].map(name=>"/studio-next/"+name);
       const source=worker.replace("__PAPERDESK_VERSION__",version).replace("__PAPERDESK_ASSETS__",JSON.stringify(files));
       this.emitFile({type:"asset",fileName:"sw.js",source});
     }

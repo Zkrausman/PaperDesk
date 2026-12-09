@@ -146,7 +146,7 @@ export default function DeviceLab({workspace,scene,device,presets,phase,displayM
   const choices={model:["E1002","E1001","E1003","E1004","other"],panel:["800×480","other"],inks:["6","other"],flash:["32","16","other"],psram:["8","other"]};
   const labels={model:"Model",panel:"Resolution",inks:"Native colors",flash:"Flash MiB",psram:"PSRAM MiB"};
   function recoveryRequired(){setBlocked(true);onRecoveryRequired();}
-  return <Box component="main" className="pd-device-workspace">
+  return <Box component="section" className="pd-device-workspace">
     <Box className="pd-preview-head"><Box><Typography variant="overline" color="text.secondary">Delivery day · local setup</Typography><Typography component="h1" className="pd-editorial-title">Set up your E1002</Typography></Box><Button variant="outlined" disabled={busy||blocked} onClick={onClose}>Back to scenes</Button></Box>
     <Box className="pd-device-grid">
       <Box className="pd-step-list" role="group" aria-label="Setup steps">{setupSteps.map((name,i)=><button key={name} type="button" aria-pressed={step===i} disabled={busy||blocked} onClick={()=>setStep(i)}><span>{String(i+1).padStart(2,"0")}</span>{name}</button>)}</Box>

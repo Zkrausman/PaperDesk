@@ -50,7 +50,7 @@ func WithModernStudio(classic http.Handler, bundle fs.FS) http.Handler {
 				return
 			}
 			nonce := base64.StdEncoding.EncodeToString(raw[:])
-			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; style-src 'self' 'nonce-"+nonce+"'; script-src 'self'; worker-src 'self'; manifest-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; style-src 'self' 'nonce-"+nonce+"'; script-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
 			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			body := bytes.Replace(html, []byte(modernStylePlaceholder), []byte(nonce), 1)
@@ -69,7 +69,7 @@ func WithModernStudio(classic http.Handler, bundle fs.FS) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		if strings.HasPrefix(name, "assets/") {
+		if strings.HasPrefix(name, "assets/") && !strings.HasPrefix(name, "assets/font-licenses/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
 			w.Header().Set("Cache-Control", "no-cache")

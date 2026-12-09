@@ -4,7 +4,9 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -28,12 +30,14 @@ func TestModernEmbeddedBundle(t *testing.T) {
 	if page.Code != 200 || !strings.Contains(page.Body.String(), "Next Studio") || strings.Contains(page.Body.String(), "PAPERDESK_STYLE_NONCE") {
 		t.Fatal("production shell unavailable", page.Code)
 	}
-	if !strings.Contains(page.Header().Get("Content-Security-Policy"), "nonce-") {
+	if !strings.Contains(page.Header().Get("Content-Security-Policy"), "nonce-") || !strings.Contains(page.Header().Get("Content-Security-Policy"), "font-src 'self'") {
 		t.Fatal("missing Emotion style nonce")
 	}
 	assetPattern := regexp.MustCompile(`(?:src|href)="(/studio-next/assets/[^"]+)"`)
 	assets := assetPattern.FindAllStringSubmatch(page.Body.String(), -1)
 	foundJS, foundCSS := false, false
+	fontPattern := regexp.MustCompile(`/studio-next/assets/[A-Za-z0-9._-]+\.woff2`)
+	fontURLs := map[string]bool{}
 	for _, asset := range assets {
 		r := request(asset[1])
 		if r.Code != 200 || r.Body.Len() == 0 {
@@ -44,6 +48,9 @@ func TestModernEmbeddedBundle(t *testing.T) {
 		}
 		if strings.HasSuffix(asset[1], ".css") {
 			foundCSS = strings.Contains(r.Header().Get("Content-Type"), "text/css")
+			for _, fontURL := range fontPattern.FindAllString(r.Body.String(), -1) {
+				fontURLs[fontURL] = true
+			}
 		}
 	}
 	if !foundJS || !foundCSS {
@@ -72,6 +79,37 @@ func TestModernEmbeddedBundle(t *testing.T) {
 	for _, asset := range assets {
 		if !strings.Contains(worker.Body.String(), asset[1]) {
 			t.Fatalf("worker missing static asset %s", asset[1])
+		}
+	}
+	// The actual production CSS must reference the three approved font binaries,
+	// not remote fonts. The worker precaches these plus the matching notices.
+	fontHashes := map[string]string{
+		"inter":          "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+		"space-grotesk":  "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d",
+		"jetbrains-mono": "18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e",
+	}
+	if len(fontURLs) != len(fontHashes) {
+		t.Fatalf("expected three embedded font URLs, got %d", len(fontURLs))
+	}
+	for name, hash := range fontHashes {
+		found := false
+		for url := range fontURLs {
+			if !strings.HasPrefix(url, "/studio-next/assets/"+name+"-") {
+				continue
+			}
+			r := request(url)
+			if r.Code != 200 || r.Header().Get("Content-Type") != "font/woff2" || fmt.Sprintf("%x", sha256.Sum256(r.Body.Bytes())) != hash || !strings.Contains(worker.Body.String(), url) {
+				t.Fatalf("font delivery/hash/cache mismatch: %s", name)
+			}
+			found = true
+		}
+		if !found {
+			t.Fatalf("missing font %s", name)
+		}
+		noticeURL := "/studio-next/assets/font-licenses/" + name + ".txt"
+		n := request(noticeURL)
+		if n.Code != 200 || n.Header().Get("Content-Type") != "text/plain; charset=utf-8" || !strings.Contains(n.Body.String(), "SIL Open Font License, Version 1.1") || !strings.Contains(worker.Body.String(), noticeURL) {
+			t.Fatalf("font notice unavailable: %s", name)
 		}
 	}
 	for _, icon := range m.Icons {

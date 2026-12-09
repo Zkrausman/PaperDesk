@@ -233,6 +233,67 @@ mobile installability, restore and offline interaction); retain classic fallback
 until that gate is complete. No change to the standalone firmware milestone
 ordering or physical panel safety requirements.
 
+## Relay visual-system adoption · 2026-12-09
+
+Owner approved the local Relay brand handoff. The Next Studio editor now
+uses Carbon (standard spacing) on first use, plus Phosphor, Ember,
+Ultraviolet and Glacier. Header and Settings share one ThemePicker and
+the versioned browser-only preference record
+`paperdesk.relay.preferences.v1` (`preset, surface, accent, compact`).
+Invalid data loads Carbon; valid named presets retain the exact approved
+pair. Custom hex draft requires surface luminance < 0.075 and ≥4.5:1
+accent/surface contrast; cancel leaves the selected pair unchanged, and
+a confirmed reset restores Carbon and standard density. Storage failure
+preserves session appearance with a clear local-storage status. Existing
+classic UI preference and saved workspace files are untouched.
+
+Source: **Relay brand guidelines.md** / **Relay brand tokens.json** in
+the owner-approved 2026-12-09 handoff. Verified reference archive and
+showcase SHA-256 respectively:
+`94b0d877b703845f24f228fdd9682c3fe3344833acf441acbfa67d07860098f9`,
+`a841b593dff09bd43e211a681bb883c58195d8cdf8da2a83c91cf73c28fa2a58`.
+No new package dependency or runtime integration. The three self-hosted
+Latin variable WOFF2 files match the archive/JSON hashes (test fixtures
+in `frontend/tests/relay-appearance.test.mjs`); accompanying SIL OFL 1.1
+notices ship under `assets/font-licenses/`. Font MIME is explicit
+on Linux/Windows; generated static-only PWA cache includes font binaries
+and notices, without caching private data or live HTML. CSS uses the
+18% sRGB white-mixed divider; Material UI gets its concrete equivalent.
+Dynamic custom color variables come from nonce-bearing Emotion global
+styles and are inherited by portaled dialogs; CSP remains self-only.
+Launch shell and original product mark use Carbon and amber.
+
+The product-specific Relay shell has a 184px destination rail and
+max-width 1600 surface, 840px horizontal switch, 620px phone layout and
+two-column scene/palette chooser. At large widths the scene list, native
+canvas and contextual inspector are side by side; at intermediate widths
+the 33% chooser is beside the stacked preview/inspector. The physical
+Theme Studio, Week plan, Device lab / setup and Settings remain on the
+same app and preserve selection. Header appearance dialog pauses
+automatic preview selection while open; editor color changes neither
+stage nor save workspace data. Navigation respects unstaged display-theme,
+local-operation and recovery guards. Stable textual status pills
+distinguish pending, passed, historical and product-specific failure.
+Skip link, labeled destinations, current/pressed state and focus styles
+are maintained. Runtime contrast for all controls, real keyboard/portal
+focus, desktop and mobile screenshots/installability still require the
+separately authorized browser gate; the custom validation is specifically
+accent vs surface, not a claim of full WCAG certification.
+
+**Important:** Relay is the *editor appearance*, not the physical palette.
+Original, explicit light/dark six-ink themes and the optional sunset-to-
+sunrise schedule are unchanged; the existing 800×480 renderer, quantizer,
+gallery/art pixels and device refresh policies are untouched. No
+autonomous firmware implementation is mixed into this adoption.
+
+Local TypeScript no-emit, 31 modern tests (including actual MUI theme
+tokens, persistence/denial, custom color validation, navigation and
+physical payload separation), 54 classic tests, focused native route/
+renderer/entry-point checks passed. Hosted CI checks Vite's actual
+generated font URLs, binary hashes, MIME, OFL notices and static precache
+with the production embedded bundle. No local heavy browser, Vite bundle
+or firmware job was run.
+
 ## Autonomous E1002 · separate gated work
 
 Detailed [standalone capacity/design](../firmware/autonomous-design.md) and [two-round bug-bash matrix](bug-bash-matrix.md) are recorded separately.

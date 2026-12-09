@@ -21,14 +21,16 @@ func TestModernStudioOptionalRouteAndNonce(t *testing.T) {
 		t.Fatal("missing bundle did not return to classic", r.Code)
 	}
 	assets := fstest.MapFS{
-		"manifest.webmanifest": {Data: []byte(`{"scope":"/studio-next/"}`)},
-		"sw.js":                {Data: []byte("const staticShell = true;")},
-		"offline.html":         {Data: []byte("<html>Offline</html>")},
-		"icons/icon-192.png":   {Data: []byte("fixture")},
-		"icons/private.png":    {Data: []byte("not allowed")},
-		"index.html":           {Data: []byte(`<meta name="paperdesk-style-nonce" content="PAPERDESK_STYLE_NONCE"><script type="module" src="/studio-next/assets/index.js"></script>`)},
-		"assets/index.js":      {Data: []byte("export const demo = true;")},
-		"private.txt":          {Data: []byte("not an asset")},
+		"manifest.webmanifest":           {Data: []byte(`{"scope":"/studio-next/"}`)},
+		"sw.js":                          {Data: []byte("const staticShell = true;")},
+		"offline.html":                   {Data: []byte("<html>Offline</html>")},
+		"icons/icon-192.png":             {Data: []byte("fixture")},
+		"icons/private.png":              {Data: []byte("not allowed")},
+		"index.html":                     {Data: []byte(`<meta name="paperdesk-style-nonce" content="PAPERDESK_STYLE_NONCE"><script type="module" src="/studio-next/assets/index.js"></script>`)},
+		"assets/index.js":                {Data: []byte("export const demo = true;")},
+		"assets/inter-fixture.woff2":     {Data: []byte("wOF2 fixture")},
+		"assets/font-licenses/inter.txt": {Data: []byte("SIL Open Font License")},
+		"private.txt":                    {Data: []byte("not an asset")},
 	}
 	modern := WithModernStudio(classic, assets)
 	noncePattern := regexp.MustCompile(`nonce-([A-Za-z0-9+/=]+)`)
@@ -37,7 +39,7 @@ func TestModernStudioOptionalRouteAndNonce(t *testing.T) {
 		r := request(modern, "GET", "/studio-next/")
 		csp := r.Header().Get("Content-Security-Policy")
 		matched := noncePattern.FindStringSubmatch(csp)
-		if r.Code != 200 || len(matched) != 2 || !strings.Contains(r.Body.String(), matched[1]) || strings.Contains(r.Body.String(), modernStylePlaceholder) || strings.Contains(csp, "unsafe-inline") || r.Header().Get("Cache-Control") != "no-store" {
+		if r.Code != 200 || len(matched) != 2 || !strings.Contains(r.Body.String(), matched[1]) || strings.Contains(r.Body.String(), modernStylePlaceholder) || strings.Contains(csp, "unsafe-inline") || !strings.Contains(csp, "font-src 'self'") || r.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("bad modern shell: %d %s", r.Code, csp)
 		}
 		if i == 0 {
@@ -58,6 +60,17 @@ func TestModernStudioOptionalRouteAndNonce(t *testing.T) {
 		r := request(modern, "GET", tc.url)
 		if r.Code != 200 || r.Header().Get("Content-Type") != tc.media || r.Header().Get("Cache-Control") != "no-cache" {
 			t.Fatalf("PWA asset %s: %d %s", tc.url, r.Code, r.Header().Get("Content-Type"))
+		}
+	}
+	for _, tc := range []struct{ url, media, cache string }{
+		{"/studio-next/assets/inter-fixture.woff2", "font/woff2", "public, max-age=31536000, immutable"},
+		{"/studio-next/assets/font-licenses/inter.txt", "text/plain; charset=utf-8", "no-cache"},
+	} {
+		for _, method := range []string{"GET", "HEAD"} {
+			r := request(modern, method, tc.url)
+			if r.Code != 200 || r.Header().Get("Content-Type") != tc.media || r.Header().Get("Cache-Control") != tc.cache || r.Header().Get("X-Content-Type-Options") != "nosniff" {
+				t.Fatalf("local font/notice %s %s: %d %s", method, tc.url, r.Code, r.Header().Get("Content-Type"))
+			}
 		}
 	}
 	if r := request(modern, "GET", "/studio-next/icons/private.png"); r.Code != 404 {

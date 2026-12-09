@@ -89,6 +89,10 @@ func embeddedAssetMIME(name string) string {
 		return "application/manifest+json; charset=utf-8"
 	case ".png":
 		return "image/png"
+	case ".woff2":
+		return "font/woff2"
+	case ".txt":
+		return "text/plain; charset=utf-8"
 	default:
 		return ""
 	}

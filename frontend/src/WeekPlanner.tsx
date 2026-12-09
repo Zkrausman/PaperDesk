@@ -37,7 +37,7 @@ export default function WeekPlanner({workspace,presets,activeId,officeConfigured
   }
   const sceneTitle=(id:string|undefined)=>workspace.scenes.find(s=>s.id===id)?.title||"No sample";
   useEffect(()=>{void build();},[]);
-  return <Box component="main" className="pd-week-workspace">
+  return <Box component="section" className="pd-week-workspace">
     <Box className="pd-preview-head"><Box><Typography variant="overline" color="text.secondary">Schedule · representative visuals</Typography><Typography component="h1" className="pd-editorial-title">Week plan</Typography></Box><Button variant="outlined" onClick={onClose}>Back to scenes</Button></Box>
     <Box className="pd-week-controls">
       <DateField label="Week starting" value={start} onChange={value=>{changed();setStart(value);}}/>

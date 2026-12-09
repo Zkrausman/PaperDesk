@@ -74,12 +74,12 @@ export default function ThemeStudio({workspace,presets,device,activeId,disabled,
   }
   function close(){if(changed){setPendingClose(true);setPendingChoice(null);}else onClose();}
   const inkClass=(ink:string)=>device.palette.findIndex(i=>i.hex.toUpperCase()===ink.toUpperCase());
-  return <Box component="main" className="pd-theme-workspace">
+  return <Box component="section" className="pd-theme-workspace">
     <Box className="pd-theme-library">
       <Typography variant="overline" color="text.secondary">Physical display palette</Typography>
       <Typography component="h1" className="pd-editorial-title">Theme Studio</Typography>
       <Typography color="text.secondary" variant="body2">Six pigments. Endless combinations. Select a palette or compose one of your own.</Typography>
-      <Stack spacing={1} sx={{mt:2}}>
+      <Stack className="pd-theme-choices" spacing={1} sx={{mt:2}}>
         {themes.map(t=><Button key={t.id} className="pd-theme-choice" variant={t.id===draft.id?"contained":"text"} aria-pressed={t.id===draft.id} disabled={disabled||importing} onClick={()=>select(t)}>
           <span className="pd-theme-mini">{(roles as Role[]).map(r=><span key={r} className={`pd-ink ink-${inkClass(t[r])}`}/>)}</span><span>{t.name}</span>
         </Button>)}
