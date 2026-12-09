@@ -83,6 +83,7 @@ def bundled_docs(goroot, modern=False):
         "README.md": (ROOT / "README.md").read_bytes(),
         "firmware/README.md": (ROOT / "firmware/README.md").read_bytes(),
         "firmware/autonomous-design.md": (ROOT / "firmware/autonomous-design.md").read_bytes(),
+        "firmware/verification.md": (ROOT / "firmware/verification.md").read_bytes(),
     }
     # Distribution-packaged Go may place the complete license notices under
     # /usr/share/doc instead of the GOROOT root. Do not download or omit them.
@@ -100,7 +101,8 @@ def bundled_docs(goroot, modern=False):
     for name in MUSEUM_RECORDS:
         docs["DATA-LICENSES/museum/" + name] = (ROOT / "internal/paperdesk/museum_assets" / name).read_bytes()
     if modern:
-        docs["NEXT-STUDIO.md"] = (ROOT / "docs/modern-ui-migration.md").read_bytes()
+        docs["docs/modern-ui-migration.md"] = (ROOT / "docs/modern-ui-migration.md").read_bytes()
+        docs["docs/bug-bash-matrix.md"] = (ROOT / "docs/bug-bash-matrix.md").read_bytes()
         frontend = ROOT / "frontend"
         lock = (frontend / "package-lock.json").read_bytes()
         docs["DATA-LICENSES/frontend/package-lock.json"] = lock
