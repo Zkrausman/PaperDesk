@@ -1,8 +1,8 @@
 # E1002 standalone configure-and-send · feasibility design
 
-**2026-12-09 · host v1 and earlier target integration compiled off-device;
-local authenticated provisioning source and portable tests now implemented.
-The new target compile and physical hardware acceptance remain pending.** Owner
+**2026-12-09 · host v1 and local authenticated provisioning implemented,
+portable-tested and target-compiled off-device. Physical hardware
+acceptance remains pending.** Owner
 requires an E1002 to continue routine operation after the PaperDesk host stops,
 including reboot. Following the lightweight bug-bash rounds, the owner
 authorized this bounded offline slice while heavier acceptance remains gated.
@@ -621,3 +621,19 @@ LittleFS capacity and fault/power-loss recovery while panel idle.
 Validate receipt loss/inspect against both real durable slots.
 Then verify autonomous cycles with host disconnected; dynamic
 provider and civil-time validity scheduling remain separate.
+
+### Authenticated provisioner target compile follow-up · 2026-12-09
+
+The owner granted the queued exclusive target compile slot. Both
+default-disabled and synthetic standalone+USB-enabled builds at
+`e5810112269558b4ecf0310b30a8f7c1c38b9114` compiled successfully.
+Actual enabled BIN 1,080,224 B, static RAM report 62,976 B;
+the previously unlinked journal activation and new USB protocol,
+physical-button, PSRAM and entropy paths are now linked. Confirmed
+default-disabled ELF excludes provisioner serve. Read-only image and
+partition checks passed; earlier binaries remain unchanged.
+[Evidenced target proof and limits](verification.md#authenticated-local-usb-target-compile--2026-12-09).
+No actual key, RTC provisioning, USB connection, flash, physical
+behavior or new release; the fixture key is public test-only.
+Do not enable it on hardware before the explicit physical
+acceptance gate. Heavy slot released; no additional heavy jobs.

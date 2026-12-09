@@ -175,9 +175,9 @@ previously generated ZIPs are not modified by icon generation.
 
 ### Future standalone local provisioning CLI
 
-The later source-only `cmd/standalone-provision` implements an
+The later `cmd/standalone-provision` implements an
 explicitly approved, mutually authenticated local serial session
-and status inspection. See [firmware setup](../firmware/README.md#future-local-usb-configure-and-send-source-only-candidate).
+and status inspection. See [firmware setup](../firmware/README.md#future-local-usb-configure-and-send-compiled-physical-acceptance-pending).
 The current verified portable release is unchanged and does not
-contain this new CLI; a future package build and target/hardware
-acceptance are required before connecting an E1002.
+contain this new CLI; its target compile passed, but a future package
+build and physical acceptance are required before connecting an E1002.

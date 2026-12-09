@@ -5,9 +5,10 @@ The later opt-in standalone source is **host-tested and target-compiled**
 (including a reproducible synthetic standalone/RTC-enabled build);
 see [verification](verification.md#standalone-target-compile-and-reproducibility--2026-12-09)
 and [autonomous design](autonomous-design.md) for the bounded package,
-journal, read-only RTC adapter and new source-only local authenticated provisioner.
-The later provisioner has portable tests but is not part of the earlier
-compiled binary; see the target verification gate in the design.
+journal, read-only RTC adapter and new local authenticated provisioner.
+The later provisioner has portable tests and a separate pinned target
+compile proof; it is not part of the earlier accepted binary.
+See [the compile receipt](verification.md#authenticated-local-usb-target-compile--2026-12-09).
 Keep both experimental private flags false. No device was connected,
 flashed, or measured. The browser preview remains local; the separate device
 feed exposes only validated frames.
@@ -218,10 +219,10 @@ The [standalone feasibility, wire format, storage budget and offline CLI](autono
 
 Vendor guidance checked 2026-12-09; all physical checks above remain pending.
 
-## Future local USB configure-and-send (source-only candidate)
+## Future local USB configure-and-send (compiled, physical acceptance pending)
 
 **Do not enable or use on hardware yet**: the new local provisioner
-needs its own pinned target compile and physical acceptance. Existing
+passed its pinned target compile; physical acceptance remains. Existing
 default feed setup and previously compiled binary remain valid for
 their tested sources. The provisioner has no network endpoint, USB
 auto-discovery, calendar/account sync or remote administration.

@@ -289,3 +289,57 @@ durability are still unverified. No target compile, physical device
 access, actual credentials, local heavy job, package build, deployment,
 or owner configuration change in this increment. See
 [protocol and remaining gates](autonomous-design.md#local-authenticated-usb-provisioning-slice--2026-12-09).
+
+## Authenticated local USB target compile · 2026-12-09
+
+Exclusive slot granted for **pinned target compile only**. Exact source
+`e5810112269558b4ecf0310b30a8f7c1c38b9114` (focused
+[Linux/Windows CI](https://github.com/Zkrausman/PaperDesk/actions/runs/48423908007)
+already passed). Fourteen exact tracked sketch/source/example files
+staged into an isolated ignored directory. Default-disabled and
+standalone+USB-enabled variants compiled with Arduino CLI 1.6.0,
+Arduino ESP32 3.3.10, ESP-IDF 5.5.4, Xtensa esp-x32@2601, pinned
+Seeed_GxEPD2/Adafruit commits, existing 32M/QIO/OPI/LittleFS FQBN,
+`--jobs 2 --clean`, disk-backed temporary/build storage. The enabled
+variant toggled only standalone and USB provisioning flags in the
+staged example and used the public synthetic test-only key; RTC
+trust remained false. No actual key, credentials or owner's
+private configuration read/copied/changed. **Not a deployment binary.**
+
+| Variant | Compiler program bytes / 4,718,592 | BIN bytes | Static RAM bytes / 327,680 |
+|---|---:|---:|---:|
+| Provisioning enabled (synthetic fixture) | 1,079,979 (22%) | 1,080,224 | 62,976 (19%) |
+| Default-disabled feed | 1,062,475 (22%) | 1,062,720 | 62,968 (19%) |
+
+| Artifact | SHA-256 |
+|---|---|
+| Provision-enabled app | `d59545e8fe7c911b60bf5f3f52b4be42834bbe70ea9159ea447c04f3e96a0ae7` |
+| Provision-enabled 32 MiB merged | `4de014342ffa669dda7b15c19d0a5cf738cea9cec34871362a96f16a40c980bd` |
+| Default app | `1b45b46dde4f8f4a178238371cf5b4ed37825078087ebbb0e29db2e37815ae10` |
+| Default 32 MiB merged | `8d29f9af8e5e4c58219de75fac8ba0c7dbb28b5faee3678fb7319a2d06046cac` |
+
+Both ESP32-S3 app image checksums and validation hashes passed
+esptool 5.3.0 inspection. Decoded partition table MD5 and six
+entries match the pinned CSV; no overlaps, 32 MiB mapped image,
+23,986,176 B gross LittleFS region, initially erased in both
+merged artifacts. Enabled binary leaves 3,638,368 B app-slot
+headroom. ELF confirms actual linkage of `runUSB`, `ownerHeldMiddle`,
+`serve`, UART read/write, entropy, PSRAM stage, `Journal::activate`
+and `activateEnvelope` and bootloader entropy enable/disable.
+Default-disabled ELF excludes the provisioner `serve` symbol.
+This is compile/link proof, not proof of usable runtime PSRAM,
+mounted free-space, actual button, CH340K, timings, entropy,
+authentication or durability on the physical board.
+
+Proof-only artifacts, input hashes, symbols, image-info and compile
+logs: ignored `.paperdesk/provision-target.khSf4C/`,
+`verification-receipt.json`, `partition-and-artifact-receipt.json`.
+Earlier standalone and accepted feed binary hashes were rechecked
+unchanged. No repeat build or additional heavy suites in this
+compile-only slot; prior portable/hosted test evidence is unchanged.
+No physical device connected, no serial access, no flash,
+no release packaging or deployment. Jobs serially guarded:
+minimum sampled available RAM 7.87 GiB (enabled) / 8.05 GiB
+(default), memory PSI avg10 some/full 0.00/0.00 throughout.
+**Exclusive heavy slot released.** Remaining gate is owner-approved
+physical acceptance of USB provisioning and standalone operation.
