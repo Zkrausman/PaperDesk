@@ -36,8 +36,33 @@ type event struct {
 type CalendarSnapshot struct {
 	Zone       string    `json:"zone"`
 	ImportedAt time.Time `json:"importedAt"`
-	ICS        string    `json:"ics"`
+	ICS        string    `json:"ics,omitempty"`
+	ICSBytes   []byte    `json:"icsBytes,omitempty"`
 }
+
+// JSON strings cannot represent a byte sequence with a UTF-8 fold crossing
+// a physical line. Preserve those uncommon originals as base64 (the standard
+// encoding/json representation of []byte); ordinary caches retain their
+// existing human-readable ICS field and schema.
+func newCalendarSnapshot(zone string, now time.Time, data []byte) CalendarSnapshot {
+	snap := CalendarSnapshot{Zone: zone, ImportedAt: now.UTC()}
+	if utf8.Valid(data) {
+		snap.ICS = string(data)
+	} else {
+		snap.ICSBytes = append([]byte(nil), data...)
+	}
+	return snap
+}
+func (s CalendarSnapshot) rawICS() ([]byte, error) {
+	if s.ICSBytes != nil {
+		if s.ICS != "" || len(s.ICSBytes) == 0 {
+			return nil, errors.New("invalid calendar snapshot representation")
+		}
+		return s.ICSBytes, nil
+	}
+	return []byte(s.ICS), nil
+}
+
 type CalendarStatus struct {
 	Available              bool       `json:"available"`
 	Zone                   string     `json:"zone,omitempty"`
@@ -92,7 +117,7 @@ func (s *CalendarStore) Import(data []byte, zone string, now time.Time) (Calenda
 	if err != nil {
 		return CalendarStatus{}, err
 	}
-	snap := CalendarSnapshot{zone, now.UTC(), string(data)}
+	snap := newCalendarSnapshot(zone, now, data)
 	encoded, err := json.Marshal(snap)
 	if err != nil {
 		return CalendarStatus{}, err
@@ -117,7 +142,11 @@ func (s *CalendarStore) readLocked() (CalendarSnapshot, []event, error) {
 	if snap.ImportedAt.IsZero() {
 		return snap, nil, errors.New("snapshot missing import time")
 	}
-	events, err := ParseICS([]byte(snap.ICS), snap.Zone)
+	raw, e := snap.rawICS()
+	if e != nil {
+		return snap, nil, e
+	}
+	events, err := ParseICS(raw, snap.Zone)
 	return snap, events, err
 }
 func (s *CalendarStore) Status(now time.Time) (CalendarStatus, error) {
@@ -163,11 +192,11 @@ func (s *CalendarStore) Agenda(date string, now time.Time) (AgendaView, error) {
 	if date == "" {
 		date = now.In(loc).Format("2006-01-02")
 	}
-	day, err := time.ParseInLocation("2006-01-02", date, loc)
-	if err != nil || day.Year() < 1970 || day.Year() > 2100 {
+	civilDate, err := time.Parse("2006-01-02", date)
+	if err != nil || civilDate.Year() < 1970 || civilDate.Year() > 2100 {
 		return AgendaView{}, errors.New("agenda date must be YYYY-MM-DD in 1970–2100")
 	}
-	items, err := agendaItems(events, day)
+	items, err := agendaItemsForDate(events, civilDate, loc)
 	if err != nil {
 		return AgendaView{}, err
 	}
@@ -222,7 +251,7 @@ func parseProperty(line string) (property, error) {
 	return p, nil
 }
 func unfoldICS(data []byte) ([]string, error) {
-	if len(data) == 0 || len(data) > MaxICSBytes || !utf8.Valid(data) {
+	if len(data) == 0 || len(data) > MaxICSBytes {
 		return nil, errors.New("ICS must be UTF-8 and at most 1 MiB")
 	}
 	raw := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
@@ -243,9 +272,27 @@ func unfoldICS(data []byte) ([]string, error) {
 			return nil, errors.New("ICS property exceeds 8 KiB")
 		}
 	}
+	// Folding can split a multi-byte UTF-8 sequence. Validate the restored
+	// property rather than each physical line or the original byte stream.
+	for _, line := range lines {
+		if !utf8.ValidString(line) {
+			return nil, errors.New("ICS must be UTF-8 after unfolding")
+		}
+	}
 	return lines, nil
 }
 func ParseICS(data []byte, zone string) ([]event, error) { return parseICS(data, zone, false) }
+func validComponentToken(p property) bool {
+	if len(p.params) != 0 || p.value == "" {
+		return false
+	}
+	for _, r := range p.value {
+		if !(r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-') {
+			return false
+		}
+	}
+	return true
+}
 func parseICS(data []byte, zone string, strictSnapshot bool) ([]event, error) {
 	loc, err := calendarZone(zone)
 	if err != nil {
@@ -271,6 +318,9 @@ func parseICS(data []byte, zone string, strictSnapshot bool) ([]event, error) {
 		}
 		switch p.name {
 		case "BEGIN":
+			if !validComponentToken(p) {
+				return nil, errors.New("invalid ICS component name or parameters")
+			}
 			component := strings.ToUpper(p.value)
 			if strictSnapshot && component == "VCALENDAR" {
 				return nil, errors.New("nested calendar is not supported")
@@ -286,6 +336,9 @@ func parseICS(data []byte, zone string, strictSnapshot bool) ([]event, error) {
 			}
 			stack = append(stack, component)
 		case "END":
+			if !validComponentToken(p) {
+				return nil, errors.New("invalid ICS component name or parameters")
+			}
 			if len(stack) == 0 || stack[len(stack)-1] != strings.ToUpper(p.value) {
 				return nil, errors.New("mismatched ICS component")
 			}
@@ -377,12 +430,53 @@ func parseDate(p property, defaultLoc *time.Location) (time.Time, bool, error) {
 			return time.Time{}, false, e
 		}
 	}
-	t, e := time.ParseInLocation("20060102T150405", v, loc)
-	if e != nil || t.Year() < 1970 || t.Year() > 2100 || t.Format("20060102T150405") != v {
-		return time.Time{}, false, errors.New("invalid, nonexistent DST, or out-of-range time")
+	nominal, e := time.Parse("20060102T150405", v)
+	if e != nil || nominal.Year() < 1970 || nominal.Year() > 2100 || nominal.Format("20060102T150405") != v {
+		return time.Time{}, false, errors.New("invalid or out-of-range time")
+	}
+	t, ok := calendarWallTime(nominal, loc)
+	if !ok {
+		return time.Time{}, false, errors.New("invalid or nonexistent DST time")
 	}
 	return t, false, nil
 }
+
+// calendarWallTime interprets UTC-shaped civil fields in an explicit zone.
+// Gaps do not exist. For a fold, examine the neighboring zone offsets and
+// choose the earliest instant representing the same complete wall time.
+func calendarWallTime(nominal time.Time, loc *time.Location) (time.Time, bool) {
+	nominal = nominal.UTC()
+	y, m, d := nominal.Date()
+	h, min, sec := nominal.Clock()
+	guess := time.Date(y, m, d, h, min, sec, 0, loc)
+	sameWall := func(t time.Time) bool {
+		at := t.In(loc)
+		ay, am, ad := at.Date()
+		ah, amin, as := at.Clock()
+		return ay == y && am == m && ad == d && ah == h && amin == min && as == sec
+	}
+	if !sameWall(guess) {
+		return time.Time{}, false
+	}
+	best := guess
+	start, end := guess.ZoneBounds()
+	for _, boundary := range []time.Time{start, end} {
+		if boundary.IsZero() {
+			continue
+		}
+		adjacent := boundary
+		if boundary.Equal(start) {
+			adjacent = boundary.Add(-time.Second)
+		}
+		_, offset := adjacent.In(loc).Zone()
+		candidate := nominal.Add(-time.Duration(offset) * time.Second).In(loc)
+		if sameWall(candidate) && candidate.Before(best) {
+			best = candidate
+		}
+	}
+	return best, true
+}
+
 func parseEvent(props []property, loc *time.Location) (event, bool, error) {
 	m := map[string]property{}
 	var exclusions []property
@@ -536,14 +630,28 @@ func civil(t time.Time) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 func agendaItems(events []event, day time.Time) ([]AgendaItem, error) {
+	return agendaItemsForDate(events, civil(day), day.Location())
+}
+func agendaItemsForDate(events []event, date time.Time, loc *time.Location) ([]AgendaItem, error) {
 	out := []AgendaItem{}
-	endDay := day.AddDate(0, 0, 1)
+	date = civil(date)
+	nextDate := date.AddDate(0, 0, 1)
+	noon := func(d time.Time) time.Time { return time.Date(d.Year(), d.Month(), d.Day(), 12, 0, 0, 0, loc) }
+	day := civilBoundary(noon(date), date.Format("2006-01-02"))
+	endDay := civilBoundary(noon(nextDate), nextDate.Format("2006-01-02"))
+	if day.In(loc).Format("2006-01-02") != date.Format("2006-01-02") || !endDay.After(day) {
+		return nil, errors.New("agenda civil date is unavailable in selected timezone")
+	}
 	steps := 0
 	for _, ev := range events {
-		limit := endDay.In(ev.start.Location()).AddDate(0, 0, 1)
+		// Expand over civil dates in the original event zone, not by AddDate
+		// normalization of a zoned timestamp: a whole skipped date must vanish.
+		limitDate := civil(endDay.In(ev.start.Location())).AddDate(0, 0, 1)
 		if ev.allDay {
-			limit = civil(day).AddDate(0, 0, 1)
+			limitDate = nextDate
 		}
+		firstDate := civil(ev.start)
+
 		size := ev.end.Sub(ev.start)
 		excludedTimes := make(map[int64]bool, len(ev.excluded))
 		for _, x := range ev.excluded {
@@ -558,9 +666,18 @@ func agendaItems(events []event, day time.Time) ([]AgendaItem, error) {
 			if steps > 250000 {
 				return nil, errors.New("calendar recurrence expansion exceeds 250,000 steps; reduce old recurring series")
 			}
-			start := ev.start.AddDate(0, 0, offset)
-			if start.After(limit) {
+			candidateDate := firstDate.AddDate(0, 0, offset)
+			if candidateDate.After(limitDate) {
 				break
+			}
+			start := candidateDate
+			if !ev.allDay {
+				nominal := candidateDate.Add(time.Duration(ev.start.Hour())*time.Hour + time.Duration(ev.start.Minute())*time.Minute + time.Duration(ev.start.Second())*time.Second)
+				var exists bool
+				start, exists = calendarWallTime(nominal, ev.start.Location())
+				if !exists {
+					continue
+				}
 			}
 			if r := ev.rule; r != nil {
 				if r.freq == "DAILY" && offset%r.interval != 0 {
@@ -578,9 +695,7 @@ func agendaItems(events []event, day time.Time) ([]AgendaItem, error) {
 						}
 					}
 				}
-				if !ev.allDay && (start.Hour() != ev.start.Hour() || start.Minute() != ev.start.Minute()) {
-					continue
-				}
+
 				if r.until != nil && start.After(*r.until) {
 					break
 				}
@@ -597,7 +712,7 @@ func agendaItems(events []event, day time.Time) ([]AgendaItem, error) {
 				finish = ev.duration.end(start)
 			}
 			if ev.allDay {
-				d0, d1 := civil(day), civil(endDay)
+				d0, d1 := date, nextDate
 				if start.Before(d1) && finish.After(d0) {
 					out = append(out, AgendaItem{ev.title, start, finish, true})
 				}

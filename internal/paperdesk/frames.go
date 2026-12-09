@@ -39,13 +39,15 @@ func PackFramePNG(data []byte) ([]byte, error) {
 		return nil, e
 	}
 	out := newFrame()
-	table := make(map[color.NRGBA]uint8, len(photoPalette))
+	table := make(map[color.RGBA64]uint8, len(photoPalette))
 	for i, c := range photoPalette {
-		table[color.NRGBAModel.Convert(c).(color.NRGBA)] = uint8(i)
+		table[color.RGBA64Model.Convert(c).(color.RGBA64)] = uint8(i)
 	}
 	for y := 0; y < CanvasHeight; y++ {
 		for x := 0; x < CanvasWidth; x++ {
-			c := color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA)
+			// RGBA64 conversion preserves full channel and alpha precision;
+			// reducing to 8-bit here would silently accept near-ink pixels.
+			c := color.RGBA64Model.Convert(img.At(x, y)).(color.RGBA64)
 			idx, ok := table[c]
 			if !ok {
 				return nil, fmt.Errorf("non-palette or transparent pixel at (%d,%d)", x, y)

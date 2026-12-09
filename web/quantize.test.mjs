@@ -28,3 +28,16 @@ test("rejects a palette that could produce non-device colors", () => {
   const source = new Uint8ClampedArray(WIDTH * HEIGHT * 4);
   assert.throws(() => quantizeRGBA(source, WIDTH, HEIGHT, PALETTE.slice(0, 5)), /exactly six/);
 });
+
+test("rejects altered, duplicate, nonfinite and out-of-range device RGB entries",()=>{
+ const source=new Uint8ClampedArray(WIDTH*HEIGHT*4);
+ for(const rgb of [[1,2,3],[NaN,32,30],[256,32,30],[32.5,32,30],PALETTE[1].rgb]){
+  const palette=PALETTE.map(ink=>({...ink,rgb:[...ink.rgb]}));palette[0].rgb=[...rgb];
+  assert.throws(()=>quantizeRGBA(source,WIDTH,HEIGHT,palette),/six.*ink/i);
+ }
+ for(const malformed of [Array(6), [null,...PALETTE.slice(1)], [{rgb:Array(3)},...PALETTE.slice(1)]]){
+  assert.throws(()=>quantizeRGBA(source,WIDTH,HEIGHT,malformed),/six.*ink/i);
+ }
+ const swapped=PALETTE.map(ink=>({...ink,rgb:[...ink.rgb]}));[swapped[0],swapped[1]]=[swapped[1],swapped[0]];
+ assert.throws(()=>quantizeRGBA(source,WIDTH,HEIGHT,swapped),/six.*ink/i);
+});

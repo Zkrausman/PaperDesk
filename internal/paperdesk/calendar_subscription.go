@@ -1,6 +1,7 @@
 package paperdesk
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -149,7 +150,11 @@ func (sub *localCalendarSubscription) loadSaved() {
 	if json.Unmarshal(data, &saved) != nil || saved.SourceKey != sub.sourceKey || saved.Zone != sub.zone || saved.ImportedAt.IsZero() || saved.Revision == 0 {
 		return
 	}
-	events, e := parseICS([]byte(saved.ICS), saved.Zone, true)
+	raw, e := saved.rawICS()
+	if e != nil {
+		return
+	}
+	events, e := parseICS(raw, saved.Zone, true)
 	if e != nil {
 		return
 	}
@@ -167,7 +172,11 @@ func (sub *localCalendarSubscription) refresh(now time.Time) {
 		sub.problem = sourceProblem(e)
 		return
 	}
-	if sub.snapshot != nil && string(data) == sub.snapshot.ICS {
+	var previous []byte
+	if sub.snapshot != nil {
+		previous, _ = sub.snapshot.rawICS()
+	}
+	if previous != nil && bytes.Equal(data, previous) {
 		// Successful verification of unchanged bytes renews freshness in memory,
 		// without rewriting the snapshot or changing its content revision.
 		sub.lastSuccess = now.UTC()
@@ -184,7 +193,7 @@ func (sub *localCalendarSubscription) refresh(now time.Time) {
 		sub.problem = "snapshot-save-failed"
 		return
 	}
-	snap := CalendarSnapshot{Zone: sub.zone, ImportedAt: now.UTC(), ICS: string(data)}
+	snap := newCalendarSnapshot(sub.zone, now, data)
 	saved := subscriptionDisk{SourceKey: sub.sourceKey, Revision: sub.revision + 1, CalendarSnapshot: snap}
 	encoded, e := json.Marshal(saved)
 	if e != nil || atomicData(sub.diskPath, encoded) != nil {
