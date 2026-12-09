@@ -13,6 +13,10 @@
 #include <algorithm>
 #include <cstring>
 #include <new>
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #if __has_include("../private_config.h")
 #include "../private_config.h"
@@ -36,20 +40,53 @@ bool validToken(const char* token){const auto n=std::strlen(token);if(n<32||n>12
 class LittleFSSlots final : public SlotStorage {
 public:
     bool begin(){mounted_=LittleFS.begin(PAPERDESK_FORMAT_CACHE_IF_UNMOUNTABLE,"/littlefs",4,"spiffs");return mounted_;}
-    bool read(int slot,std::uint8_t* header,std::uint8_t* frame) override {
-        if(!mounted_||slot<0||slot>1)return false;
-        File file=LittleFS.open(path(slot),FILE_READ);if(!file||file.size()!=kCacheHeaderSize+kFrameSize)return false;
-        const bool ok=file.read(header,kCacheHeaderSize)==kCacheHeaderSize&&file.read(frame,kFrameSize)==kFrameSize;
-        file.close();return ok;
+    SlotRead read(int slot,std::uint8_t* header,std::uint8_t* frame) override {
+        if(!mounted_||slot<0||slot>1)return SlotRead::indeterminate;
+        const int fd=::open(path(slot),O_RDONLY);
+        if(fd<0)return errno==ENOENT?SlotRead::invalid:SlotRead::indeterminate;
+        struct stat info{};
+        SlotRead result=SlotRead::indeterminate;
+        if(::fstat(fd,&info)==0){
+            if(!S_ISREG(info.st_mode)||info.st_size!=static_cast<off_t>(kCacheHeaderSize+kFrameSize)){
+                result=SlotRead::invalid;
+            } else if(readAll(fd,header,kCacheHeaderSize)&&readAll(fd,frame,kFrameSize)){
+                result=SlotRead::record;
+            }
+        }
+        if(::close(fd)!=0)return SlotRead::indeterminate;
+        return result;
     }
     bool write(int slot,const std::uint8_t* header,const std::uint8_t* frame) override {
         if(!mounted_||slot<0||slot>1)return false;
-        File file=LittleFS.open(path(slot),FILE_WRITE);if(!file)return false;
-        const bool ok=file.write(header,kCacheHeaderSize)==kCacheHeaderSize&&file.write(frame,kFrameSize)==kFrameSize;
-        file.flush();file.close();return ok; // the journal independently reads back and validates
+        const int fd=::open(path(slot),O_WRONLY|O_CREAT|O_TRUNC,0600);
+        if(fd<0)return false;
+        // Use VFS directly: Arduino File::flush()/close() discard the sync
+        // and close return codes. Never report a verified durable write
+        // after a short write, failed sync or failed close.
+        const bool ok=writeAll(fd,header,kCacheHeaderSize)&&writeAll(fd,frame,kFrameSize)&&::fsync(fd)==0;
+        const bool closed=::close(fd)==0;
+        return ok&&closed;
     }
 private:
-    static const char* path(int slot){return slot==0?"/paperdesk-a.pdc":"/paperdesk-b.pdc";}
+    static const char* path(int slot){return slot==0?"/littlefs/paperdesk-a.pdc":"/littlefs/paperdesk-b.pdc";}
+    static bool readAll(int fd,std::uint8_t* data,std::size_t size){
+        while(size){
+            const auto n=::read(fd,data,size);
+            if(n<0&&errno==EINTR)continue;
+            if(n<=0)return false;
+            data+=n;size-=static_cast<std::size_t>(n);
+        }
+        return true;
+    }
+    static bool writeAll(int fd,const std::uint8_t* data,std::size_t size){
+        while(size){
+            const auto n=::write(fd,data,size);
+            if(n<0&&errno==EINTR)continue;
+            if(n<=0)return false;
+            data+=n;size-=static_cast<std::size_t>(n);
+        }
+        return true;
+    }
     bool mounted_=false;
 };
 

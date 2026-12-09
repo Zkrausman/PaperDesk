@@ -84,3 +84,24 @@ Desktop/mobile browser interaction, browser PNG download and browser event integ
 ## Brand-free panel chart update (later host-only change)
 
 The earlier M5 verification above is historical evidence for the exact original chart/binary. The current `samples/m4/panel-check.png` was regenerated without the product name or diagnostic dimension/palette count text, with all orientation markers and individual color cells retained. The current native PNG SHA-256 is `6cfc42745e316991965070b5262ed6e5b09214d2c7101eefe4bd825ec0ce4ae3`; a fresh local `pack-frame` invocation produced the exact 192,020-byte PDK1 SHA-256 `ed7195b80cac8e73e3439ddec64c222eb6db975109c6203f13d0d09fd101ce66`. No firmware source or artifact was changed, no heavy firmware test was rerun, and this new chart has not been physically displayed.
+
+
+## Focused journal recovery follow-up (2026-12-08)
+
+The portable core was compiled once per focused regression iteration using local
+`g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O0` against the existing four
+PDK1 fixtures, with the executable in a temporary directory. The original
+implementation failed the new indeterminate-active-slot test (lost the only
+record after a torn retry) and the offline retry deadline test. The first
+recovery candidate also failed the reboot test after requesting the older
+frame in the presence of a readable, failed-sync newer candidate. These cases
+were corrected before final testing. The host simulation checks both slot read
+failures, complete-but-failed sync, rollback to older confirmed content,
+torn writes, offline retry and its capped backoff, plus the established
+cooldown, coalescing, BUSY fault, maintenance and clear-frame cases.
+
+This is a portable C++ simulation, not an ESP32 build; the changed VFS adapter
+source has not yet been compiled against the pinned target SDK. No full race,
+browser, bundle, firmware rebuild or hardware tests were run for this audit
+follow-up. Physical flash durability, VFS error behavior, native firmware
+compile/link, and refreshed artifacts remain scheduled separately.

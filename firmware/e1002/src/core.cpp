@@ -37,47 +37,65 @@ std::uint8_t pixelIndex(const std::uint8_t* frame, std::size_t position) {
     return position % 2 == 0 ? v >> 4 : v & 15;
 }
 
-bool CacheJournal::readValid(int slot, std::uint64_t& generation) {
-    if (!scratch_) return false;
+SlotRead CacheJournal::readValid(int slot, std::uint64_t& generation) {
+    if (!scratch_) return SlotRead::indeterminate;
     std::uint8_t header[kCacheHeaderSize];
-    if (!slots_.read(slot, header, scratch_) || std::memcmp(header,"PDC1",4) ||
-        be32(header+16) != crc32(header,16) || be32(header+12) != crc32(scratch_,kFrameSize) || !validFrame(scratch_, kFrameSize)) return false;
-    generation = be64(header+4);
-    return generation != 0;
+    const auto result=slots_.read(slot,header,scratch_);
+    if(result!=SlotRead::record)return result;
+    if(std::memcmp(header,"PDC1",4) || be32(header+16)!=crc32(header,16) ||
+        be32(header+12)!=crc32(scratch_,kFrameSize) || !validFrame(scratch_,kFrameSize)) return SlotRead::invalid;
+    generation=be64(header+4);
+    return generation ? SlotRead::record : SlotRead::invalid;
 }
 
 bool CacheJournal::load(std::uint8_t* output) {
-    active_ = -1; generation_ = 0; scanned_ = true;
-    if (!output) return false;
-    for (int slot=0; slot<2; ++slot) {
-        std::uint64_t generation=0;
-        if (readValid(slot,generation) && generation>generation_) {
-            generation_=generation; active_=slot; std::memcpy(output,scratch_,kFrameSize);
+    active_=-1;generation_=0;scanned_=true;
+    if(!output)return false;
+    for(int slot=0;slot<2;++slot){
+        std::uint64_t gen=0;
+        if(readValid(slot,gen)!=SlotRead::record)continue;
+        if(active_<0 || (uncertain_[active_]&&!uncertain_[slot]) ||
+            (uncertain_[active_]==uncertain_[slot]&&gen>generation_)){
+            active_=slot;generation_=gen;std::memcpy(output,scratch_,kFrameSize);
         }
     }
-    return active_ >= 0;
+    return active_>=0;
 }
 
 bool CacheJournal::store(const std::uint8_t* frame) {
-    if (!scanned_ || !scratch_ || !validFrame(frame,kFrameSize)) return false;
-    // Re-scan before writing so a newly corrupted active slot cannot make us
-    // overwrite the remaining valid fallback. A complete previous write is
-    // also discoverable even if its verification was interrupted.
-    active_=-1;generation_=0;
-    for(int slot=0;slot<2;++slot){std::uint64_t gen=0;if(readValid(slot,gen)&&gen>generation_){active_=slot;generation_=gen;}}
-    if(generation_==std::numeric_limits<std::uint64_t>::max())return false;
-    if (active_ >= 0) {
-        std::uint64_t previous=0;
-        if (readValid(active_,previous) && previous==generation_ && !std::memcmp(frame,scratch_,kFrameSize)) return true;
+    if(!scanned_||!scratch_||!validFrame(frame,kFrameSize))return false;
+    // A read error is not proof of corruption. Never write either slot
+    // until both have been classified; prefer a proven durable fallback
+    // over a record whose prior write or verification reported failure.
+    int fallback=-1;
+    std::uint64_t fallbackGeneration=0,maxGeneration=0;
+    bool same=false;
+    for(int slot=0;slot<2;++slot){
+        std::uint64_t gen=0;
+        const auto result=readValid(slot,gen);
+        if(result==SlotRead::indeterminate)return false;
+        if(result!=SlotRead::record)continue;
+        maxGeneration=std::max(maxGeneration,gen);
+        if(fallback<0||(uncertain_[fallback]&&!uncertain_[slot])||
+            (uncertain_[fallback]==uncertain_[slot]&&gen>fallbackGeneration)){
+            fallback=slot;fallbackGeneration=gen;same=!std::memcmp(frame,scratch_,kFrameSize);
+        }
     }
-    const int slot = (active_ == 0) ? 1 : 0;
+    // Do not skip a rewrite if a newer readable-but-uncertain record
+    // could be selected on the next boot instead of this matching frame.
+    if(fallback>=0&&!uncertain_[fallback]&&same&&fallbackGeneration==maxGeneration){
+        active_=fallback;generation_=fallbackGeneration;return true;
+    }
+    if(maxGeneration==std::numeric_limits<std::uint64_t>::max())return false;
+    const int slot=fallback==0?1:0;
     std::uint8_t header[kCacheHeaderSize]{};
-    std::memcpy(header,"PDC1",4); const auto next = generation_ + 1;
-    put64(header+4,next); put32(header+12,crc32(frame,kFrameSize)); put32(header+16,crc32(header,16));
-    if (!slots_.write(slot,header,frame)) return false;
+    std::memcpy(header,"PDC1",4);const auto next=maxGeneration+1;
+    put64(header+4,next);put32(header+12,crc32(frame,kFrameSize));put32(header+16,crc32(header,16));
+    uncertain_[slot]=true;
+    if(!slots_.write(slot,header,frame))return false;
     std::uint64_t readGeneration=0;
-    if (!readValid(slot,readGeneration) || readGeneration!=next || std::memcmp(frame,scratch_,kFrameSize)) return false;
-    active_=slot; generation_=next;
+    if(readValid(slot,readGeneration)!=SlotRead::record||readGeneration!=next||std::memcmp(frame,scratch_,kFrameSize))return false;
+    uncertain_[slot]=false;active_=slot;generation_=next;
     return true;
 }
 
@@ -90,7 +108,7 @@ Engine::Engine(Transport& transport, Panel& panel, Cache& cache, Buffers buffers
     policy_.refreshTimeout=std::max<Millis>(1,policy_.refreshTimeout);
     policy_.retryInitial=std::max<Millis>(1,policy_.retryInitial);
     policy_.retryMaximum=std::max(policy_.retryInitial,policy_.retryMaximum);
-    retryDelay_=policy_.retryInitial;
+    retryDelay_=cacheRetryDelay_=policy_.retryInitial;
 }
 
 bool Engine::boot(Millis now) {
@@ -109,14 +127,17 @@ void Engine::received(const std::uint8_t* frame) {
     const std::uint8_t* target=panelActive_ ? buffers_.inflight : (confirmedValid_ ? buffers_.confirmed : nullptr);
     if (target && !std::memcmp(target,frame,kFrameSize)) {
         pendingValid_=false;
-        if(!panelActive_&&cacheDirty_)persistConfirmed();
         return;
     }
     std::memcpy(buffers_.pending,frame,kFrameSize); pendingValid_=true;
 }
-void Engine::persistConfirmed() {
-    if(cache_.store(buffers_.confirmed)){++stats_.cacheWrites;cacheDirty_=false;}
-    else {++stats_.cacheErrors;cacheDirty_=true;}
+void Engine::persistConfirmed(Millis now) {
+    if(cache_.store(buffers_.confirmed)){
+        ++stats_.cacheWrites;cacheDirty_=false;cacheRetryDelay_=policy_.retryInitial;
+    } else {
+        ++stats_.cacheErrors;cacheDirty_=true;nextCacheRetry_=later(now,cacheRetryDelay_);
+        cacheRetryDelay_=std::min(policy_.retryMaximum,later(cacheRetryDelay_,cacheRetryDelay_));
+    }
 }
 void Engine::fetchFailed(Millis now) {
     ++stats_.fetchErrors; nextFetch_=later(now,retryDelay_);
@@ -142,9 +163,9 @@ void Engine::tick(Millis now) {
                 lastFullCompletion_=now;
                 nextRefresh_=later(now,policy_.refreshGap);
                 // Daily maintenance uses the already-verified frame. No cache
-                // access or flash write is needed unless a prior save failed.
+                // write is scheduled here; dirty-cache retries have their own deadline.
                 if(maintenanceActive_)++stats_.maintenanceCompletions;
-                if(!maintenanceActive_||cacheDirty_)persistConfirmed();
+                if(!maintenanceActive_){cacheRetryDelay_=policy_.retryInitial;persistConfirmed(now);}
                 if (pendingValid_ && !std::memcmp(buffers_.pending,buffers_.confirmed,kFrameSize)) pendingValid_=false;
             }
             maintenanceActive_=false;
@@ -166,6 +187,7 @@ void Engine::tick(Millis now) {
         }
     }
     if (stats_.panelFault) return; // terminal until a deliberate reboot
+    if (!panelActive_ && cacheDirty_ && now>=nextCacheRetry_)persistConfirmed(now);
     if (!fetchActive_ && now>=nextFetch_) {
         ++stats_.fetchAttempts;
         if (transport_.start(buffers_.receive,kFrameSize)) {
@@ -190,6 +212,7 @@ Millis Engine::idleSleep(Millis now) const {
     if (!ready_ || stats_.panelFault || fetchActive_ || panelActive_) return 0;
     now=std::max(now,lastNow_);
     Millis deadline=nextFetch_;
+    if (cacheDirty_) deadline=std::min(deadline,nextCacheRetry_);
     if (pendingValid_) deadline=std::min(deadline,nextRefresh_);
     if (confirmedValid_) deadline=std::min(deadline,std::max(nextRefresh_,later(lastFullCompletion_,kMaintenanceInterval)));
     return deadline>now ? std::min(deadline-now,policy_.maxIdleSleep) : 0;

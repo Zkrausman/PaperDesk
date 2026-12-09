@@ -39,10 +39,12 @@ struct Cache {
 
 // A slot is a fixed-length record: generation header + validated frame.
 // Write must touch only the selected slot. A torn inactive slot cannot erase
-// the other slot; read must return false for short/long records.
+// the other slot. Missing/wrong-length records are definitively invalid;
+// failures to establish their contents must remain indeterminate.
+enum class SlotRead { record, invalid, indeterminate };
 struct SlotStorage {
     virtual ~SlotStorage() = default;
-    virtual bool read(int slot, std::uint8_t* header, std::uint8_t* frame) = 0;
+    virtual SlotRead read(int slot, std::uint8_t* header, std::uint8_t* frame) = 0;
     virtual bool write(int slot, const std::uint8_t* header, const std::uint8_t* frame) = 0;
 };
 class CacheJournal final : public Cache {
@@ -51,7 +53,8 @@ public:
     bool load(std::uint8_t* output) override;
     bool store(const std::uint8_t* frame) override;
 private:
-    bool readValid(int slot, std::uint64_t& generation);
+    SlotRead readValid(int slot, std::uint64_t& generation);
+    bool uncertain_[2] = {false,false};
     SlotStorage& slots_;
     std::uint8_t* scratch_;
     int active_ = -1;
@@ -98,12 +101,13 @@ private:
     void received(const std::uint8_t* frame);
     void fetchFailed(Millis now);
     void latchFault();
-    void persistConfirmed();
+    void persistConfirmed(Millis now);
     Transport& transport_; Panel& panel_; Cache& cache_; Buffers buffers_; Policy policy_;
     Stats stats_{};
     bool ready_ = false, pendingValid_ = false, confirmedValid_ = false, cacheDirty_ = false;
     bool fetchActive_ = false, fetchExpired_ = false, panelActive_ = false, maintenanceActive_ = false;
     Millis lastNow_ = 0, nextFetch_ = 0, nextRefresh_ = 0, lastFullCompletion_ = 0;
     Millis fetchDeadline_ = 0, panelDeadline_ = 0, retryDelay_ = 0;
+    Millis nextCacheRetry_ = 0, cacheRetryDelay_ = 0;
 };
 } // namespace paperdesk

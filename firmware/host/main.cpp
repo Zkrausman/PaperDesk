@@ -20,15 +20,18 @@ Bytes readFrame(const char* path) {
 void put32(std::uint8_t* p,std::uint32_t value){for(int i=3;i>=0;--i){p[i]=std::uint8_t(value);value>>=8;}}
 struct MemorySlots : SlotStorage {
     std::array<Bytes,2> records;
-    unsigned reads=0,writes=0; bool tearNext=false;
-    bool read(int slot,std::uint8_t* hdr,std::uint8_t* frame) override {
-        ++reads; const auto& r=records.at(slot); if(r.size()!=kCacheHeaderSize+kFrameSize)return false;
-        std::memcpy(hdr,r.data(),kCacheHeaderSize);std::memcpy(frame,r.data()+kCacheHeaderSize,kFrameSize);return true;
+    unsigned reads=0,writes=0; bool tearNext=false,failSyncNext=false;
+    int failReadSlot=-1;
+    SlotRead read(int slot,std::uint8_t* hdr,std::uint8_t* frame) override {
+        ++reads; if(slot==failReadSlot){failReadSlot=-1;return SlotRead::indeterminate;} const auto& r=records.at(slot); if(r.size()!=kCacheHeaderSize+kFrameSize)return SlotRead::invalid;
+        std::memcpy(hdr,r.data(),kCacheHeaderSize);std::memcpy(frame,r.data()+kCacheHeaderSize,kFrameSize);return SlotRead::record;
     }
     bool write(int slot,const std::uint8_t* hdr,const std::uint8_t* frame) override {
         ++writes; auto& r=records.at(slot);r.assign(hdr,hdr+kCacheHeaderSize);
         if(tearNext){tearNext=false;r.insert(r.end(),frame,frame+kFrameSize/2);return false;}
-        r.insert(r.end(),frame,frame+kFrameSize);return true;
+        r.insert(r.end(),frame,frame+kFrameSize);
+        if(failSyncNext){failSyncNext=false;return false;}
+        return true;
     }
 };
 struct SimTransport : Transport {
@@ -57,12 +60,72 @@ void assertCache(MemorySlots& slots,const Bytes& expected){Bytes scratch(kFrameS
 void wireChecks(const Bytes& a){const char check[]="123456789";CHECK(crc32(reinterpret_cast<const std::uint8_t*>(check),9)==0xcbf43926U);CHECK(validFrame(a.data(),a.size()));CHECK(!validFrame(a.data(),a.size()-1));CHECK(!validFrame(a.data(),a.size()+1));Bytes bad=a;bad[6]^=1;CHECK(!validFrame(bad.data(),bad.size()));bad=a;bad.back()^=1;CHECK(!validFrame(bad.data(),bad.size()));bad=a;bad[kHeaderSize]=0x60;put32(bad.data()+16,crc32(bad.data()+kHeaderSize,kPayloadSize));CHECK(!validFrame(bad.data(),bad.size()));for(std::size_t pos=0;pos<kWidth*kHeight;pos++)CHECK(pixelIndex(a.data(),pos)<=5);std::cout<<"PASS Go-produced PDK1 wire format, CRC, length, header and palette validation\n";}
 void journalChecks(const Bytes& a,const Bytes& b,const Bytes& c){MemorySlots s;seed(s,a);Bytes scratch(kFrameSize),out(kFrameSize);CacheJournal j(s,scratch.data());CHECK(j.load(out.data())&&out==a);CHECK(j.store(a.data())&&s.writes==1);CHECK(j.store(b.data()));s.tearNext=true;CHECK(!j.store(c.data()));assertCache(s,b);CHECK(s.writes==3);std::cout<<"PASS dual-slot cache survives interrupted inactive-slot write and skips identical flash writes\n";}
 void corruptedSlotRecovery(const Bytes&a,const Bytes&b,const Bytes&c){MemorySlots s;seed(s,a);Bytes scratch(kFrameSize),out(kFrameSize);CacheJournal j(s,scratch.data());CHECK(j.load(out.data()));CHECK(j.store(b.data()));s.records[1].back()^=1;s.tearNext=true;CHECK(!j.store(c.data()));assertCache(s,a);std::cout<<"PASS a newly corrupted latest slot cannot cause the remaining valid fallback to be overwritten\n";}
+void uncertainReadPreservesFallback(const Bytes&a,const Bytes&b){
+    MemorySlots s;seed(s,a);Bytes scratch(kFrameSize),out(kFrameSize);CacheJournal j(s,scratch.data());
+    CHECK(j.load(out.data())&&out==a);
+    s.failReadSlot=0;s.tearNext=true;const auto writes=s.writes;
+    CHECK(!j.store(b.data()));
+    assertCache(s,a);CHECK(s.writes==writes);
+    s.tearNext=false;CHECK(j.store(b.data()));assertCache(s,b);
+    std::cout<<"PASS indeterminate active-slot read never permits an overwrite; later retry recovers\n";
+}
+void failedSyncPreservesDurableFallback(const Bytes&a,const Bytes&b,const Bytes&c){
+    MemorySlots s;seed(s,a);Bytes scratch(kFrameSize),out(kFrameSize);CacheJournal j(s,scratch.data());
+    CHECK(j.load(out.data())&&out==a);
+    const auto original=s.records[0];s.failSyncNext=true;
+    CHECK(!j.store(b.data())); // fully readable bytes, but sync reported failure
+    CHECK(j.load(out.data())&&out==a);CHECK(s.records[0]==original);
+    CHECK(j.store(a.data()));assertCache(s,a); // do not leave a higher-generation failed candidate for reboot
+    s.failSyncNext=true;CHECK(!j.store(b.data()));
+    const auto durableSlot=s.records[1];
+    s.tearNext=true;CHECK(!j.store(c.data()));
+    CHECK(s.records[1]==durableSlot);assertCache(s,a);
+    CHECK(j.store(c.data()));assertCache(s,c);
+    std::cout<<"PASS reported sync failure is not promoted over the prior durable slot, even when candidate is readable\n";
+}
+void uncertainInactiveRead(const Bytes&a,const Bytes&b){
+    MemorySlots s;seed(s,a);Bytes scratch(kFrameSize),out(kFrameSize);CacheJournal j(s,scratch.data());
+    s.failReadSlot=1;CHECK(j.load(out.data())&&out==a);
+    s.failReadSlot=1;const auto writes=s.writes;CHECK(!j.store(b.data()));CHECK(s.writes==writes);assertCache(s,a);
+    s.failReadSlot=0;CHECK(!j.store(b.data()));CHECK(s.writes==writes);assertCache(s,a);
+    CHECK(j.store(b.data()));assertCache(s,b);
+    std::cout<<"PASS indeterminate reads of either slot block journal writes, but readable valid boot frame survives\n";
+}
+void dirtyOfflineRetry(const Bytes&a,const Bytes&b){
+    MemorySlots slots;seed(slots,a);Policy policy;policy.pollInterval=3*kMaintenanceInterval;
+    Rig r(slots,policy);r.transport.online=true;r.transport.remote=&b;CHECK(r.engine.boot(0));
+    r.run(0,300000);slots.tearNext=true;r.run(301000,330000);
+    CHECK(r.engine.stats().cacheErrors==1);assertCache(slots,a);
+    r.transport.online=false;const auto writes=slots.writes;
+    r.tick(389999);CHECK(slots.writes==writes);CHECK(r.engine.idleSleep(389999)==1);
+    r.tick(390000);CHECK(r.engine.stats().cacheWrites==1&&r.panel.requests.size()==1);assertCache(slots,b);
+    std::cout<<"PASS dirty cache retries while offline after bounded delay without panel refresh\n";
+}
+void dirtyRetryBackoff(const Bytes&a,const Bytes&b){
+    MemorySlots slots;seed(slots,a);Policy policy;policy.pollInterval=3*kMaintenanceInterval;
+    policy.maxIdleSleep=policy.retryMaximum+1000;
+    Rig r(slots,policy);r.transport.online=true;r.transport.remote=&b;CHECK(r.engine.boot(0));
+    r.run(0,300000);slots.tearNext=true;r.run(301000,330000);assertCache(slots,a);
+    r.transport.online=false;
+    Millis due=330000;
+    const Millis delays[]={60000,120000,240000,480000,900000,900000};
+    for(const auto delay:delays){
+        due+=delay;const auto writes=slots.writes;
+        r.tick(due-1);CHECK(slots.writes==writes&&r.engine.idleSleep(due-1)==1);
+        slots.tearNext=true;r.tick(due);CHECK(slots.writes==writes+1);assertCache(slots,a);
+    }
+    CHECK(r.engine.stats().cacheErrors==7&&r.panel.requests.size()==1);
+    due+=policy.retryMaximum;r.tick(due);assertCache(slots,b);
+    const auto writes=slots.writes;r.tick(due+2*policy.retryMaximum);
+    CHECK(slots.writes==writes&&r.panel.requests.size()==1&&r.engine.stats().cacheWrites==1);
+    std::cout<<"PASS repeated offline cache failures back off 1/2/4/8/15/15 minutes and stop retries on success\n";
+}
 void offlineReconnect(const Bytes& a,const Bytes& b){MemorySlots s;seed(s,a);Rig r(s);CHECK(r.engine.boot(0));CHECK(r.engine.stats().recoveredCache);r.tick(0);CHECK(r.engine.idleSleep(0)==0);r.tick(1000);CHECK(r.engine.idleSleep(1000)==60000);r.run(2000,299000);CHECK(r.panel.requests.empty());r.tick(300000);CHECK(r.panel.requests.size()==1&&r.panel.requests[0]==a);CHECK(r.engine.idleSleep(300000)==0);r.run(301000,330000);CHECK(r.engine.stats().fullCompletions==1);CHECK(s.writes==1);assertCache(s,a);r.transport.online=true;r.transport.remote=&b;r.run(331000,629000);CHECK(r.panel.requests.size()==1);r.tick(630000);CHECK(r.panel.requests.size()==2&&r.panel.requests[1]==b);r.run(631000,660000);assertCache(s,b);r.run(661000,1200000);CHECK(r.panel.requests.size()==2);CHECK(r.engine.stats().fetchErrors>=3);CHECK(r.engine.stats().fullCompletions==2);std::cout<<"PASS offline boot hold, cached frame, exponential retries, reconnect, full spacing, unchanged-frame suppression\n";}
 void coalescing(const Bytes&a,const Bytes&b,const Bytes&c){MemorySlots s;Policy p;p.pollInterval=10000;Rig r(s,p);r.transport.online=true;r.transport.remote=&a;CHECK(r.engine.boot(0));r.run(0,300000);CHECK(r.panel.requests.size()==1&&r.panel.requests[0]==a);r.transport.remote=&b;r.run(301000,315000);CHECK(r.engine.hasPending());r.transport.remote=&c;r.run(316000,629000);CHECK(r.panel.requests.size()==1);r.tick(630000);CHECK(r.panel.requests.size()==2&&r.panel.requests[1]==c);r.run(631000,660000);assertCache(s,c);r.run(661000,1200000);CHECK(r.panel.requests.size()==2);std::cout<<"PASS refresh coalescing preserves immutable in-flight frame and displays only latest pending frame\n";}
 void invalidAndTimeout(const Bytes&a,const Bytes&b){MemorySlots s;seed(s,a);Rig r(s);Bytes invalid=b;invalid.back()^=1;r.transport.online=true;r.transport.remote=&invalid;CHECK(r.engine.boot(0));r.run(0,299000);CHECK(r.engine.stats().invalidFrames>=2);CHECK(r.panel.requests.empty());r.run(300000,330000);assertCache(s,a);CHECK(r.panel.requests.size()==1&&r.panel.requests[0]==a);
     r.transport.remote=&b;r.transport.latency=45000;r.transport.ignoreCancel=true;r.run(331000,500000);CHECK(r.transport.cancels>=1);CHECK(!r.engine.hasPending());CHECK(r.panel.requests.size()==1);std::cout<<"PASS invalid payloads cannot replace cache; timed-out transfer cancels and late result is discarded\n";}
 void stuckPanel(const Bytes&a,const Bytes&b){MemorySlots s;seed(s,a);Rig r(s);r.transport.online=true;r.transport.remote=&b;r.panel.stalled=true;CHECK(r.engine.boot(0));r.run(0,300000);CHECK(r.panel.requests.size()==1&&r.panel.requests[0]==b);r.run(301000,480000);CHECK(r.engine.stats().panelFault&&r.engine.stats().fullCompletions==0);CHECK(r.engine.idleSleep(480000)==0);r.panel.stalled=false;auto attempts=r.engine.stats().fetchAttempts;r.run(481000,1200000);CHECK(r.engine.stats().panelFault&&r.engine.stats().fullCompletions==0);CHECK(r.panel.requests.size()==1&&r.engine.stats().fetchAttempts==attempts);assertCache(s,a);Rig reboot(s);CHECK(reboot.engine.boot(0));reboot.run(0,330000);CHECK(reboot.panel.requests.size()==1&&reboot.panel.requests[0]==a);assertCache(s,a);std::cout<<"PASS panel busy timeout latches fault, no forced refresh or sleep, no late cache commit; interrupted refresh restores previous good frame after reboot\n";}
-void cacheRetry(const Bytes&a,const Bytes&b){MemorySlots s;seed(s,a);Rig r(s);r.transport.online=true;r.transport.remote=&b;CHECK(r.engine.boot(0));r.run(0,300000);CHECK(r.panel.requests.size()==1&&r.panel.requests[0]==b);s.tearNext=true;r.run(301000,330000);CHECK(r.engine.stats().cacheErrors==1&&r.engine.stats().fullCompletions==1);assertCache(s,a);r.run(331000,650000);CHECK(r.engine.stats().cacheWrites==1&&r.panel.requests.size()==1);assertCache(s,b);std::cout<<"PASS transient cache failure retries on identical fetched frame without another panel refresh\n";}
+void cacheRetry(const Bytes&a,const Bytes&b){MemorySlots s;seed(s,a);Rig r(s);r.transport.online=true;r.transport.remote=&b;CHECK(r.engine.boot(0));r.run(0,300000);CHECK(r.panel.requests.size()==1&&r.panel.requests[0]==b);s.tearNext=true;r.run(301000,330000);CHECK(r.engine.stats().cacheErrors==1&&r.engine.stats().fullCompletions==1);assertCache(s,a);r.run(331000,650000);CHECK(r.engine.stats().cacheWrites==1&&r.panel.requests.size()==1);assertCache(s,b);std::cout<<"PASS transient cache failure retries independently without another panel refresh\n";}
 void emptyOffline(){MemorySlots s;Rig r(s);CHECK(r.engine.boot(0));r.run(0,3600000);CHECK(r.panel.requests.empty()&&r.engine.stats().cacheWrites==0);CHECK(r.engine.stats().fetchAttempts<10);r.tick(2*kMaintenanceInterval);CHECK(r.panel.requests.empty()&&r.engine.stats().maintenanceStarts==0);std::cout<<"PASS no cache + no network leaves screen untouched; idle power policy backs off\n";}
 void maintenanceOffline(const Bytes& a) {
     MemorySlots slots; seed(slots,a); Rig r(slots);
@@ -149,7 +212,7 @@ void maintenanceCacheRepair(const Bytes& a,const Bytes& b) {
     r.transport.online=false;const Millis due=330000+kMaintenanceInterval;
     r.tick(due);CHECK(r.panel.requests.size()==2&&r.panel.requests.back()==b);
     r.run(due+1000,due+30000);CHECK(r.engine.stats().maintenanceCompletions==1&&r.engine.stats().cacheWrites==1);assertCache(slots,b);
-    std::cout<<"PASS offline maintenance repairs previously dirty cache once after accepted refresh\n";
+    std::cout<<"PASS overdue offline cache retry can repair before the daily maintenance refresh\n";
 }
 void storageClear(const Bytes& a,const Bytes& white) {
     for(std::size_t i=0;i<kWidth*kHeight;++i)CHECK(pixelIndex(white.data(),i)==1);
@@ -162,4 +225,4 @@ void storageClear(const Bytes& a,const Bytes& white) {
     CHECK(reboot.panel.requests.size()==1&&reboot.panel.requests.back()==white);
     std::cout<<"PASS all-white CLI clear frame follows ordinary cooldown, validates, caches and recovers offline\n";
 }
-int main(int argc,char**argv){try{if(argc!=5){std::cerr<<"usage: paperdesk-host FRAME_A FRAME_B FRAME_C STORAGE_CLEAR\n";return 2;}const auto a=readFrame(argv[1]),b=readFrame(argv[2]),c=readFrame(argv[3]),white=readFrame(argv[4]);CHECK(a!=b&&a!=c&&b!=c&&a!=white);wireChecks(a);journalChecks(a,b,c);corruptedSlotRecovery(a,b,c);offlineReconnect(a,b);coalescing(a,b,c);invalidAndTimeout(a,b);stuckPanel(a,b);cacheRetry(a,b);emptyOffline();maintenanceOffline(a);maintenanceIdleWake(a);maintenancePriority(a,b);maintenanceCoalescing(a,b,c);maintenanceCooldown(a);maintenanceFault(a);maintenanceCacheRepair(a,b);storageClear(a,white);std::cout<<"ALL HOST SIMULATIONS PASSED\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+int main(int argc,char**argv){try{if(argc!=5){std::cerr<<"usage: paperdesk-host FRAME_A FRAME_B FRAME_C STORAGE_CLEAR\n";return 2;}const auto a=readFrame(argv[1]),b=readFrame(argv[2]),c=readFrame(argv[3]),white=readFrame(argv[4]);CHECK(a!=b&&a!=c&&b!=c&&a!=white);wireChecks(a);journalChecks(a,b,c);corruptedSlotRecovery(a,b,c);dirtyOfflineRetry(a,b);dirtyRetryBackoff(a,b);uncertainReadPreservesFallback(a,b);failedSyncPreservesDurableFallback(a,b,c);uncertainInactiveRead(a,b);offlineReconnect(a,b);coalescing(a,b,c);invalidAndTimeout(a,b);stuckPanel(a,b);cacheRetry(a,b);emptyOffline();maintenanceOffline(a);maintenanceIdleWake(a);maintenancePriority(a,b);maintenanceCoalescing(a,b,c);maintenanceCooldown(a);maintenanceFault(a);maintenanceCacheRepair(a,b);storageClear(a,white);std::cout<<"ALL HOST SIMULATIONS PASSED\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
