@@ -1,5 +1,6 @@
 #include "device.hpp"
 #include "core.hpp"
+#include "standalone_device.hpp"
 #include <Arduino.h>
 #include <SPI.h>
 #include <GxEPD2_7C.h>
@@ -24,6 +25,15 @@
 #include "../private_config.example.h"
 #endif
 
+// Old private configuration headers remain compatible. Standalone is an
+// explicit opt-in until a local authenticated provisioning path exists.
+#ifndef PAPERDESK_STANDALONE_ENABLED
+#define PAPERDESK_STANDALONE_ENABLED false
+#endif
+#ifndef PAPERDESK_RTC_PROVISIONED_UTC
+#define PAPERDESK_RTC_PROVISIONED_UTC false
+#endif
+
 namespace {
 using namespace paperdesk;
 constexpr int kSCK=7,kMOSI=9,kCS=10,kDC=11,kReset=12,kBusy=13;
@@ -39,7 +49,7 @@ bool validToken(const char* token){const auto n=std::strlen(token);if(n<32||n>12
 
 class LittleFSSlots final : public SlotStorage {
 public:
-    bool begin(){mounted_=LittleFS.begin(PAPERDESK_FORMAT_CACHE_IF_UNMOUNTABLE,"/littlefs",4,"spiffs");return mounted_;}
+    bool begin(bool format){mounted_=LittleFS.begin(format,"/littlefs",4,"spiffs");return mounted_;}
     SlotRead read(int slot,std::uint8_t* header,std::uint8_t* frame) override {
         if(!mounted_||slot<0||slot>1)return SlotRead::indeterminate;
         const int fd=::open(path(slot),O_RDONLY);
@@ -205,6 +215,15 @@ private:
 };
 LittleFSSlots slots;WifiTransport transport;E1002Panel panel;
 CacheJournal* journal=nullptr;Engine* engine=nullptr;
+standalone::LittleFSBank standaloneBank;
+standalone::MbedHash standaloneHash;
+standalone::RTCClock standaloneClock(PAPERDESK_RTC_PROVISIONED_UTC);
+standalone::Journal* standaloneJournal=nullptr;
+standalone::SceneTransport* standaloneSource=nullptr;
+struct NoFrameCache final : Cache {
+    bool load(std::uint8_t*) override {return false;}
+    bool store(const std::uint8_t*) override {return false;}
+} noFrameCache;
 std::uint8_t* allocations[5]{};
 Stats previous{};
 void report(const Stats& s){
@@ -223,10 +242,29 @@ void paperdeskDeviceSetup(){
     Serial.begin(115200);WiFi.persistent(false);WiFi.mode(WIFI_OFF);
     if(!psramFound()){Serial.println("PaperDesk: OPI PSRAM required; no refresh attempted");return;}
     for(auto& allocation:allocations){allocation=static_cast<std::uint8_t*>(heap_caps_malloc(kFrameSize,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));if(!allocation){for(auto* p:allocations)if(p)heap_caps_free(p);Serial.println("PaperDesk: frame memory unavailable; no refresh attempted");return;}}
-    if(!slots.begin())Serial.println("PaperDesk: cache partition not mounted (no automatic format unless explicitly configured)");
-    if(!transport.configured())Serial.println("PaperDesk: local Wi-Fi/feed configuration missing or invalid; radio stays off");
-    journal=new(std::nothrow) CacheJournal(slots,allocations[4]);if(!journal)return;
-    engine=new(std::nothrow) Engine(transport,panel,*journal,{allocations[0],allocations[1],allocations[2],allocations[3]});
+    const bool mounted=slots.begin(!PAPERDESK_STANDALONE_ENABLED&&PAPERDESK_FORMAT_CACHE_IF_UNMOUNTABLE);
+    if(!mounted)Serial.println("PaperDesk: cache partition not mounted (standalone never auto-formats)");
+    const Buffers buffers{allocations[0],allocations[1],allocations[2],allocations[3]};
+    if(PAPERDESK_STANDALONE_ENABLED){
+        // Separate opt-in source. Do not fall through to the feed or its
+        // cached private frame if standalone data or clock is unavailable.
+        if(!mounted){Serial.println("PaperDesk: standalone storage unavailable; screen unchanged");return;}
+        standaloneJournal=new(std::nothrow) standalone::Journal(standaloneBank,standaloneHash,allocations[4]);
+        if(!standaloneJournal)return;
+        standaloneJournal->open();
+        if(!standaloneJournal->active()){Serial.println("PaperDesk: no verified standalone package; screen unchanged");return;}
+        if(standaloneJournal->blocked())Serial.println("PaperDesk: standalone storage ambiguous; provisioning blocked");
+        if(!standaloneClock.begin())Serial.println("PaperDesk: UTC not provisioned; timeless fallback only");
+        standaloneSource=new(std::nothrow) standalone::SceneTransport(*standaloneJournal,standaloneClock);
+        if(!standaloneSource)return;
+        Policy policy;policy.pollInterval=60000;policy.freshSelectionOnly=true;policy.persistFrames=false;
+        engine=new(std::nothrow) Engine(*standaloneSource,panel,noFrameCache,buffers,policy);
+        Serial.println("PaperDesk: standalone static mode; radio remains off");
+    }else{
+        if(!transport.configured())Serial.println("PaperDesk: local Wi-Fi/feed configuration missing or invalid; radio stays off");
+        journal=new(std::nothrow) CacheJournal(slots,allocations[4]);if(!journal)return;
+        engine=new(std::nothrow) Engine(transport,panel,*journal,buffers);
+    }
     if(!engine||!engine->boot(nowMs())){Serial.println("PaperDesk: startup failed; no refresh attempted");engine=nullptr;return;}
     Serial.println(engine->stats().recoveredCache?"PaperDesk: cached frame recovered; holding before refresh":"PaperDesk: waiting for valid frame");
 }

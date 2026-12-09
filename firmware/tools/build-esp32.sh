@@ -31,7 +31,9 @@ stage_sketch() {
   local destination=$1
   mkdir -p "$destination/src"
   cp "$sketch/e1002.ino" "$sketch/private_config.example.h" "$destination/"
-  cp "$sketch/src/core.cpp" "$sketch/src/core.hpp" "$sketch/src/device.cpp" "$sketch/src/device.hpp" "$destination/src/"
+  cp "$sketch/src/core.cpp" "$sketch/src/core.hpp" "$sketch/src/device.cpp" "$sketch/src/device.hpp" \
+    "$sketch/src/standalone.cpp" "$sketch/src/standalone.hpp" \
+    "$sketch/src/standalone_device.cpp" "$sketch/src/standalone_device.hpp" "$destination/src/"
 }
 if [ "$mode" = --configured ]; then
   if [ ! -f "$sketch/private_config.h" ] || [ -e "$sketch/src/private_config.h" ]; then

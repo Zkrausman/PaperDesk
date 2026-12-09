@@ -116,7 +116,7 @@ bool Engine::boot(Millis now) {
     const std::uint8_t* all[] = {buffers_.receive,buffers_.pending,buffers_.inflight,buffers_.confirmed};
     for (std::size_t i=0;i<4;++i) { if (!all[i]) return false; for (std::size_t j=0;j<i;++j) if (all[i]==all[j]) return false; }
     lastNow_=now; nextFetch_=now; nextRefresh_=later(now,policy_.bootHold);
-    pendingValid_=cache_.load(buffers_.pending) && validFrame(buffers_.pending,kFrameSize);
+    pendingValid_=policy_.persistFrames && cache_.load(buffers_.pending) && validFrame(buffers_.pending,kFrameSize);
     stats_.recoveredCache=pendingValid_; ready_=true;
     return true;
 }
@@ -140,6 +140,7 @@ void Engine::persistConfirmed(Millis now) {
     }
 }
 void Engine::fetchFailed(Millis now) {
+    if(policy_.freshSelectionOnly)pendingValid_=false;
     ++stats_.fetchErrors; nextFetch_=later(now,retryDelay_);
     retryDelay_=std::min(policy_.retryMaximum,later(retryDelay_,retryDelay_));
 }
@@ -152,6 +153,7 @@ void Engine::latchFault() {
 void Engine::tick(Millis now) {
     if (!ready_) return;
     now=std::max(now,lastNow_); lastNow_=now;
+    bool fresh=false;
     if (panelActive_) {
         const State result=panel_.poll();
         if (!stats_.panelFault && (result==State::failure || now>=panelDeadline_)) latchFault();
@@ -165,7 +167,7 @@ void Engine::tick(Millis now) {
                 // Daily maintenance uses the already-verified frame. No cache
                 // write is scheduled here; dirty-cache retries have their own deadline.
                 if(maintenanceActive_)++stats_.maintenanceCompletions;
-                if(!maintenanceActive_){cacheRetryDelay_=policy_.retryInitial;persistConfirmed(now);}
+                if(!maintenanceActive_&&policy_.persistFrames){cacheRetryDelay_=policy_.retryInitial;persistConfirmed(now);}
                 if (pendingValid_ && !std::memcmp(buffers_.pending,buffers_.confirmed,kFrameSize)) pendingValid_=false;
             }
             maintenanceActive_=false;
@@ -178,7 +180,7 @@ void Engine::tick(Millis now) {
             fetchActive_=false;
             if (!stats_.panelFault) {
                 if (!fetchExpired_ && result.state==State::success && validFrame(buffers_.receive,result.size)) {
-                    received(buffers_.receive); retryDelay_=policy_.retryInitial; nextFetch_=later(now,policy_.pollInterval);
+                    received(buffers_.receive); fresh=true; retryDelay_=policy_.retryInitial; nextFetch_=later(now,policy_.pollInterval);
                 } else {
                     if (!fetchExpired_ && result.state==State::success) ++stats_.invalidFrames;
                     fetchFailed(now);
@@ -188,15 +190,16 @@ void Engine::tick(Millis now) {
     }
     if (stats_.panelFault) return; // terminal until a deliberate reboot
     if (!panelActive_ && cacheDirty_ && now>=nextCacheRetry_)persistConfirmed(now);
-    if (!fetchActive_ && now>=nextFetch_) {
+    if (!fetchActive_ && now>=nextFetch_ && (!policy_.freshSelectionOnly||!panelActive_)) {
         ++stats_.fetchAttempts;
         if (transport_.start(buffers_.receive,kFrameSize)) {
             fetchActive_=true;fetchExpired_=false;fetchDeadline_=later(now,policy_.fetchTimeout);
         } else fetchFailed(now);
     }
     if (!panelActive_ && now>=nextRefresh_) {
-        const bool maintenance=!pendingValid_ && confirmedValid_ && now-lastFullCompletion_>=kMaintenanceInterval;
-        if (!pendingValid_ && !maintenance) return;
+        const bool eligible=pendingValid_&&(!policy_.freshSelectionOnly||fresh);
+        const bool maintenance=!eligible && (!policy_.freshSelectionOnly||!fetchActive_) && confirmedValid_ && now-lastFullCompletion_>=kMaintenanceInterval;
+        if (!eligible && !maintenance) return;
         // A newly fetched candidate takes priority at the maintenance boundary.
         // The maintenance copy never aliases the confirmed or receive buffer.
         if (maintenance) std::memcpy(buffers_.inflight,buffers_.confirmed,kFrameSize);
@@ -213,7 +216,7 @@ Millis Engine::idleSleep(Millis now) const {
     now=std::max(now,lastNow_);
     Millis deadline=nextFetch_;
     if (cacheDirty_) deadline=std::min(deadline,nextCacheRetry_);
-    if (pendingValid_) deadline=std::min(deadline,nextRefresh_);
+    if (pendingValid_ && !policy_.freshSelectionOnly) deadline=std::min(deadline,nextRefresh_);
     if (confirmedValid_) deadline=std::min(deadline,std::max(nextRefresh_,later(lastFullCompletion_,kMaintenanceInterval)));
     return deadline>now ? std::min(deadline-now,policy_.maxIdleSleep) : 0;
 }

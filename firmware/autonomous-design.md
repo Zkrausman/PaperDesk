@@ -1,11 +1,12 @@
 # E1002 standalone configure-and-send · feasibility design
 
-**2026-12-09 · host-only v1 slice implemented; target still proposed.** Owner
+**2026-12-09 · host v1 and portable target integration source implemented;
+target compile, authenticated provisioning and hardware acceptance remain pending.** Owner
 requires an E1002 to continue routine operation after the PaperDesk host stops,
 including reboot. Following the lightweight bug-bash rounds, the owner
 authorized this bounded offline slice while heavier acceptance remains gated.
-The existing read-only host feed is unchanged. No firmware, partition,
-credentials, SD initialization or physical device test was performed.
+The default read-only host feed is preserved. No new firmware binary, partition
+change, credentials, SD initialization or physical device test was performed.
 
 ## Verified hardware and allocation
 
@@ -154,7 +155,7 @@ certificate, redirect, unexpected format/length or unreachable network must
 never disable validation or replace last-good. No new service or live
 provider request now.
 
-## Target integration plan (future increment)
+## Target integration plan and remaining acceptance
 
 Reuse portable firmware/e1002/src/core.* panel/transport/cache abstractions.
 Add a deterministic BundleStore, ScheduleStore, CivilTimeSource
@@ -176,16 +177,15 @@ buffer, boot/cooldown, BUSY timeout or daily maintenance.
   offline with no external calls. Count serialized bytes, write attempts,
   changed records, wakes and clean-cache maintenance with zero writes.
 - Target compile/physical tests only in separately authorized slot; physical
-  fault/power-loss tests while panel idle. No target code or target firmware has been built for this design. The
-  implemented host-only v1 slice below begins with bounded fixtures; do not
-  infer physical autonomy.
+  fault/power-loss tests while panel idle. The later source-only target integration is described below; no standalone
+  target firmware has been compiled or run. Do not infer physical autonomy.
 
 
 ## Implemented host-only v1 wire format and deterministic simulator
 
 `internal/standalone` and `cmd/standalone-bundle` implement the first
-standalone slice. The device adapter, existing feed, credentials and workspace
-are unchanged. The v1 scope is **explicitly approved timeless static PDK1
+standalone slice. This first increment left the device adapter, existing feed, credentials and workspace
+unchanged; the later source-only increment is described below. The v1 scope is **explicitly approved timeless static PDK1
 frames** and a repeating UTC duration schedule; it does not interpret labels
 or detect stale art automatically. It does not support civil/DST rules,
 validity-limited live data, a location or timezone table, RTC access, direct
@@ -312,9 +312,115 @@ calculation produced package SHA-256
 fixed in the Go regression. No additional dependency, target toolchain
 build, release, provider connection or hardware operation was run.
 
-Next separate gates: port the wire parser and two-slot storage to the
-portable C++ core/target with authentication and actual filesystem
-free-space/sync checks; trusted RTC/civil transition tables and finite
-validity-limited scenes; targeted direct-provider/TLS feasibility;
-compile and physical acceptance only with owner authorization. The
-unfinished browser/PWA/release heavy acceptance stays separately gated.
+Next separate gates for this original host slice were the portable C++ parser,
+two-slot storage, RTC, authenticated provisioning, and target verification.
+The following increment implements the first three at source level.
+
+## Portable target integration slice · 2026-12-09
+
+Implemented `firmware/e1002/src/standalone.{hpp,cpp}` with the identical v1
+PDP1/PDB1/PDS1 wire format and static-selection semantics. The core accepts
+a bounded **immutable** random-access Reader; it uses the existing one-frame
+PSRAM scratch buffer and a manifest (at most 752 B) and schedule (at most
+224 B). It does not allocate an entire bundle in RAM. Each asset's PDK1
+format, length, CRC, palette and SHA-256 are checked; the whole bundle
+digest and schedule digest/reference/generation binding are verified.
+The second bundle pass assumes exclusive, immutable records. Per-display
+reads recheck the selected asset digest and PDK1; a failed selected asset
+may use the independently reverified approved fallback. If neither is
+available, no new frame is delivered; an already confirmed timeless
+frame remains eligible for daily maintenance. A reboot scans both
+complete generations, not just the selected asset.
+
+The portable Journal class and target `standalone_device.*` keep two
+fixed-path pairs in the existing LittleFS partition (`pd-a.pdb/.pds`
+and `pd-b.pdb/.pds`); the former PDC1 feed cache is separate. No mount
+format is permitted in standalone mode. Before staging, a checked single
+`esp_littlefs_info("spiffs",...)` call must report enough actual free
+bytes for the new pair and the 4 MiB reserve, without assuming inactive
+reclaim. This is a pre-write logical free-space threshold, not proof
+of remaining physical free blocks after filesystem metadata overhead.
+Retire only the known inactive pair, schedule first; write the bundle
+with checked sync/close and byte-stream verification; write the schedule
+commit record last and verify the complete pair. A write or verification
+ambiguity blocks further writes until explicit reopen and retains the
+prior in-memory selection. Complete newer readable pairs can win after
+reboot, including an uncertain-sync pair that is actually durable. Torn
+pairs cannot win. Equal generations, unknown recognizable format/profile
+or indeterminate reads block provisioning; where possible the readable
+verified generation can still be displayed. Rollback is the original
+host contract: reissue previous approved content as a new higher
+generation through the same atomic activation, not rewind or destructive
+in-place rewrite. The C++ Journal has an envelope entry point; there is
+**no user-facing or remotely callable provisioning endpoint yet**.
+Authentication/authorization, transfer framing and immutable-source
+ownership are prerequisites, not supplied by SHA or CRC.
+
+The target branch in `device.cpp` is opt-in (`PAPERDESK_STANDALONE_ENABLED`
+false by default, also false for pre-existing private headers). Verified
+static content alone can drive the actual existing Engine via the
+SceneTransport adapter without Wi-Fi. A missing/unmounted/ambiguous
+generation without a verified fallback leaves the screen untouched;
+it never silently changes to host-feed/private cache content. Existing
+feed remains the default. Standalone samples every 60 seconds, does not
+start synchronous storage reads while the panel is busy, and only starts
+a *new* scene refresh following a successful fresh selection at an
+eligible monotonic tick. This avoids displaying an outdated queued slot
+at boot/cooldown boundaries. The original full-only 5-minute boot hold
+and post-completion spacing, BUSY supervision, immutable in-flight
+buffer, unchanged-content suppression and daily maintenance continue
+through the same Engine. No routine package or confirmed-frame cache
+writes in standalone mode; a boot may refresh after the conservative
+hold because it does not presume actual panel identity. One-minute polling
+and light sleep need battery/current and wake-latency measurement.
+
+RTC trust is separate from bundle integrity. Target source reads the
+PCF8563 via I²C only when the future owner-authorized UTC-provisioning flag
+is true (default false). The official [Seeed RTC cookbook](https://wiki.seeedstudio.com/reterminal_e10xx_with_arduino_peripherals_2/#real-time-clock-rtc)
+identifies address 0x51 and SDA/SCL 19/20. NXP's
+[time-reading guidance](https://docs.nxp.com/bundle/PCF8563/page/topics/setting_and_reading_the_time.html)
+requires a coherent burst calendar read completed within one second, and its
+[control-register documentation](https://docs.nxp.com/bundle/PCF8563/page/topics/control_registers.html)
+defines STOP and test flags. The source reads the control and calendar
+bytes in one burst with finite I²C timeout; rejects STOP/test/reserved
+control bits, VL, invalid BCD/date/weekday and century bit outside the
+explicit 2000–2099 convention. UTC/century and a functioning oscillator
+must be established separately; it never sets the RTC or clears VL.
+No actual RTC trust is asserted. Unknown time or a time before the
+anchor uses the explicitly timeless fallback. The wire format still allows
+1970–2100 UTC, but the provisional physical RTC convention is narrower.
+No civil-time/DST schedule, data freshness/provider or dynamic MCU renderer
+support is added by this increment.
+
+### Focused proof and remaining gates
+
+`firmware/tools/standalone-host-tests.sh` generates synthetic valid PDK1
+frames using Python's stdlib, creates actual Go CLI envelopes, and compiles
+only portable C++17 core + focused fixture harness. The host Hash adapter
+uses system sha256sum as an independent oracle; target Mbed TLS API signatures
+and ESP LittleFS/Wire declarations were reviewed against the pinned local
+SDK, not compiled. Five reported test groups passed: exact Go wire and UTC
+bounds (including 20 distinct assets/32 slots), corruption/unknown format/
+bounds, capacity and interrupted activation/recovery/reissued rollback,
+RTC validation, and real portable Engine offline selection/cooldown/
+maintenance/no routine writes. Existing portable feed/cache suite: all 22
+reported checks passed. Neither is a physical panel or LittleFS fault test.
+
+Maximum synthetic fixture: 3,841,152 bundle + 224 schedule + 16 envelope =
+**3,841,392 bytes**, required free before stage **8,035,680 bytes**;
+SHA-256 `f7ee3534db06bd79f84c146f2e6bcb5a7e660f215b82ace360dea626bd69edec`.
+Artifacts and receipts are local ignored `.paperdesk/standalone-host/`.
+The staging script explicitly includes the new known source files; no
+toolchain installation or build, bundle/browser/race suite, real data,
+network provider or hardware operation was performed in this increment.
+
+Remaining gates: authenticated local provisioning and read-back of
+committed bytes; RTC provisioning/backup-cell and coherent read on actual
+E1002; authorized pinned target compile, actual partition/heap/PSRAM and
+filesystem metadata/free reserve measurements, interruption tests while
+panel idle (including sync, close, retire and reboot), no-SD first panel
+acceptance, measured latency and battery/low-power behavior. Then bounded
+validity-limited content/civil schedules and direct public provider/TLS
+feasibility. Do not enable either experimental private flag or deploy
+this source before the applicable gates. Prior accepted binary and
+private workspace remain unchanged.

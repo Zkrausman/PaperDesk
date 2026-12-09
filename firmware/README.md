@@ -1,6 +1,12 @@
 # PaperDesk M4–M5 — E1002 device candidate
 
-This is a compiled ESP32-S3 firmware candidate plus portable firmware core and native host simulation. No device was connected, flashed, or measured. The browser preview remains local; the separate device feed exposes only validated frames.
+The prior ESP32-S3 feed candidate is compiled (see [verification](verification.md)).
+The later opt-in standalone source is **host-tested, not target-compiled**;
+see [autonomous design](autonomous-design.md) for the bounded package,
+journal, read-only RTC adapter and still-missing authenticated provisioner.
+Keep both experimental private flags false. No device was connected,
+flashed, or measured. The browser preview remains local; the separate device
+feed exposes only validated frames.
 
 ## Verified hardware target
 
@@ -25,6 +31,8 @@ firmware/tools/prepare-toolchain.sh
 firmware/tools/build-esp32.sh
 firmware/tools/host-tests.sh
 firmware/tools/host-tests.sh --sanitize
+# Focused portable standalone test (Linux; no Arduino compile or device)
+firmware/tools/standalone-host-tests.sh
 ```
 
 The first script explicitly downloads the pinned official toolchain (Linux x86-64), checks the Arduino CLI archive SHA-256, and uses local package indexes and pinned library commits. The Arduino package manager verifies its indexed archive checksums. Everything is in ignored `.paperdesk/toolchain/`, including Arduino paths, downloads and build cache. Metrics are disabled. The install occupies about 7.1 GiB on this machine because the official core includes cross-toolchains and SDK libraries for several ESP32 families. No global install is required. The build script verifies pins, stages the known sketch sources inside ignored build storage, and compiles only; it refuses to overwrite the unconfigured proof while a private configuration exists. This also confines Arduino CLI’s additional sketch-folder exports to ignored storage. `--configured` builds elsewhere and suppresses compiler diagnostics that might quote private literals.

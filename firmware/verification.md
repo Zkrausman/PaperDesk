@@ -172,3 +172,20 @@ also passed full host race tests; it is not included in this ESP32 binary.
 Evidence in ignored `.paperdesk/heavy-acceptance.*/firmware-artifacts/` and
 build/simulation logs. No use of stock or owner configuration, network
 credentials, USB/serial, flash, or physical display.
+
+## Standalone source follow-up · 2026-12-09
+
+Previous compiled candidate above is unchanged and is **not** evidence
+of this new source. Focused Linux portable C++17 standalone test passed
+five groups, including real Go CLI envelope at the 20-asset/32-slot
+maximum (3,841,392 bytes), validation, reserve/activation interruption,
+rollback reissue, UTC/VL/control/BCD checks and offline Engine refresh
+with zero routine writes. Existing legacy portable Engine tests passed
+22/22 against four synthetic frames using g++ C++17
+`-Wall -Wextra -Werror -pedantic -O2` (no sanitizer run this increment).
+Local evidence: `.paperdesk/standalone-host/run.UvSpXR/` and
+`.paperdesk/standalone-host/legacy.U3FQ7P/result.txt`.
+No full firmware or release build, no browser or full race, no flashing.
+Pinned target SDK declarations reviewed read-only; actual target
+linking, mounted LittleFS/POSIX persistence, RTC trust and physical
+behavior remain unverified. See [autonomous design](autonomous-design.md).

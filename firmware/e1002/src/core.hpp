@@ -71,6 +71,8 @@ struct Policy {
     Millis retryInitial = 60000;
     Millis retryMaximum = 900000;
     Millis maxIdleSleep = 300000;
+    bool freshSelectionOnly = false; // autonomous source: select at refresh, not an older pending sample
+    bool persistFrames = true; // immutable standalone assets need no per-cycle cache write
 };
 struct Buffers {
     // Four distinct kFrameSize buffers, allocated in PSRAM on ESP32-S3.
