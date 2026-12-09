@@ -119,3 +119,22 @@ started. Ten focused JavaScript tests covered setup diagnostics, stale result
 rejection, the virtual lab and editor structure. No physical checks, browser
 session, network listener, full race, target firmware or bundle build were run.
 Native Windows behavior of the shared regular-file reader remains pending.
+
+## Delivery-day wizard and workspace recovery (2026-12-09)
+
+Focused single-package Go tests exercised the actual in-process workspace
+backup/restore HTTP handlers and store: invalid and oversized backups,
+supported-version migration, no-write preview, missing/changed/expired or
+replayed receipts, intervening saves, recovery-file creation failure,
+monotonic revision, exact saved recovery download, reopen and reverse restore.
+Focused editor entry-point, existing workspace and setup/PDK1 regressions
+passed. Eighteen focused JS tests checked manual compatibility results,
+bounded inputs, confirmation and unsaved-change guards, replacement theme
+selection, existing readiness/stale-result behavior, virtual lab, structure
+and exact palette quantization. A replacement museum page with its incoming
+midnight theme rendered through the local production HTTP handler and packed
+successfully as a validated 800×480 six-ink PDK1 frame without mutating the
+workspace. Visual browser click-through and canvas acceptance remain unverified.
+Independent source review found no concrete regression in the inspected
+transaction logic. No physical or network device checks, native Windows
+execution, full race, browser, firmware or bundle builds were performed.

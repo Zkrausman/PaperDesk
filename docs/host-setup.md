@@ -22,6 +22,46 @@ When the console prints “PaperDesk is ready,” open http://127.0.0.1:8080 in 
 
 A new workspace has weather, ambient art, daily art, Tonight's Sky and personal museum; optional dashboard/photo/calendar pages remain available. Save the workspace after editing. Theme Studio provides six physical palette presets and custom themes; editor dark mode is independent of the display. In M15–M19 use Setup for the virtual device lab, Widget Studio for reusable native compositions, Adaptive scenes for opt-in local time/daylight scheduling, Photo gallery for private albums and favorites, and Personal museum for curated public-domain art with an optional context card.
 
+### Delivery-day wizard and configuration recovery
+
+Choose **Start setup** on a fresh workspace or **Device lab** on an existing
+one. The five local steps cover identity/specification comparison, current
+scene preview and PNG export, feed input preflight, backup/restore, and first
+physical refresh. Model, resolution, six inks, flash and PSRAM are manually
+reported values: an unknown or mismatching value is not a detected device.
+Even a full reported match does not verify physical wiring, USB, Wi-Fi,
+firmware, or panel operation. The virtual lab remains an accelerated model.
+
+In step four, **Download saved configuration** exports the validated saved
+workspace JSON (up to 64 KiB). It includes pages, themes, schedules, photo
+references and any page-specific location overrides; treat it as private.
+It excludes unsaved edits, actual photo/calendar files, shared location and
+provider configuration, contact details, Wi-Fi/feed tokens and caches. Keep
+independent private backups of other local data if an entire computer or
+profile must be recovered; this wizard never reads or restores those files.
+
+To restore, save any edits first, select a backup file using the local file
+chooser, and review the current/replacement page order, themes, scheduling,
+reference counts, full replacement JSON and native first-page six-ink preview
+using the replacement day/default palette. If an import is missing, the
+preview may be unavailable; restoring references does not copy those imports.
+Check the explicit confirmation box and select **Confirm replacement** only
+if you agree. Preview alone and cancellation do not change the saved workspace.
+The confirmation is tied to the exact backup bytes and saved revision, expires
+after ten minutes, and cannot be replayed; if it becomes stale, preview again.
+
+Before changing the workspace, the host writes and syncs a unique
+`paperdesk-before-restore-*.json` recovery file beside the selected workspace,
+then uses the normal atomic replacement path. If recovery creation fails,
+the restore is stopped. Undo by downloading or selecting that prior
+configuration and repeating the preview/confirmation. Each successful restore
+advances the local revision rather than adopting the imported revision. Reload
+the editor after a restore or an ambiguous failure. Keep the recovery file in
+the private workspace directory; Linux uses the existing file/directory sync
+contract and Windows the existing write-through replacement and inherited
+private ACL. Native Windows crash durability remains unverified. This is a
+source improvement pending the next portable package rebuild.
+
 Page Details includes independent **Show header** and **Show footer** checkboxes (default off). Save per-page preferences after previewing; native images omit product branding and technical diagnostic labels. Essential source/status and museum attribution remain visible.
 
 ## Local data and paths

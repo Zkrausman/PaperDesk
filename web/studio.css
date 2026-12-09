@@ -337,3 +337,29 @@ input[type="checkbox"]{inline-size:15px;block-size:15px;flex:none;}
 .cycle-palette-grid label{display:block;min-width:0;font-weight:650;}
 .cycle-palette-grid select{margin-top:5px;min-width:0;}
 #cycle-status{border-top:1px solid var(--line);padding-top:8px;font-weight:600;color:var(--studio-accent-text);}
+
+/* Delivery-day setup stays within the existing Device Lab and uses the
+   same local editor palette. Restore is a deliberate modal transaction. */
+.setup-wizard{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0;background:var(--panel);display:grid;gap:12px}
+.setup-step-label{font-weight:650;color:var(--ink);font-size:13px}
+.setup-wizard progress{width:100%;accent-color:var(--accent,#39769b);height:9px}
+.setup-wizard h4{font-size:17px;margin:0 0 8px;color:var(--ink)}
+.setup-wizard section[hidden]{display:none}
+.setup-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:9px;margin-top:12px}
+.setup-fields label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
+.setup-fields select{width:100%}
+.setup-wizard ul,.restore-dialog ul{font-size:13px;line-height:1.6;padding-left:20px}
+.setup-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.setup-nav{justify-content:space-between;margin-top:6px}
+.setup-file{max-width:100%;font-size:12px;color:var(--muted)}
+.setup-file-label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.restore-json pre{font-size:11px;max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel);border:1px solid var(--line);padding:10px;border-radius:6px}
+.restore-dialog{width:min(760px,calc(100vw - 28px));max-height:90vh;overflow:auto;padding:22px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.restore-dialog::backdrop{background:#10171399}
+.restore-dialog h2{margin:6px 0;font-size:24px}.restore-dialog h3{font-size:15px;margin:11px 0}
+.restore-comparison{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.restore-comparison section{border:1px solid var(--line);border-radius:9px;padding:12px;overflow-wrap:anywhere}
+#restore-frame{width:100%;max-width:440px;height:auto;aspect-ratio:5/3;display:block;border:1px solid var(--line);}
+#restore-frame[hidden]{display:none}
+.restore-confirm-label{display:flex;gap:8px;align-items:start;font-size:14px;margin:12px 0}
+@media(max-width:650px){.restore-comparison{grid-template-columns:1fr}.restore-dialog{padding:15px}}

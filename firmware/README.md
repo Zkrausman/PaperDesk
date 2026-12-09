@@ -136,6 +136,14 @@ stock firmware/settings). Keep the terminal with the local feed open. Review
 the private configuration locally; never paste credentials, token files,
 private headers, or configured binaries into diagnostic messages.
 
+The host **Start setup / Device lab** wizard guides these steps and compares
+operator-reported specifications to the E1002 target. It can preview and
+export native frames, explain the offline feed preflight, and back up or
+restore saved workspace configuration with explicit confirmation. Its recovery
+copies are host-side workspace JSON, not factory firmware or device storage
+backups. The wizard does not detect, connect to or flash the device and does
+not check the physical acceptance items below automatically.
+
 | Symptom | Safe next check |
 | --- | --- |
 | Setup preview fails or editor unavailable | Confirm the host process is running at its printed loopback address. Check the selected page and local imports. Back up a saved workspace/profile before correcting invalid configuration. |

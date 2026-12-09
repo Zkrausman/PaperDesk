@@ -32,6 +32,7 @@ func newHandler(embedded fs.FS, content *LocalContent, stores ...*WorkspaceStore
 		content.routes(mux, store)
 	}
 	if store != nil {
+		workspaceRestoreRoutes(mux, store)
 		mux.HandleFunc("GET /api/workspace", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, store.Get()) })
 		mux.HandleFunc("PUT /api/workspace", func(w http.ResponseWriter, r *http.Request) {
 			var doc Workspace

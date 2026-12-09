@@ -6,6 +6,7 @@ import { minimumCheckMs,timeMinutes,formatMinutes,canSelectAdaptive,validAdaptiv
 import { compositionPreset,validComposition,moveWidget,newWidget,compositionFile } from "/widget-studio.mjs";
 import { VirtualDevice } from "/virtual-device.mjs";
 import {setupFailureMessage,startupFailureMessage,setupResultCurrent} from "/setup-readiness.mjs";
+import {setupSteps,deviceCompatibility,compatibilityMessage,canPreviewRestore,canConfirmRestore,restorePreviewRequest,maxBackupBytes} from "/setup-wizard.mjs";
 import { HEIGHT, WIDTH, quantizeRGBA } from "/quantize.mjs";
 
 import { pageAtElapsed, photoAtElapsed } from "/rotation.mjs";
@@ -24,6 +25,7 @@ const swatches = $("#swatches");
 const widgetList = $("#widget-list");
 const pageList = $("#page-list");
 const simPanel = $("#simulator-result");
+const restoreDialog = $("#restore-dialog");
 
 let config;
 let scenes = [];
@@ -593,13 +595,14 @@ function exportTheme(){
  try{const data=themeFile(themeDraft);const url=URL.createObjectURL(new Blob([data],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=`paperdesk-${themeDraft.id}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}catch(e){announce(e.message);}
 }
 async function saveWorkspace() {
-  if (saving || !workspace) return;
+  if (saving || !workspace || restoreDialog.open) return;
   const doc={...workspace,scenes:structuredClone(scenes),rotation:structuredClone(config.rotation),themeDefault:workspaceTheme,themeSchedule:structuredClone(themeSchedule),themes:structuredClone(customThemes),photoCuration:structuredClone(photoCuration)};
   saving=true;setSaveStatus("saving","Saving…"); $("#save-workspace").disabled=true;$("#theme-workspace-save").disabled=true;
   try {
     const response=await fetch("/api/workspace",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(doc)});
     const result=await response.json(); if (!response.ok) throw new Error(result.error);
     workspace=result;
+    $("#setup-open").textContent="Device lab";
     dirty=JSON.stringify(scenes)!==JSON.stringify(doc.scenes)||JSON.stringify(config.rotation)!==JSON.stringify(doc.rotation)||workspaceTheme!==doc.themeDefault||JSON.stringify(themeSchedule)!==JSON.stringify(doc.themeSchedule)||JSON.stringify(customThemes)!==JSON.stringify(doc.themes)||JSON.stringify(photoCuration)!==JSON.stringify(doc.photoCuration);
     setSaveStatus(dirty?"dirty":"saved",dirty?"Unsaved changes":"Saved locally");$("#theme-save-status").textContent=dirty?"Unsaved changes":"Workspace and themes saved locally";
   } catch(error) { setSaveStatus("failed","Save failed");$("#theme-save-status").textContent="Save failed";announce(error.message); }
@@ -819,7 +822,6 @@ function selectPage(id, reset = true) {
   syncPhoto();
   syncEditor();
   requestRender();
-  simPanel.hidden = true;
   if(reset) restartRotation();
 }
 
@@ -955,6 +957,7 @@ focusDialog.addEventListener("close",()=>{focusFrame.removeAttribute("src");focu
 function revealPanel(panel){panel.focus({preventScroll:true});panel.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"nearest"});}
 async function requestRender() {
   const version = ++renderVersion;
+  if(!simPanel.hidden)invalidateSetupPreview();
   frameReady=false;
   $("#preview-feedback").textContent="Rendering local preview…";setRenderState("rendering","Rendering");
   const scene = structuredClone(activeScene());
@@ -1036,13 +1039,46 @@ async function downloadFrame() {
   }
 }
 
-let setupCheckPending = false;
+let setupCheckPending = false, setupStep=0;
+let restorePending=null, restorePreviewBusy=false, restoreSending=false, restoreMustReload=false, priorConfigJSON="";
+function paintCompatibility(){
+  if(!config)return;
+  const values={};
+  for(const key of ["model","panel","inks","flash","psram"])values[key]=$("#setup-"+key).value;
+  const report=deviceCompatibility(values,config.device);
+  const list=$("#setup-compatibility");list.replaceChildren();
+  const labels={model:"Model",panel:"Panel",inks:"Native colors",flash:"Flash MiB",psram:"PSRAM MiB"};
+  for(const row of report.rows){
+    const item=document.createElement("li");
+    item.textContent=`${labels[row.key]} · expected ${row.expected} · ${row.state==="match"?"reported match":row.state==="mismatch"?"reported mismatch":"unverified"}`;
+    list.append(item);
+  }
+  $("#setup-compat-status").textContent=compatibilityMessage(report.state);
+}
+function paintSetupWizard(){
+  $("#setup-step-label").textContent=`Step ${setupStep+1} of ${setupSteps.length} · ${setupSteps[setupStep]}`;
+  $("#setup-progress").value=setupStep+1;
+  for(const section of document.querySelectorAll("[data-setup-step]"))section.hidden=Number(section.dataset.setupStep)!==setupStep;
+  $("#setup-back").disabled=setupStep===0;
+  $("#setup-next").textContent=setupStep===setupSteps.length-1?"Done":"Next";
+  paintCompatibility();
+}
+function closeSetupWizard(){simPanel.hidden=true;$("#setup-open").focus({preventScroll:true});}
+function invalidateSetupPreview(){
+  $("#sim-steps").replaceChildren();
+  $("#setup-preview-status").textContent="Preview changed. Check the current scene again.";
+}
 async function runSetupSimulator() {
   const scene = activeScene();
   if (!workspace || !scene) return announce(startupFailureMessage);
+  const wasHidden=simPanel.hidden;
+  simPanel.hidden=false;
+  paintSetupWizard();paintVirtual();
+  if(wasHidden&&!$("#page-editor").hidden)revealPanel(simPanel);
   if (setupCheckPending) return;
   setupCheckPending = true;
-  simPanel.hidden = true;
+  $("#sim-steps").replaceChildren();$("#setup-preview-status").textContent="Checking local scene…";
+  $("#setup-recheck").disabled=true;
   const checked = {sceneId:activeId,version:renderVersion};
   let status;
   try {
@@ -1055,7 +1091,7 @@ async function runSetupSimulator() {
     if (!response.ok) throw new Error("setup check failed");
     const result = await response.json();
     if (!setupResultCurrent(checked,{sceneId:activeId,version:renderVersion},result)) {
-      if (checked.sceneId!==activeId || checked.version!==renderVersion) return announce("Preview changed during the setup check. Open Device lab again for the current page.");
+      if (checked.sceneId!==activeId || checked.version!==renderVersion) return invalidateSetupPreview();
       throw new Error("invalid setup response");
     }
     const list = $("#sim-steps");
@@ -1065,13 +1101,140 @@ async function runSetupSimulator() {
       item.textContent = step;
       list.append(item);
     }
-    simPanel.hidden = false;
-    paintVirtual();
-    if (!$("#page-editor").hidden) revealPanel(simPanel);
+    $("#setup-preview-status").textContent="Local scene validated. Physical device remains unchecked.";
   } catch (_error) {
-    announce(setupFailureMessage(status));
-  } finally {setupCheckPending = false;}
+    $("#setup-preview-status").textContent=setupFailureMessage(status);
+    // Keep the wizard available for recovery and other setup steps even
+    // when the selected scene cannot be rendered.
+  } finally {setupCheckPending = false;$("#setup-recheck").disabled=false;}
 }
+function downloadConfig(blob,name){
+  const url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+async function exportConfig(){
+  if(!workspace)return;
+  try{
+    const response=await fetch("/api/workspace/backup",{cache:"no-store"});
+    if(!response.ok)throw new Error("backup unavailable");
+    downloadConfig(await response.blob(),"paperdesk-workspace.json");
+    $("#setup-backup-status").textContent=dirty?"Downloaded the saved configuration only. Unsaved edits are not included.":"Saved configuration downloaded. Keep it private.";
+  }catch{$("#setup-backup-status").textContent="Could not download the saved configuration. Keep the host running and try again.";}
+}
+function renderRestoreSummary(target,summary){
+  target.replaceChildren();
+  const add=text=>{const li=document.createElement("li");li.textContent=text;target.append(li);};
+  for(const page of summary.pages)add(`${page.title} · ${page.kind}`);
+  add(`Theme: ${summary.themeDefault}; ${summary.customThemes} custom`);
+  add(`Rotation: ${summary.rotationEnabled?"enabled":"off"} · ${summary.intervalMinutes} min${summary.adaptive?" · adaptive":""}`);
+  add(`Day/night: ${summary.dayNight?"enabled":"off"}`);
+  add(`${summary.photoReferences} photo references · ${summary.calendarPages} calendar pages`);
+}
+function paintRestoreConfirm(){
+  $("#restore-confirm").disabled=!canConfirmRestore({receipt:restorePending?.preview.receipt,confirmed:$("#restore-ack").checked,dirty,saving,restoring:restoreSending||restoreMustReload,previewPending:restorePreviewBusy});
+}
+async function renderReplacementFrame(pending){
+  const canvas=$("#restore-frame");
+  canvas.hidden=true;$("#restore-frame-status").textContent="Rendering local replacement preview…";
+  try{
+    const payload=restorePreviewRequest(pending.preview.incoming,themePresets,originalTheme);
+    const response=await fetch("/api/render-content",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    if(!response.ok)throw new Error("preview unavailable");
+    const blob=await response.blob(),url=URL.createObjectURL(blob);
+    try{
+      const img=new Image();img.src=url;await img.decode();
+      if(restorePending!==pending||!restoreDialog.open)return;
+      if(img.naturalWidth!==WIDTH||img.naturalHeight!==HEIGHT)throw new Error("bad frame");
+      const ctx=canvas.getContext("2d",{willReadFrequently:true});
+      ctx.clearRect(0,0,WIDTH,HEIGHT);ctx.drawImage(img,0,0,WIDTH,HEIGHT);
+      const pixels=ctx.getImageData(0,0,WIDTH,HEIGHT);pixels.data.set(quantizeRGBA(pixels.data,WIDTH,HEIGHT,quantizerPalette()));ctx.putImageData(pixels,0,0);
+      canvas.hidden=false;$("#restore-frame-status").textContent="800 × 480 · exact six-ink preview. Uses currently available local imports and the replacement day/default palette.";
+    } finally {URL.revokeObjectURL(url);}
+  }catch{
+    if(restorePending===pending&&restoreDialog.open)$("#restore-frame-status").textContent="Image preview unavailable. The configuration comparison is valid, but imported content may be missing. Restore only if you understand this limitation.";
+  }finally{
+    if(restorePending===pending){restorePreviewBusy=false;paintRestoreConfirm();}
+  }
+}
+async function previewConfigRestore(file){
+  const note=$("#setup-backup-status");
+  if(!file)return;
+  if(!canPreviewRestore({fileSize:file.size,dirty,saving,restoring:restoreSending||restorePreviewBusy||restoreDialog.open})){
+    note.textContent=dirty||saving?"Save your edits before restoring a backup.":`Select a valid workspace JSON file from 1 to ${maxBackupBytes/1024} KiB.`;
+    return;
+  }
+  if(typeof restoreDialog.showModal!=="function"){note.textContent="This browser does not support the restore review dialog.";return;}
+  restorePreviewBusy=true;note.textContent="Validating backup locally…";
+  const baseRevision=workspace.revision;
+  try{
+    const raw=await file.arrayBuffer();
+    const response=await fetch("/api/workspace/restore-preview",{method:"POST",headers:{"Content-Type":"application/json"},body:raw});
+    if(!response.ok)throw new Error("backup not valid");
+    const preview=await response.json();
+    if(dirty||saving||workspace.revision!==baseRevision||simPanel.hidden||$("#page-editor").hidden){note.textContent="The editor changed while checking the backup. Open Device lab and preview the file again.";restorePreviewBusy=false;return;}
+    if(!preview.incoming||!preview.current||!preview.replacement||!/^[a-f0-9]{48}$/.test(preview.receipt))throw new Error("invalid preview");
+    restorePending={raw,preview};priorConfigJSON="";restoreMustReload=false;
+    renderRestoreSummary($("#restore-current"),preview.current);renderRestoreSummary($("#restore-replacement"),preview.replacement);
+    $("#restore-json").textContent=JSON.stringify(preview.incoming,null,2);
+    $("#restore-status").textContent="Review the saved configuration and replacement. No saved settings have changed.";
+    $("#restore-review").hidden=false;$("#restore-result").hidden=true;
+    $("#restore-ack").checked=false;$("#restore-ack").disabled=false;
+    $("#restore-cancel").hidden=false;$("#restore-cancel").disabled=false;
+    $("#restore-confirm").hidden=false;$("#restore-reload").hidden=true;
+    restoreDialog.showModal();paintRestoreConfirm();
+    note.textContent="Backup validated. Replacement requires confirmation.";
+    await renderReplacementFrame(restorePending);
+  }catch{
+    restorePreviewBusy=false;restorePending=null;note.textContent="Backup could not be validated. Choose a supported workspace JSON file; no configuration was replaced.";
+  }
+}
+async function confirmConfigRestore(){
+  if(!canConfirmRestore({receipt:restorePending?.preview.receipt,confirmed:$("#restore-ack").checked,dirty,saving,restoring:restoreSending||restoreMustReload,previewPending:restorePreviewBusy}))return;
+  const pending=restorePending;
+  restoreSending=true;paintRestoreConfirm();$("#restore-cancel").disabled=true;$("#restore-ack").disabled=true;
+  $("#restore-status").textContent="Creating private recovery copy and restoring configuration…";
+  try{
+    const response=await fetch("/api/workspace/restore-confirm",{method:"POST",headers:{"Content-Type":"application/json","X-PaperDesk-Restore-Receipt":pending.preview.receipt,"X-PaperDesk-Restore-Confirm":"restore"},body:pending.raw});
+    const result=await response.json();
+    if(!response.ok&&response.status===500&&result.applied===false&&result.error==="could not create the pre-restore recovery file; saved workspace was not replaced"){
+      $("#restore-status").textContent="Could not create a recovery copy. Saved configuration was not replaced. Check private workspace directory permissions, then cancel and preview again.";
+      restorePending=null;$("#restore-cancel").disabled=false;return;
+    }
+    if(!response.ok&&response.status<500){
+      $("#restore-status").textContent=response.status===409?"Saved configuration changed or preview expired. Cancel and preview again.":"Restore was rejected. Cancel and check the backup.";
+      restorePending=null;$("#restore-cancel").disabled=false;return;
+    }
+    // Any successful or ambiguous replacement requires a fresh load so
+    // the old browser draft cannot overwrite the restored saved state.
+    priorConfigJSON=typeof result.previousJSON==="string"?result.previousJSON:"";
+    const recovery=typeof result.recoveryFile==="string"&&/^paperdesk-before-restore-[a-zA-Z0-9]+\.json$/.test(result.recoveryFile)?result.recoveryFile:"";
+    finishRestoreDialog(response.ok&&result.applied===true,recovery);
+  }catch{finishRestoreDialog(false,"");}
+  finally{restoreSending=false;paintRestoreConfirm();}
+}
+function finishRestoreDialog(success,recovery){
+  restoreMustReload=true;restorePending=null;
+  $("#restore-status").textContent=success?"Configuration restored. Reload the editor to use the saved workspace.":"Restore could not be fully verified. Reload the saved workspace before continuing; do not repeat blindly.";
+  $("#restore-review").hidden=true;$("#restore-result").hidden=false;
+  $("#restore-recovery-note").textContent=recovery?`Previous saved configuration: ${recovery} (beside the workspace file). Keep it private; preview it to undo.`:"Check the workspace directory for a pre-restore recovery file if necessary.";
+  $("#restore-download-prior").hidden=!priorConfigJSON;
+  $("#restore-cancel").hidden=true;$("#restore-confirm").hidden=true;$("#restore-reload").hidden=false;
+  $("#restore-reload").focus();
+}
+$("#setup-back").addEventListener("click",()=>{setupStep=Math.max(0,setupStep-1);paintSetupWizard();});
+$("#setup-next").addEventListener("click",()=>{if(setupStep===setupSteps.length-1)return closeSetupWizard();setupStep++;paintSetupWizard();});
+for(const key of ["model","panel","inks","flash","psram"])$("#setup-"+key).addEventListener("change",paintCompatibility);
+$("#setup-recheck").addEventListener("click",runSetupSimulator);
+$("#setup-download").addEventListener("click",downloadFrame);
+$("#setup-backup").addEventListener("click",exportConfig);
+$("#setup-restore-file").addEventListener("change",e=>{const file=e.target.files[0];e.target.value="";previewConfigRestore(file);});
+$("#restore-ack").addEventListener("change",paintRestoreConfirm);
+$("#restore-confirm").addEventListener("click",confirmConfigRestore);
+$("#restore-cancel").addEventListener("click",()=>{if(!restoreSending&&!restoreMustReload)restoreDialog.close();});
+restoreDialog.addEventListener("cancel",e=>{if(restoreSending||restoreMustReload)e.preventDefault();});
+restoreDialog.addEventListener("close",()=>{restorePending=null;restorePreviewBusy=false;priorConfigJSON="";$("#restore-json").textContent="";$("#restore-current").replaceChildren();$("#restore-replacement").replaceChildren();$("#restore-frame").hidden=true;$("#setup-restore-file").focus({preventScroll:true});});
+$("#restore-download-prior").addEventListener("click",()=>{if(priorConfigJSON)downloadConfig(new Blob([priorConfigJSON],{type:"application/json"}),"paperdesk-before-restore.json");});
+$("#restore-reload").addEventListener("click",()=>location.reload());
 
 function virtualTime(seconds) {
  const n=Math.max(0,Math.floor(seconds));return `${Math.floor(n/3600)}h ${String(Math.floor(n%3600/60)).padStart(2,"0")}m ${String(n%60).padStart(2,"0")}s`;
@@ -1140,6 +1303,7 @@ async function start() {
     activeId=config.rotation.pageIds[0];
     if(cycleEnabled())await refreshThemeCycle(false);
     setSaveStatus(workspace.revision?"saved":"dirty",workspace.revision?"Saved locally":"Not saved");
+    $("#setup-open").textContent=workspace.revision?"Device lab":"Start setup";
     $("#rotation-enabled").checked=config.rotation.enabled;
     setRotationRunning(config.rotation.enabled);
     $("#page-count").textContent = String(scenes.length).padStart(2, "0");
@@ -1176,7 +1340,7 @@ titleInput.addEventListener("input", () => {
 
 $("#download").addEventListener("click", downloadFrame);
 $("#setup-open").addEventListener("click", runSetupSimulator);
-$("#sim-close").addEventListener("click", () => { simPanel.hidden = true;$("#setup-open").focus({preventScroll:true}); });
+$("#sim-close").addEventListener("click", closeSetupWizard);
 $("#virtual-offer").addEventListener("click",offerVirtualFrame);
 $("#virtual-wake").addEventListener("click",()=>virtualAction(()=>virtualDevice.wake()));
 $("#virtual-network").addEventListener("click",()=>virtualAction(()=>virtualDevice.wifi(!virtualDevice.online)));
