@@ -8,8 +8,11 @@ on:
     paths:
       - 'frontend/**'
       - 'internal/paperdesk/modern_studio*'
+      - 'internal/paperdesk/server.go'
+      - 'internal/paperdesk/server_test.go'
       - 'modern_assets*'
       - 'main.go'
+      - 'main_test.go'
       - '.github/workflows/modern-ui.yml'
 permissions:
   contents: read
@@ -54,7 +57,7 @@ jobs:
       - name: Legacy quantizer and setup regressions
         run: node --test web/quantize.test.mjs web/setup-readiness.test.mjs web/setup-wizard.test.mjs web/studio-structure.test.mjs
       - name: Local Go route and restore regressions
-        run: go test -count=1 ./internal/paperdesk -run '^(TestModernStudio|TestWorkspaceRestore|TestSetup|TestFrame)'
+        run: go test -count=1 ./internal/paperdesk -run '^(TestEmbeddedStaticMIME|TestModernStudio|TestWorkspaceRestore|TestSetup|TestFrame)'
       - name: Embedded production bundle acceptance
         run: go test -tags modernui -count=1 . -run '^(TestModernEmbeddedBundle|TestEmbeddedEditorEntryPoint)$'
       - name: Compile tagged host without external Go dependencies

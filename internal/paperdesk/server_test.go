@@ -225,3 +225,31 @@ func TestSetupReadinessUsesSavedSceneAndNeverClaimsDeviceCheck(t *testing.T) {
 		t.Fatalf("setup parser echoed supplied fields: %d: %s", response.Code, response.Body.String())
 	}
 }
+
+func TestEmbeddedStaticMIMEIndependentOfHost(t *testing.T) {
+	web := fstest.MapFS{
+		"web/index.html": &fstest.MapFile{Data: []byte("<html></html>")},
+		"web/module.mjs": &fstest.MapFile{Data: []byte("export const fixture = true;")},
+		"web/script.js":  &fstest.MapFile{Data: []byte("const fixture = true;")},
+		"web/style.css":  &fstest.MapFile{Data: []byte("body {}")},
+	}
+	h := NewHandler(web)
+	for _, tc := range []struct{ path, media string }{
+		{"/module.mjs", "text/javascript; charset=utf-8"},
+		{"/script.js", "text/javascript; charset=utf-8"},
+		{"/style.css", "text/css; charset=utf-8"},
+	} {
+		for _, method := range []string{"GET", "HEAD"} {
+			r := httptest.NewRecorder()
+			h.ServeHTTP(r, httptest.NewRequest(method, tc.path, nil))
+			if r.Code != 200 || r.Header().Get("Content-Type") != tc.media || r.Header().Get("X-Content-Type-Options") != "nosniff" {
+				t.Fatalf("%s %s: %d %s", method, tc.path, r.Code, r.Header().Get("Content-Type"))
+			}
+		}
+	}
+	r := httptest.NewRecorder()
+	h.ServeHTTP(r, httptest.NewRequest("GET", "/missing.mjs", nil))
+	if r.Code != 404 || strings.Contains(r.Header().Get("Content-Type"), "javascript") {
+		t.Fatal("missing asset misrepresented")
+	}
+}

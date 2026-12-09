@@ -70,6 +70,9 @@ func WithModernStudio(classic http.Handler, bundle fs.FS) http.Handler {
 			return
 		}
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		if media := embeddedAssetMIME(name); media != "" {
+			w.Header().Set("Content-Type", media)
+		}
 		http.ServeContent(w, r, path.Base(name), time.Time{}, bytes.NewReader(data))
 	}))
 }

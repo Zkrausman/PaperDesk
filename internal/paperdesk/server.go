@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"mime"
 	"net/http"
+	"path"
+	"strings"
 	"time"
 )
 
@@ -60,8 +62,32 @@ func newHandler(embedded fs.FS, content *LocalContent, stores ...*WorkspaceStore
 	if err != nil {
 		panic(err)
 	}
-	mux.Handle("/", http.FileServer(http.FS(web)))
+	static := http.FileServer(http.FS(web))
+	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Go's MIME database can depend on the Windows registry. Explicitly
+		// identify the shipped modules so nosniff does not block the editor.
+		name := strings.TrimPrefix(r.URL.Path, "/")
+		if media := embeddedAssetMIME(name); media != "" && fs.ValidPath(name) {
+			if info, err := fs.Stat(web, name); err == nil && !info.IsDir() {
+				w.Header().Set("Content-Type", media)
+			}
+		}
+		static.ServeHTTP(w, r)
+	}))
 	return securityHeaders(mux)
+}
+
+func embeddedAssetMIME(name string) string {
+	switch path.Ext(name) {
+	case ".js", ".mjs":
+		return "text/javascript; charset=utf-8"
+	case ".css":
+		return "text/css; charset=utf-8"
+	case ".html":
+		return "text/html; charset=utf-8"
+	default:
+		return ""
+	}
 }
 
 func securityHeaders(next http.Handler) http.Handler {

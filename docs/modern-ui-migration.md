@@ -110,6 +110,12 @@ workspace restore, setup, frame validation and the classic entry point.
 The browser APIs in the client-path unit tests are fixtures, not a browser.
 The branch-scoped hosted matrix is configured to
 build and test the actual Vite bundle on Linux and Windows without deployment.
+A first hosted run (48364586120, source e781c64) passed Linux but exposed a
+pre-existing Windows MIME registration mismatch for classic `.mjs` assets.
+The correction defines exact embedded JS/MJS/CSS MIME headers in-process,
+without altering host MIME registries or the nosniff protection. Focused
+GET/HEAD and missing-asset checks passed locally; the corrected head is
+rechecked by the same hosted matrix.
 A hosted run, browser acceptance, exact canvas/pixel fidelity in real browser,
 native Windows runtime and deterministic release remain separate evidence;
 no local heavy job was executed for this slice.
