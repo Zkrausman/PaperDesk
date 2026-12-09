@@ -1,10 +1,11 @@
 # E1002 standalone configure-and-send · feasibility design
 
-**2026-12-09 · proposed, not implemented.** Owner requires an E1002 to continue
-routine operation after the PaperDesk host stops, including reboot. Start this
-milestone after React/PWA parity and the planned bug bash. The existing
-read-only host feed remains a supported fallback. No firmware, partition,
-credentials, SD initialization or physical test was performed for this design.
+**2026-12-09 · host-only v1 slice implemented; target still proposed.** Owner
+requires an E1002 to continue routine operation after the PaperDesk host stops,
+including reboot. Following the lightweight bug-bash rounds, the owner
+authorized this bounded offline slice while heavier acceptance remains gated.
+The existing read-only host feed is unchanged. No firmware, partition,
+credentials, SD initialization or physical device test was performed.
 
 ## Verified hardware and allocation
 
@@ -75,7 +76,7 @@ Actual filesystem free-space and reserve checks are required before writes;
 failure leaves existing generation untouched. Do not format a partition to
 meet the budget. Treat existing files as occupied, not free.
 
-Future host packer must expose an offline dry-run: deduplicated asset count
+The implemented host packer exposes an offline dry-run: deduplicated asset count
 and actual bytes per scene, serialized manifest/schedule, per-asset digests,
 exact total package bytes and two-generation + reserve requirement. Show
 measured device capacity only after an authorized handshake. Distinguish
@@ -153,7 +154,7 @@ certificate, redirect, unexpected format/length or unreachable network must
 never disable validation or replace last-good. No new service or live
 provider request now.
 
-## Host-disconnected simulator plan (next implementation increment)
+## Target integration plan (future increment)
 
 Reuse portable firmware/e1002/src/core.* panel/transport/cache abstractions.
 Add a deterministic BundleStore, ScheduleStore, CivilTimeSource
@@ -175,6 +176,145 @@ buffer, boot/cooldown, BUSY timeout or daily maintenance.
   offline with no external calls. Count serialized bytes, write attempts,
   changed records, wakes and clean-cache maintenance with zero writes.
 - Target compile/physical tests only in separately authorized slot; physical
-  fault/power-loss tests while panel idle. No simulator or firmware code has
-  been built for this design. Begin with bounded fixtures before claiming
-  autonomy.
+  fault/power-loss tests while panel idle. No target code or target firmware has been built for this design. The
+  implemented host-only v1 slice below begins with bounded fixtures; do not
+  infer physical autonomy.
+
+
+## Implemented host-only v1 wire format and deterministic simulator
+
+`internal/standalone` and `cmd/standalone-bundle` implement the first
+standalone slice. The device adapter, existing feed, credentials and workspace
+are unchanged. The v1 scope is **explicitly approved timeless static PDK1
+frames** and a repeating UTC duration schedule; it does not interpret labels
+or detect stale art automatically. It does not support civil/DST rules,
+validity-limited live data, a location or timezone table, RTC access, direct
+provider requests, a provisioning transport or cryptographic authentication.
+A caller explicitly chooses a timeless fallback. UTC is accepted only when
+explicitly trusted and within 1970–2100; before the anchor, invalid/VL/unknown
+time selects that fallback. Static repeats have no calendar expiry.
+
+All integers are unsigned big-endian except the signed 64-bit UTC epoch
+seconds. All hashes are SHA-256 over the exact wire bytes. There are no
+paths, filenames, titles, scripts, compression, account fields or secrets
+in the format. PDK1 CRC and every nibble remain subject to the existing
+frame validator. SHA-256 and CRC detect accidental corruption; **neither
+authenticates a provisioner**.
+
+| Record | Fields and offsets (bytes) |
+|---|---|
+| PDB1 32-byte asset header | 0 magic (4); 4 schema u16 (1); 6 profile u16 (1=E1002); 8 width u16 (800); 10 height u16 (480); 12 palette count u8 (6); 13 encoding u8 (1=PDK1); 14 distinct asset count u16 (1–20); 16 generation u64 (>0); 24 total bundle bytes u32; 28 manifest bytes u32 |
+| PDB1 manifest entries | starting at 32, one 36-byte entry per asset: 32-byte SHA-256, u32 frame length **192020**; implicit offsets follow the entries. Contiguous PDK1 bytes then follow, in entry order. No trailing bytes or duplicate digest. |
+| PDS1 64-byte schedule header | 0 magic (4); 4 schema u16; 6 profile u16; 8 generation u64; 16 SHA-256 of complete PDB1 (32); 48 UTC anchor i64; 56 slot count u16 (1–32); 58 fallback zero-based asset index u16; 60 total bytes u32 |
+| PDS1 schedule entries | starting at 64, 4 bytes each: asset index u16 and dwell minutes u16 (5–1440). Repeats permitted. Final 32 bytes are SHA-256 of all preceding PDS1 bytes. |
+| PDP1 16-byte offline envelope | 0 magic (4); 4 bundle bytes u32; 8 schedule bytes u32; 12 total envelope bytes u32, followed by the exact PDB1 then PDS1 records. It is a host export, not a third stored generation. |
+
+The actual maximum with **20 distinct frames** and 20 scheduled slots is
+3,841,152 bundle bytes (752 manifest + 3,840,400 PDK1), 176 schedule bytes,
+3,841,344 bytes in the offline envelope. At 32 schedule slots the config
+record is 224 bytes. The explicit 4 MiB and 16 KiB hard caps still apply.
+The receipt distinguishes the actual envelope bytes, actual bundle/config
+bytes, per-asset digests/bytes, required new stage free bytes
+(`bundle + schedule + 4 MiB`, before reclaim) and two equal generations
+plus existing cache/future-data/reserve budgets. It does not claim measured
+LittleFS capacity or account for filesystem overhead; the target must
+measure and enforce real free units separately.
+
+### Journal and offline cycle semantics
+
+The backend contract models durable record bytes and distinguishes absence,
+known invalid data, unsupported versions/profiles and indeterminate reads.
+The two-slot journal verifies the complete pair before staging, chooses the
+known inactive slot, never modifies the active generation, retires inactive
+records, syncs/read-verifies PDB1 then commits PDS1 last. No third asset copy
+is staged in the modeled storage. A reported write/readback ambiguity holds
+the prior active generation and blocks further writes until an explicit
+reopen. On reboot a complete durably readable higher-generation pair can win
+even if the previous commit response was uncertain; a torn pair never wins.
+A known corrupt newer pair falls back to the previous complete pair.
+Indeterminate or recognizable unsupported records block provisioning;
+a readable verified fallback can still be displayed. Equal generations
+are ambiguous and never activated. Explicit rollback reissues the previous
+assets/schedule as a new higher generation with the current slot untouched.
+
+`MemoryBank` models occupied/free bytes, slot contents and write counts; a
+reopened `Journal` reads the same modeled durable slot bytes. Fault-injection
+fixtures model torn writes, sync and read failures, not real filesystem sync
+or flash wear. The host model freely copies bounded generations for
+validation; the target must stream validation and use fixed frame buffers
+and exclusive provisioning (do not transplant the host memory footprint
+into 8 MiB PSRAM). `Simulator` provisions only with simulated host connected
+and panel idle; disconnecting does not change schedule selection. On
+simulated reboot it reopens the journal and honors a fresh 5-minute hold,
+then selects from trusted UTC or the fallback. The latest eligible slot
+wins; no catch-up burst. Panel operations use monotonic seconds, 5-minute
+post-completion spacing, one immutable in-flight identity, 180-second
+BUSY timeout/fault latch and 24-hour unchanged-frame maintenance, consistent
+with the existing portable Engine policy. A timeout/interruption never
+confirms pending content; no verified generation leaves the panel untouched.
+Routine cycles, maintenance and reboot write **zero** bundle/config bytes.
+This is a Go model, not an implementation or physical verification of the
+C++ ESP32 Engine/driver and not a battery/power claim.
+
+### Offline CLI (Linux/Windows host)
+
+Select already-validated, timeless PDK1 files. The example uses explicitly
+selected local fixture paths; pack PNG samples with the existing
+`cmd/pack-frame` if needed. Only `-out` creates a new package; it refuses
+existing files. With no output argument it is a dry run. `-simulate` uses
+the host memory bank and reports modeled—not measured—capacity; it needs
+no host server, Wi-Fi, RTC, USB or panel.
+
+```sh
+go run ./cmd/standalone-bundle -repeat-static -generation 1 -anchor 2026-12-09T00:00:00Z -frame gallery.pdk -frame landscape.pdk -fallback gallery.pdk -dwells 30,45 -simulate
+go run ./cmd/standalone-bundle -repeat-static -generation 1 -anchor 2026-12-09T00:00:00Z -frame gallery.pdk -frame landscape.pdk -fallback gallery.pdk -dwells 30,45 -out sample.pdp
+go run ./cmd/standalone-bundle -inspect sample.pdp -simulate
+```
+
+`-frame` order defines repeating slots; `-interval` supplies a uniform
+default, `-dwells` supplies one dwell per frame. `-model-capacity` and
+`-model-occupied` optionally adjust synthetic free-space input. Static
+acknowledgement is mandatory for creation. No actual account/photo/calendar
+data was used, and the envelope itself is private local data if real frames
+are selected later.
+
+### Evidence · 2026-12-09
+
+Focused Go fixture tests cover exact limits/dedup/order, independent
+golden wire bytes, malformed records, valid CRC but non-palette bytes,
+unknown format/ambiguous-read preservation, exact free-space boundary,
+interrupted inactive staging, readback/commit uncertainty, rollback,
+offline reboot, clock correction/fallback, no catch-up, BUSY latch and
+maintenance. The new unsupported-version preservation regression first
+failed (older reader classified the record as expendable); it now blocks
+writes while retaining the readable fallback. CLI fixtures cover dry run,
+inspection, no-clobber and receipt privacy. Existing frame/feed focused
+regressions passed.
+
+Actual CLI run with existing **synthetic** gallery and landscape PDK1
+fixtures and repeated gallery (three slots, two unique assets):
+384,144 bundle + 108 schedule + 16 envelope = **384,268 bytes**,
+SHA-256 `717ef9d08e007ddb1f1fd0c45dca6a686d0475f6f48f396a885cf9e7f38bfa93`.
+Inspecting the same package reported the same digest, selected both
+frames after simulated host disconnect, recovered generation 1 after
+simulated reboot with unknown RTC using the explicit gallery fallback,
+two provisioning record writes, zero routine writes. Model free bytes:
+22,169,268 given the historical gross allocation and reserved occupied
+bytes; this is not real device storage evidence. The local output/receipts
+are ignored under `.paperdesk/standalone-tmp/`, not committed.
+
+The independent golden fixture uses two generated PDK1 frames (white
+payload with the first two bytes set by base-six digits), generation 7,
+fixture UTC midnight 2026-12-09, slots (asset 0,5), (asset 1,30),
+(asset 0,1440), fallback 1. An independent Python stdlib struct/CRC/hash
+calculation produced package SHA-256
+`584120fac0841940376b05520f084179a79930560db1cc2d42ec769eb2fb6c8c`,
+fixed in the Go regression. No additional dependency, target toolchain
+build, release, provider connection or hardware operation was run.
+
+Next separate gates: port the wire parser and two-slot storage to the
+portable C++ core/target with authentication and actual filesystem
+free-space/sync checks; trusted RTC/civil transition tables and finite
+validity-limited scenes; targeted direct-provider/TLS feasibility;
+compile and physical acceptance only with owner authorization. The
+unfinished browser/PWA/release heavy acceptance stays separately gated.

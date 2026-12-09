@@ -259,3 +259,14 @@ func NewDeviceFeed(paths []string, intervalMinutes int, token string, elapsed fu
 		_, _ = w.Write(data)
 	}), nil
 }
+
+// ReadLocalDeviceArtifact uses the existing bounded no-follow regular-file
+// reader for explicitly selected offline device packages. It does not start
+// a listener or expose file content/path in errors. The caller must perform
+// its own format validation.
+func ReadLocalDeviceArtifact(path string, maxBytes int) ([]byte, error) {
+	if maxBytes <= 0 || maxBytes > 8<<20 {
+		return nil, errors.New("invalid local artifact size bound")
+	}
+	return readDeviceFile(path, maxBytes)
+}

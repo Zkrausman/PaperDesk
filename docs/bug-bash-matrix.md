@@ -104,10 +104,10 @@ Remaining heavy gate: actual desktop/mobile visual and keyboard interactions,
 PWA install/update/offline browser and CacheStorage inspection, release
 packaging/launch, full race and target firmware build. Native Windows
 interactive runtime and physical panel acceptance are separate gates. Keep
-classic as the default and autonomous E1002 implementation on hold until
-full acceptance.
+classic as the default and target integration on hold unless separately
+authorized.
 
-After full parity + bug bash, the separate
-[autonomous E1002 design](../firmware/autonomous-design.md) begins with
-host-disconnected simulation; target compilation/physical flash/provider
-capabilities remain separate authority gates.
+After the two lightweight rounds, the owner explicitly authorized the
+[standalone E1002 host-only v1 slice](../firmware/autonomous-design.md)
+while the remaining heavy acceptance is pending. This does not authorize
+target compiler/physical flash/provider or deployment operations.

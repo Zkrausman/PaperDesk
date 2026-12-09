@@ -1,0 +1,44 @@
+name: PaperDesk standalone host simulation
+# Focused host-only acceptance. No actual device, network provider, release
+# upload, ESP32 toolchain, browser, credentials, or deployment.
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/audit-host-correctness]
+    paths:
+      - 'internal/standalone/**'
+      - 'cmd/standalone-bundle/**'
+      - 'internal/paperdesk/frames.go'
+      - '.github/workflows/standalone-ci.yml'
+permissions:
+  contents: read
+jobs:
+  standalone:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      GOTOOLCHAIN: local
+      GOPROXY: 'off'
+      GOSUMDB: 'off'
+      CGO_ENABLED: '0'
+      GOAMD64: v1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: '1.26.8'
+          cache: false
+      - name: Bundle, journal, offline cycle and CLI
+        run: go test -count=1 ./internal/standalone ./cmd/standalone-bundle
+      - name: Existing frame and feed regressions
+        run: go test -count=1 ./internal/paperdesk -run '^(TestFrameWireFormatPaletteChecksum|TestFramePublishAndFeedOnlyValidatedPayload|TestStorageClearFrame|TestDeviceFilePreflightRejectsNonRegularAndOversized)$'
+      - name: Focused vet
+        run: go vet ./internal/standalone ./cmd/standalone-bundle
+      - name: Compile standalone CLI
+        run: go build -mod=readonly -trimpath -buildvcs=false ./cmd/standalone-bundle

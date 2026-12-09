@@ -180,9 +180,9 @@ go run ./cmd/device-feed -addr 192.168.1.10:8081 -token-file .paperdesk/device/f
 3. Keep the device connected to the local network. Allow normal polling, retry backoff, and the five-minute post-refresh cooldown; do not power-cycle or repeatedly press refresh. If a preceding frame is still in flight, the white candidate waits. Wait for the accepted full-refresh serial status and verify the actual panel is uniformly white and idle. If the verified frame was already white, no extra refresh is required merely to repeat the request. An offline/busy/faulted device cannot be cleared by this feed until it recovers safely; the command does not override the fault latch. The separate five-second green-button procedure in Seeed's owner guide applies only to factory firmware.
 4. After visually confirming the white image and that the panel is idle, switch the device off for storage using the hardware power switch and stop the clear feed. Do not resume the normal playlist first. A successfully cached blank frame is the last-good frame on an offline reboot; if cache saving failed, the older cache may still be recovered. The clear workflow changes displayed content; it does not securely erase flash, the older journal slot, original photos, workspace, or calendar data. Restore the ordinary feed before the next use when desired.
 
-## Future autonomous-device design
+## Autonomous device · host-only v1
 
-The [standalone feasibility and storage budget](autonomous-design.md) is queued after React/PWA parity and the [two-round bug bash](../docs/bug-bash-matrix.md). It is a design only; the existing feed remains the supported fallback.
+The [standalone feasibility, wire format, storage budget and offline CLI](autonomous-design.md) now include a versioned static-frame package and deterministic host-only activation/rollback/cycle model after the two lightweight [bug-bash rounds](../docs/bug-bash-matrix.md). It does not yet run on the E1002 or transfer real configuration; the existing feed remains unchanged. Target integration, authenticated provisioning, RTC/civil time, live data and physical acceptance remain separate gates.
 
 ## Physical acceptance checklist (all pending)
 

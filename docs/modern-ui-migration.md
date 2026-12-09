@@ -233,15 +233,17 @@ mobile installability, restore and offline interaction); retain classic fallback
 until that gate is complete. No change to the standalone firmware milestone
 ordering or physical panel safety requirements.
 
-## Queued after React/PWA parity and planned bug bash: autonomous E1002
+## Autonomous E1002 · separate gated work
 
 Detailed [standalone capacity/design](../firmware/autonomous-design.md) and [two-round bug-bash matrix](bug-bash-matrix.md) are recorded separately.
 
 Owner requires configure-and-send autonomous E1002 routine operation without
-a continuously running host service. This is a **future firmware milestone**,
-not a capability of the current preview/feed implementation. Start with a
-bounded architecture/feasibility specification and portable simulation of
-host-disconnected cycles, before target implementation:
+a continuously running host service. After the two lightweight bug-bash
+rounds, the owner explicitly authorized the offline host-only v1 package and
+simulation slice while heavier acceptance remains gated. It is not a capability
+of the current ESP32 target or preview/feed implementation. The detailed wire
+format and host CLI are in the standalone design linked above; remaining
+target architecture and acceptance requirements include:
 
 - Versioned persisted device schedule/config plus a bounded bundle of
   pre-rendered native frames and explicitly supported scene data; define
@@ -265,5 +267,5 @@ host-disconnected cycles, before target implementation:
   exclusive heavy verification window. No claim that all dynamic providers
   or scene types can run on the MCU until demonstrated.
 
-No firmware implementation, actual device/credential/config change or
+No target firmware implementation, actual device/credential/config change or
 provisioning is performed during this UI migration slice.
