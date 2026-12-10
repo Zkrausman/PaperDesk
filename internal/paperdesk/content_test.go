@@ -214,6 +214,51 @@ func TestCalendarRecurringExceptionsAndLimits(t *testing.T) {
 		t.Fatal("accepted oversized file")
 	}
 }
+func TestCalendarManualImportRejectsEmbeddedCalendarComponents(t *testing.T) {
+	valid := vevent("DTSTART:20261208T090000Z\nSUMMARY:Valid")
+	for _, component := range []string{
+		"BEGIN:VCALENDAR\nEND:VCALENDAR\n",
+		"BEGIN:VALARM\nBEGIN:VCALENDAR\nEND:VCALENDAR\nEND:VALARM\n",
+	} {
+		if _, err := ParseICS(ics(component+valid), "UTC"); err == nil {
+			t.Fatalf("ordinary import accepted an embedded VCALENDAR: %q", component)
+		}
+	}
+}
+func TestCalendarDailyRecurrencesKeepWallTimeAcrossDST(t *testing.T) {
+	cases := []struct {
+		name, zone, event, date, want string
+	}{
+		{"spring gap DTSTART counts only valid local starts", "America/New_York", "DTSTART;TZID=America/New_York:20260307T023000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Spring series", "2026-03-07", "2026-03-07 02:30 -0500"},
+		{"spring gap is skipped without consuming COUNT", "America/New_York", "DTSTART;TZID=America/New_York:20260307T023000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Spring series", "2026-03-08", ""},
+		{"spring series retains wall time after offset change", "America/New_York", "DTSTART;TZID=America/New_York:20260307T023000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Spring series", "2026-03-09", "2026-03-09 02:30 -0400"},
+		{"spring series final counted start", "America/New_York", "DTSTART;TZID=America/New_York:20260307T023000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Spring series", "2026-03-10", "2026-03-10 02:30 -0400"},
+		{"spring series stops after COUNT", "America/New_York", "DTSTART;TZID=America/New_York:20260307T023000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Spring series", "2026-03-11", ""},
+		{"fall repeated hour uses its first occurrence", "Europe/Berlin", "DTSTART;TZID=Europe/Berlin:20261024T023000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Fall series", "2026-10-25", "2026-10-25 02:30 +0200"},
+		{"fall series retains wall time after offset change", "Europe/Berlin", "DTSTART;TZID=Europe/Berlin:20261024T023000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Fall series", "2026-10-26", "2026-10-26 02:30 +0100"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			events, err := ParseICS(ics(vevent(tc.event)), tc.zone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			items, err := agendaItems(events, dayIn(t, tc.date, tc.zone))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.want == "" {
+				if len(items) != 0 {
+					t.Fatalf("unexpected recurrence: %+v", items)
+				}
+				return
+			}
+			if len(items) != 1 || items[0].Start.Format("2006-01-02 15:04 -0700") != tc.want {
+				t.Fatalf("recurrence = %+v, want %s", items, tc.want)
+			}
+		})
+	}
+}
 func TestContentRoutesAndDurability(t *testing.T) {
 	root := t.TempDir()
 	store, e := OpenWorkspace(filepath.Join(root, "workspace.json"))

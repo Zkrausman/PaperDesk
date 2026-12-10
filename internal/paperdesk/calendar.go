@@ -322,7 +322,7 @@ func parseICS(data []byte, zone string, strictSnapshot bool) ([]event, error) {
 				return nil, errors.New("invalid ICS component name or parameters")
 			}
 			component := strings.ToUpper(p.value)
-			if strictSnapshot && component == "VCALENDAR" {
+			if component == "VCALENDAR" {
 				return nil, errors.New("nested calendar is not supported")
 			}
 			if len(stack) >= 8 {
