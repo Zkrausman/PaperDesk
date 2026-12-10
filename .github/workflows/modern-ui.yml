@@ -69,7 +69,7 @@ jobs:
       - name: Embedded production bundle acceptance
         run: go test -tags modernui -count=1 . -run '^(TestModernEmbeddedBundle|TestModernSceneDefaultsRenderThroughHost|TestEmbeddedEditorEntryPoint|TestCustomWidgetEntryPoint|TestAdaptiveSelectionEntryPoint|TestClassicIconAssets)$'
       - name: Compile tagged host without external Go dependencies
-        run: go build -tags modernui -mod=readonly -trimpath -buildvcs=false .
+        run: go build -o "${{ runner.temp }}/paperdesk-modern" -tags modernui -mod=readonly -trimpath -buildvcs=false .
       - name: Verify private Linux and Windows portable packages
         if: runner.os == 'Linux'
         run: python3 tools/build_host_release.py --modern --verify --milestone m26 --out "${{ runner.temp }}/paperdesk-m26"
