@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -66,5 +67,27 @@ func TestFeedOfflineCheck(t *testing.T) {
 	err := runFeed([]string{"-check", "-frame", frame, "-token-file", tokenFile}, &out)
 	if err == nil || !strings.Contains(err.Error(), "32–128") || strings.Contains(err.Error(), token) {
 		t.Fatal("invalid token not safely diagnosed")
+	}
+}
+
+func TestFeedOfflineCheckDoesNotBind(t *testing.T) {
+	dir := t.TempDir()
+	frame := filepath.Join(dir, "sample.pdk")
+	if err := paperdesk.PublishFrame(frame, paperdesk.StorageClearFrame()); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+
+	var out bytes.Buffer
+	err = runFeed([]string{"-check", "-addr", listener.Addr().String(), "-frame", frame}, &out)
+	if err != nil {
+		t.Fatalf("offline preflight tried to bind an occupied port: %v", err)
+	}
+	if !strings.Contains(out.String(), "No device or listener was checked") || !strings.Contains(out.String(), "no listener was started") {
+		t.Fatalf("offline preflight did not state its limit: %q", out.String())
 	}
 }

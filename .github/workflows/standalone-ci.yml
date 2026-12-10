@@ -4,13 +4,15 @@ name: PaperDesk standalone host simulation
 on:
   workflow_dispatch:
   push:
-    branches: [codex/audit-host-correctness]
+    branches: [master, 'codex/**']
     paths:
       - 'internal/standalone/**'
       - 'cmd/standalone-bundle/**'
       - 'internal/provision/**'
       - 'cmd/standalone-provision/**'
       - 'internal/paperdesk/frames.go'
+      - 'internal/paperdesk/frames_test.go'
+      - 'cmd/device-feed/**'
       - 'firmware/e1002/src/standalone*'
       - 'firmware/e1002/src/provision*'
       - 'firmware/e1002/private_config.example.h'
@@ -46,8 +48,8 @@ jobs:
           cache: false
       - name: Bundle, journal, offline cycle and CLI
         run: go test -count=1 ./internal/standalone ./cmd/standalone-bundle ./internal/provision ./cmd/standalone-provision
-      - name: Existing frame and feed regressions
-        run: go test -count=1 ./internal/paperdesk -run '^(TestFrameWireFormatPaletteChecksum|TestFramePublishAndFeedOnlyValidatedPayload|TestStorageClearFrame|TestDeviceFilePreflightRejectsNonRegularAndOversized)$'
+      - name: Device feed, status auth and frame regressions
+        run: go test -count=1 ./cmd/device-feed ./internal/paperdesk -run '^(TestFeedOfflineCheck|TestFeedOfflineCheckDoesNotBind|TestFrameWireFormatPaletteChecksum|TestFramePublishAndFeedOnlyValidatedPayload|TestStorageClearFrame|TestDeviceFilePreflightRejectsNonRegularAndOversized)$'
       - name: Focused vet
         run: go vet ./internal/standalone ./cmd/standalone-bundle ./internal/provision ./cmd/standalone-provision
       - name: Compile standalone package and local provisioning CLIs

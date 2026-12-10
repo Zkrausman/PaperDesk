@@ -130,6 +130,9 @@ func TestFramePublishAndFeedOnlyValidatedPayload(t *testing.T) {
 	if w := request("GET", "/status", ""); w.Code != 401 {
 		t.Fatal("unauthenticated status exposed", w.Code)
 	}
+	if w := request("GET", "/status", "Bearer wrong"); w.Code != 401 || w.Header().Get("WWW-Authenticate") != "Bearer" || strings.Contains(w.Body.String(), token) || strings.Contains(w.Body.String(), first) {
+		t.Fatal("invalid bearer exposed status or omitted challenge", w.Code, w.Body.String())
+	}
 	auth := "Bearer " + token
 	if w := request("POST", "/frame", auth); w.Code != 405 {
 		t.Fatal(w.Code)

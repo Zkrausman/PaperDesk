@@ -611,16 +611,18 @@ The pinned SDK header/API and entropy symbols were reviewed
 read-only. No full target build, race, browser, bundle, physical
 serial open, actual secrets or flash changes in this increment.
 
-Next exclusive slot: compile default and fixture-enabled target
-against the pinned toolchain with synthetic flags only; sanitizer
-and portable package proof, no physical flashing. Later owner
-hardware acceptance: check exact board/CH340K/serial settings,
-button hold and timeout behavior, RTC trust, DTR/RTS/reset and
-longest successful transfer, peak RAM/PSRAM, real measured
-LittleFS capacity and fault/power-loss recovery while panel idle.
-Validate receipt loss/inspect against both real durable slots.
-Then verify autonomous cycles with host disconnected; dynamic
-provider and civil-time validity scheduling remain separate.
+The target compile and portable simulator do not establish physical behavior.
+Before relying on a configured E1002, follow the [first standalone
+configuration and persistence checklist](README.md#first-standalone-configuration-and-persistence-check-all-hardware-steps-pending).
+In order, owner-authorized hardware acceptance must establish the exact
+board/CH340K/serial settings, button hold and reset behavior, status-only
+inspection without writes, separate package activation and receipt comparison,
+ambiguous-receipt recovery by a fresh inspect, RTC trust, rebooted schedule
+persistence with the host disconnected, and fallback under invalid RTC.
+Measure transfer duration, peak RAM/PSRAM, actual LittleFS free capacity and
+fault/power-loss recovery only while the panel is idle. Dynamic providers,
+civil-time/DST validity scheduling, and setting the RTC over USB are not part
+of this implementation.
 
 ### Authenticated provisioner target compile follow-up · 2026-12-09
 
