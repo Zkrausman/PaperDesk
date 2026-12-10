@@ -2,7 +2,7 @@
 
 ## Project code
 
-Original PaperDesk project code is offered under the [MIT License](../LICENSE). That grant does not automatically apply to third-party material or to PaperDesk names and brand artwork. Check the notices below before reusing a bundled asset.
+Original PaperDesk project source code is offered under the [MIT License](../LICENSE). Documentation, examples, bundled material, and PaperDesk names or brand artwork are outside that code license unless a separate notice says otherwise. Check the notices below before reusing a bundled asset.
 
 ## Bundled material
 
