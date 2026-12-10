@@ -6,7 +6,7 @@ import {nativeFrameDigest} from "./native.ts";
 import {downloadLocal,confirmRestoreTransport,type RunLocal} from "./local.ts";
 import {requestJSON} from "./api.ts";
 import {assertWorkspace,renderPayload,ORIGINAL_THEME,type Workspace,type Scene,type DeviceProfile,type DisplayTheme,type DisplayMode,type SolarPhase} from "./model.ts";
-import {setupFailureMessage} from "../../web/setup-readiness.mjs";
+import {setupFailureMessageFromError} from "../../web/setup-readiness.mjs";
 import {setupSteps,maxBackupBytes,deviceCompatibility,compatibilityMessage,canPreviewRestore,canConfirmRestore,restorePreviewRequest} from "../../web/setup-wizard.mjs";
 import {VirtualDevice} from "../../web/virtual-device.mjs";
 
@@ -105,20 +105,20 @@ function VirtualLab({frame,label,device,urls}:{frame:{url:string;blob:Blob}|null
   async function offer(){
     if(!frame||offering)return;const captured=frame;setOffering(true);
     try{const id=await nativeFrameDigest(captured.blob);if(!mounted.current)return;if(currentFrame.current!==captured){setStatus("Preview changed; offer the latest frame again.");return;}
-      const url=URL.createObjectURL(captured.blob);urls.add(url);d.offer({id,label,url});repaint();setStatus("Current native frame offered to the virtual feed.");
+      const url=URL.createObjectURL(captured.blob);urls.add(url);d.offer({id,label,url});repaint();setStatus("Current native frame offered to the virtual device model.");
     }catch{setStatus("Could not prepare the native virtual frame.");}finally{setOffering(false);}
   }
   return <Box component="section" className="pd-virtual-lab">
-    <Box className="pd-preview-head"><Box><Typography variant="overline" color="text.secondary">Accelerated device model</Typography><Typography component="h2" className="pd-editorial-title">Virtual E1002</Typography></Box><Typography variant="body2" role="status">{d.state}</Typography></Box>
-    <Box className="pd-virtual-grid"><Box className="pd-frame">{d.last?<img src={d.last.url} alt={d.last.label}/>:<Typography>Panel untouched · no last-good frame</Typography>}</Box><Stack spacing={1}>
+    <Box className="pd-preview-head"><Box><Typography variant="overline" color="text.secondary">Accelerated device model · simulation only</Typography><Typography component="h2" className="pd-editorial-title">Virtual E1002</Typography></Box><Typography variant="body2" role="status">Simulated state · {d.state}</Typography></Box>
+    <Box className="pd-virtual-grid"><Box className="pd-frame">{d.last?<img src={d.last.url} alt={`${d.last.label}, simulated last confirmed frame`}/>:<Typography>Panel untouched in simulation · no last-good frame</Typography>}</Box><Stack spacing={1}>
       <Typography>Virtual time · {virtualTime(d.now)}</Typography><label>Battery model · {d.charge.toFixed(1)}%<progress max={100} value={d.charge}/></label>
-      <Typography>Wi-Fi · {d.online?"connected":"offline"}</Typography><Typography>Cooldown · {d.fault?"fault latched":d.busy?"after completion + 5 min":virtualTime(d.sleepUntil-d.now)}</Typography><Typography>Full completions / logical cache writes · {d.fulls} / {d.writes}</Typography><Typography>Pending · {d.pending?.label||"None"}</Typography>
+      <Typography>Simulated Wi-Fi · {d.online?"connected":"offline"}</Typography><Typography>Simulated cooldown · {d.fault?"fault latched":d.busy?"after completion + 5 min":virtualTime(d.sleepUntil-d.now)}</Typography><Typography>Simulated full completions / logical cache writes · {d.fulls} / {d.writes}</Typography><Typography>Simulated pending frame · {d.pending?.label||"None"}</Typography>
     </Stack></Box>
-    <Typography variant="caption">{d.busy?`Refresh in progress · ${d.busy.frame.label} · showing last confirmed frame`:d.last?`Last verified frame · ${d.last.label}`:"No verified frame"}</Typography>
+    <Typography variant="caption">{d.busy?`Simulated refresh in progress · ${d.busy.frame.label} · showing last confirmed frame`:d.last?`Last simulated confirmed frame · ${d.last.label}`:"No simulated confirmed frame"}</Typography>
     <Box className="pd-virtual-actions">
-      <Button variant="contained" disabled={!frame||offering} onClick={()=>void offer()}>Offer current page</Button>
-      <Button variant="outlined" onClick={()=>act(()=>d.wake())}>Wake button · poll</Button>
-      <Button variant="outlined" onClick={()=>act(()=>d.wifi(!d.online))}>{d.online?"Disconnect Wi-Fi":"Restore Wi-Fi"}</Button>
+      <Button variant="contained" disabled={!frame||offering} onClick={()=>void offer()}>Offer current page to simulation</Button>
+      <Button variant="outlined" onClick={()=>act(()=>d.wake())}>Simulated wake button · poll</Button>
+      <Button variant="outlined" onClick={()=>act(()=>d.wifi(!d.online))}>{d.online?"Simulate Wi-Fi disconnect":"Simulate Wi-Fi restore"}</Button>
       <Button onClick={()=>act(()=>d.advance(30))}>+30 sec</Button><Button onClick={()=>act(()=>d.advance(300))}>+5 min</Button><Button onClick={()=>act(()=>d.advance(86400))}>+24 h</Button>
       <Button variant="outlined" disabled={!!d.busy} onClick={()=>act(()=>d.toggleStuck())}>{d.stuck?"Restore normal BUSY":"Simulate BUSY timeout"}</Button><Button onClick={()=>act(()=>d.recharge())}>Recharge model</Button><Button variant="outlined" disabled={!!d.busy&&!d.fault} onClick={()=>act(()=>d.reboot())}>Virtual reboot</Button>
     </Box>
@@ -140,7 +140,7 @@ export default function DeviceLab({workspace,scene,device,presets,phase,displayM
       const result=value as {steps?:string[];physicalFlashAttempted?:boolean};
       if(!controller.signal.aborted&&Array.isArray(result.steps)&&result.steps.length===4&&result.physicalFlashAttempted===false){setCheck({steps:result.steps});setCheckStatus("Local scene validated; no physical device checked.");}
       else if(!controller.signal.aborted)setCheckStatus("Local setup response unavailable.");
-    }).catch(()=>{if(!controller.signal.aborted)setCheckStatus(setupFailureMessage(undefined));});
+    }).catch(error=>{if(!controller.signal.aborted)setCheckStatus(setupFailureMessageFromError(error));});
     return ()=>controller.abort();
   },[key,epoch]);
   const choices={model:["E1002","E1001","E1003","E1004","other"],panel:["800×480","other"],inks:["6","other"],flash:["32","16","other"],psram:["8","other"]};

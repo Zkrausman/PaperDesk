@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {setupFailureMessage,startupFailureMessage,setupResultCurrent} from "./setup-readiness.mjs";
+import {setupFailureMessage,setupFailureMessageFromError,startupFailureMessage,setupResultCurrent} from "./setup-readiness.mjs";
 
 test("setup errors provide fixed guidance for bad scenes, missing service and failure",()=>{
   assert.match(setupFailureMessage(422),/settings and local imports/);
@@ -9,6 +9,14 @@ test("setup errors provide fixed guidance for bad scenes, missing service and fa
   assert.match(setupFailureMessage(503),/terminal/);
   assert.match(setupFailureMessage(undefined),/loopback address/);
   assert.match(setupFailureMessage(undefined),/No connection to the E1002/);
+});
+test("setup HTTP failures preserve actionable status without exposing response details",()=>{
+  assert.match(setupFailureMessageFromError({status:422,body:"PRIVATE-EXAMPLE"}),/Review its settings and local imports/);
+  assert.match(setupFailureMessageFromError({status:404}),/current PaperDesk host is running/);
+  assert.match(setupFailureMessageFromError({status:503}),/Check its terminal/);
+  const fallback=setupFailureMessageFromError(new Error("PRIVATE-EXAMPLE"));
+  assert.match(fallback,/No connection to the E1002/);
+  assert.ok(!fallback.includes("PRIVATE-EXAMPLE"));
 });
 test("untrusted error details never become setup guidance",()=>{
   const privateValue="PRIVATE-EXAMPLE-SECRET";

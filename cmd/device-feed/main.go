@@ -112,7 +112,7 @@ func runFeed(args []string, output io.Writer) error {
 		return errors.New("cannot start feed; confirm -addr belongs to this computer and the port is unused (check local permissions)")
 	}
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 4096}
-	log.Printf("PaperDesk read-only frame feed available on %s (%d frames)", ln.Addr(), len(paths))
+	log.Printf("PaperDesk read-only frame feed listening on %s (%d validated frames; no device connection implied)", ln.Addr(), len(paths))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {

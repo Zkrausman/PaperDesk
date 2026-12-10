@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"hash/crc32"
@@ -225,7 +226,7 @@ func NewDeviceFeed(paths []string, intervalMinutes int, token string, elapsed fu
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		if r.URL.Path != "/frame" || r.URL.RawQuery != "" {
+		if (r.URL.Path != "/frame" && r.URL.Path != "/status") || r.URL.RawQuery != "" {
 			http.NotFound(w, r)
 			return
 		}
@@ -242,7 +243,8 @@ func NewDeviceFeed(paths []string, intervalMinutes int, token string, elapsed fu
 				return
 			}
 		}
-		path, e := SelectFeedFrame(paths, intervalMinutes, elapsed())
+		age := elapsed()
+		path, e := SelectFeedFrame(paths, intervalMinutes, age)
 		if e != nil {
 			http.Error(w, "frame unavailable", 503)
 			return
@@ -252,9 +254,22 @@ func NewDeviceFeed(paths []string, intervalMinutes int, token string, elapsed fu
 			http.Error(w, "frame unavailable", 503)
 			return
 		}
+		digest := sha256.Sum256(data)
+		if r.URL.Path == "/status" {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(struct {
+				Available       bool   `json:"available"`
+				FrameNumber     int    `json:"frameNumber"`
+				FrameCount      int    `json:"frameCount"`
+				IntervalMinutes int    `json:"intervalMinutes"`
+				SHA256          string `json:"sha256"`
+			}{true, int(age/(time.Duration(intervalMinutes)*time.Minute)%time.Duration(len(paths))) + 1, len(paths), intervalMinutes, fmt.Sprintf("%x", digest)})
+			return
+		}
 		w.Header().Set("Content-Type", FrameContentType)
 		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
-		w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(data)))
+		w.Header().Set("ETag", fmt.Sprintf(`"%x"`, digest))
 		w.WriteHeader(200)
 		_, _ = w.Write(data)
 	}), nil

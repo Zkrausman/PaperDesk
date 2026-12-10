@@ -6,6 +6,10 @@ export function setupFailureMessage(status) {
   if (Number.isInteger(status) && status >= 500) return "The local host could not complete setup preview. Check its terminal, keep your saved workspace intact, and retry.";
   return "Could not complete the local setup check. Keep PaperDesk running, open its printed loopback address, and retry. No connection to the E1002 was tested.";
 }
+export function setupFailureMessageFromError(error) {
+  const status = error && typeof error === "object" ? error.status : undefined;
+  return setupFailureMessage(status);
+}
 export const startupFailureMessage = "PaperDesk could not load its local profile. Check that the host process is running at its printed loopback address, then reload. If the terminal reports an invalid or unreadable workspace or profile, back it up before correcting the configuration; do not delete it.";
 
 export function setupResultCurrent(request, current, result) {
