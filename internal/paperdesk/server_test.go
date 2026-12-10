@@ -228,12 +228,13 @@ func TestSetupReadinessUsesSavedSceneAndNeverClaimsDeviceCheck(t *testing.T) {
 
 func TestEmbeddedStaticMIMEIndependentOfHost(t *testing.T) {
 	web := fstest.MapFS{
-		"web/index.html":    &fstest.MapFile{Data: []byte("<html></html>")},
-		"web/module.mjs":    &fstest.MapFile{Data: []byte("export const fixture = true;")},
-		"web/script.js":     &fstest.MapFile{Data: []byte("const fixture = true;")},
-		"web/style.css":     &fstest.MapFile{Data: []byte("body {}")},
-		"web/paperdesk.png": &fstest.MapFile{Data: []byte("png fixture")},
-		"web/favicon.ico":   &fstest.MapFile{Data: []byte("icon fixture")},
+		"web/index.html":          &fstest.MapFile{Data: []byte("<html></html>")},
+		"web/module.mjs":          &fstest.MapFile{Data: []byte("export const fixture = true;")},
+		"web/script.js":           &fstest.MapFile{Data: []byte("const fixture = true;")},
+		"web/style.css":           &fstest.MapFile{Data: []byte("body {}")},
+		"web/paperdesk-brand.png": &fstest.MapFile{Data: []byte("png logo fixture")},
+		"web/paperdesk.png":       &fstest.MapFile{Data: []byte("png fixture")},
+		"web/favicon.ico":         &fstest.MapFile{Data: []byte("icon fixture")},
 	}
 	h := NewHandler(web)
 	for _, tc := range []struct{ path, media string }{
@@ -241,6 +242,7 @@ func TestEmbeddedStaticMIMEIndependentOfHost(t *testing.T) {
 		{"/script.js", "text/javascript; charset=utf-8"},
 		{"/style.css", "text/css; charset=utf-8"},
 		{"/paperdesk.png", "image/png"},
+		{"/paperdesk-brand.png", "image/png"},
 		{"/favicon.ico", "image/x-icon"},
 	} {
 		for _, method := range []string{"GET", "HEAD"} {

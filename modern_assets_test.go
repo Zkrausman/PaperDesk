@@ -114,6 +114,14 @@ func TestModernEmbeddedBundle(t *testing.T) {
 			t.Fatalf("font notice unavailable: %s", name)
 		}
 	}
+	// Exact owner-approved rectangular brand image is served and precached.
+	logo := request("/studio-next/icons/brand.png")
+	cfg, err := png.DecodeConfig(bytes.NewReader(logo.Body.Bytes()))
+	if logo.Code != 200 || logo.Header().Get("Content-Type") != "image/png" || err != nil || cfg.Width != 2048 || cfg.Height != 1152 ||
+		fmt.Sprintf("%x", sha256.Sum256(logo.Body.Bytes())) != "4c58a363885954296d527c9131bef96478a7b22b5b4dfd990a3fe2c2d45f2ca2" ||
+		!strings.Contains(worker.Body.String(), "/studio-next/icons/brand.png") {
+		t.Fatal("approved modern brand asset invalid", err)
+	}
 	// Actual production favicon declarations and the static-only precache.
 	for _, tc := range []struct {
 		path, media string

@@ -2,9 +2,10 @@
 
 // Run from the repository root: go run frontend/tools/generate_icons.go
 // (use -check to compare every generated file without writing).
-// The owner's approved JPEG is the only artwork source. The entire square
-// is decoded and area-averaged proportionally; no crop, tracing, optical
-// hint, transparency, color adjustment, or maskable underlay is applied.
+// The owner's approved rectangular PNG is the only artwork source.
+// Header copies retain exact bytes. Square platform icons use transparent
+// letterboxing and premultiplied-alpha full-frame area downsampling, never
+// a crop, redraw, opaque underlay, distortion or optical hint.
 package main
 
 import (
@@ -15,51 +16,57 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
-	"image/jpeg"
 	"image/png"
 	"log"
 	"os"
 	"path/filepath"
 )
 
-const source = "frontend/artwork/paperdesk-approved.jpeg"
-const sourceSHA = "34efa92fd8108d09909d87c9ea86a05b1121986571d745bab8bf714d392691cf"
+const source = "frontend/artwork/paperdesk-approved.png"
+const sourceSHA = "4c58a363885954296d527c9131bef96478a7b22b5b4dfd990a3fe2c2d45f2ca2"
 const side = 2048
+const sourceHeight = 1152
 const destination = "frontend/public/icons"
 
-// areaResize computes the exact overlap of each output pixel with all
-// corresponding source pixels on a common integer lattice. Full image
-// bounds are mapped to full output bounds; no source region is omitted.
-func areaResize(src *image.RGBA, size int) *image.RGBA {
-	dst := image.NewRGBA(image.Rect(0, 0, size, size))
+// areaResize maps the full square containing the original 16:9 image
+// to each square platform size. Exact rational overlap, premultiplied
+// color sums and unpremultiplication preserve translucent edges without
+// dark/opaque padding or changing any aspect ratio.
+func areaResize(src *image.NRGBA, size int) *image.NRGBA {
+	dst := image.NewNRGBA(image.Rect(0, 0, size, size))
 	denom := uint64(side * side)
 	for dy := 0; dy < size; dy++ {
 		y0, y1 := dy*side, (dy+1)*side
 		for dx := 0; dx < size; dx++ {
 			x0, x1 := dx*side, (dx+1)*side
 			var sums [3]uint64
+			var alpha uint64
 			for sy := y0 / size; sy < (y1+size-1)/size; sy++ {
 				wy := min(y1, (sy+1)*size) - max(y0, sy*size)
 				for sx := x0 / size; sx < (x1+size-1)/size; sx++ {
 					wx := min(x1, (sx+1)*size) - max(x0, sx*size)
 					w := uint64(wx * wy)
 					i := src.PixOffset(sx, sy)
+					aw := uint64(src.Pix[i+3]) * w
+					alpha += aw
 					for k := range sums {
-						sums[k] += uint64(src.Pix[i+k]) * w
+						sums[k] += uint64(src.Pix[i+k]) * aw
 					}
 				}
 			}
 			i := dst.PixOffset(dx, dy)
-			for k := range sums {
-				dst.Pix[i+k] = uint8((sums[k] + denom/2) / denom)
+			if a := uint8((alpha + denom/2) / denom); a != 0 {
+				for k := range sums {
+					dst.Pix[i+k] = uint8((sums[k] + alpha/2) / alpha)
+				}
+				dst.Pix[i+3] = a
 			}
-			dst.Pix[i+3] = 255
 		}
 	}
 	return dst
 }
 
-func encodePNG(src *image.RGBA) []byte {
+func encodePNG(src *image.NRGBA) []byte {
 	var out bytes.Buffer
 	encoder := png.Encoder{CompressionLevel: png.BestCompression}
 	if err := encoder.Encode(&out, src); err != nil {
@@ -99,12 +106,15 @@ func main() {
 	if fmt.Sprintf("%x", sha256.Sum256(raw)) != sourceSHA {
 		log.Fatal("approved artwork SHA-256 mismatch")
 	}
-	decoded, err := jpeg.Decode(bytes.NewReader(raw))
-	if err != nil || decoded.Bounds() != image.Rect(0, 0, side, side) {
-		log.Fatal("approved artwork must be the exact 2048x2048 JPEG")
+	decoded, err := png.Decode(bytes.NewReader(raw))
+	if err != nil || decoded.Bounds() != image.Rect(0, 0, side, sourceHeight) {
+		log.Fatal("approved artwork must be the exact 2048x1152 transparent PNG")
 	}
-	src := image.NewRGBA(decoded.Bounds())
-	draw.Draw(src, src.Bounds(), decoded, decoded.Bounds().Min, draw.Src)
+	// Preserve the full landscape including every transparent source pixel.
+	// Square icon formats require only centered transparent top/bottom padding.
+	src := image.NewNRGBA(image.Rect(0, 0, side, side))
+	top := (side - sourceHeight) / 2
+	draw.Draw(src, image.Rect(0, top, side, top+sourceHeight), decoded, decoded.Bounds().Min, draw.Src)
 	images := map[int][]byte{}
 	for _, size := range []int{16, 32, 48, 64, 128, 180, 192, 256, 512} {
 		images[size] = encodePNG(areaResize(src, size))
@@ -114,11 +124,13 @@ func main() {
 		name string
 		data []byte
 	}{
+		{filepath.Join(destination, "brand.png"), raw},
 		{filepath.Join(destination, "icon-192.png"), images[192]},
 		{filepath.Join(destination, "icon-256.png"), images[256]},
 		{filepath.Join(destination, "icon-512.png"), images[512]},
 		{filepath.Join(destination, "touch-180.png"), images[180]},
 		{filepath.Join(destination, "favicon.ico"), ico},
+		{"web/paperdesk-brand.png", raw},
 		{"web/paperdesk.png", images[192]},
 		{"web/favicon.ico", ico},
 	}

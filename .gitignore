@@ -4,3 +4,5 @@
 /firmware/e1002/build/
 /frontend/node_modules/
 /frontend/dist/
+# Owner's local reference remains untouched; the approved bytes are tracked in frontend/artwork.
+/.owner-approved-reference/paperdesk-option-1.png

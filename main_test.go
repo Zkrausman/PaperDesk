@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -545,6 +547,16 @@ func TestClassicIconAssets(t *testing.T) {
 	h := paperdesk.NewHandler(webFiles)
 	page := httptest.NewRecorder()
 	h.ServeHTTP(page, httptest.NewRequest("GET", "/", nil))
+	// Header serves the exact rectangular transparent source, not a
+	// cropped/recolored derivative. Favicons remain square platform assets.
+	logo := httptest.NewRecorder()
+	h.ServeHTTP(logo, httptest.NewRequest("GET", "/paperdesk-brand.png", nil))
+	cfg, err := png.DecodeConfig(bytes.NewReader(logo.Body.Bytes()))
+	if logo.Code != 200 || logo.Header().Get("Content-Type") != "image/png" || err != nil || cfg.Width != 2048 || cfg.Height != 1152 ||
+		fmt.Sprintf("%x", sha256.Sum256(logo.Body.Bytes())) != "4c58a363885954296d527c9131bef96478a7b22b5b4dfd990a3fe2c2d45f2ca2" ||
+		!strings.Contains(page.Body.String(), `src="/paperdesk-brand.png"`) {
+		t.Fatal("classic approved header asset invalid", err)
+	}
 	for _, asset := range []struct{ path, media string }{{"/paperdesk.png", "image/png"}, {"/favicon.ico", "image/x-icon"}} {
 		if page.Code != 200 || !strings.Contains(page.Body.String(), `href="`+asset.path+`"`) {
 			t.Fatal("classic favicon declaration missing", asset.path)

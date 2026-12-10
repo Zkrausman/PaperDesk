@@ -263,7 +263,7 @@ and notices, without caching private data or live HTML. CSS uses the
 Material UI gets its concrete equivalent.
 Dynamic custom color variables come from nonce-bearing Emotion global
 styles and are inherited by portaled dialogs; CSP remains self-only.
-Launch shell uses Carbon and amber; the final owner-approved artwork is fixed independently of editor themes.
+Launch shell uses Carbon and amber; the current folded-paper logo preserves original geometry and follows alternate editor accents through its alpha silhouette only.
 
 The product-specific Relay shell has a 184px destination rail and
 max-width 1600 surface, 840px horizontal switch, 620px phone layout and
@@ -358,10 +358,10 @@ work; actual physical panel, native Windows interactive and mobile OS
 installation checks remain separately qualified. No classic default
 switch or deployment was performed.
 
-## Owner-approved app logo · 2026-12-09
+## Previous owner-approved JPEG logo · 2026-12-09 (historical receipt)
 
 The owner supplied the final 2048×2048 JPEG. The exact approved bytes
-are retained in [the artwork source](../frontend/artwork/paperdesk-approved.jpeg),
+were retained at `5517998:frontend/artwork/paperdesk-approved.jpeg`,
 SHA-256 `34efa92fd8108d09909d87c9ea86a05b1121986571d745bab8bf714d392691cf`.
 This supersedes the original frame/glyph concept at `f62ae4c`.
 No tracing, redraw, crop, color adjustment, rounded mask, transparent
@@ -404,7 +404,7 @@ production-bundle verification includes a source-generation check and
 normal-icon declarations/serving. Actual isolated browser acceptance
 is recorded below; mobile OS installation remains separately gated.
 
-### Final larger-logo acceptance and portable refresh · 2026-12-09
+### Previous larger-logo acceptance and portable refresh · 2026-12-09
 
 Exact runtime source `878c6c8d066dd637fcff71c99cd75312509ae5a6`.
 The owner's initial artwork-only revision `5517998` passed isolated
@@ -469,3 +469,46 @@ avg10 some/full 0.18/0.18 (below abort thresholds); heavy slot released.
 A first browser launch on the initial candidate hit the UNIX socket
 path-length limit; a shorter isolated disk-backed temporary directory
 resolved it without touching the owner's Chrome profile.
+
+## Current folded-paper diamond logo (#1) · 2026-12-09
+
+The owner selected the exact transparent **2048×1152 (16:9) PNG**:
+[approved source](../frontend/artwork/paperdesk-approved.png),
+SHA-256 `4c58a363885954296d527c9131bef96478a7b22b5b4dfd990a3fe2c2d45f2ca2`.
+This supersedes the JPEG mark, without changing the previous accepted
+release or its evidence. The owner's local reference remains untouched.
+Both header assets (`icons/brand.png`, classic `paperdesk-brand.png`)
+are byte-identical full-frame copies, including all original alpha
+and transparent margins. Header boxes preserve 16:9 at every breakpoint,
+with compact responsive dimensions; no crop, redraw or distortion.
+Carbon and the classic editor use the exact original gold PNG.
+Alternate Relay editor presets use the **same source alpha silhouette**
+with their configured accent via a CSS-only mask (unmodified PNG
+fallback if masking is unavailable). This is editor branding only,
+not a PWA maskable asset and not a physical theme or panel logo.
+
+Square icon formats require square bounds; the generator centers the
+entire source in virtual 2048×2048 transparent bounds (448px transparent
+top and bottom), then proportionally area-downsamples with
+premultiplied-alpha weighting. No opaque underlay or geometry changes.
+PWA 192/512 icons are normal `any`, Apple touch 180, ICO 16/32/48/64/128/256,
+desktop 256/512 PNG and the exact rectangular logo source. No
+maskable PWA asset, SVG tracing, executable resource or installer
+change. The versioned static worker and explicit route allowlist
+include the new header PNG; no private cache or CSP change.
+The ambient e-paper scene and native renderer remain unbranded;
+the focused ambient SVG regression now also rejects bitmap overlays.
+
+```sh
+go run -p 1 frontend/tools/generate_icons.go
+go run -p 1 frontend/tools/generate_icons.go -check
+```
+
+Focused local proof: exact source SHA and header byte equality,
+deterministic generated output, decoded RGBA alpha/padding tests
+at all icon/ICO sizes, nine JS icon/PWA cases, classic embedded
+entry/MIME and modern fixture route, and native ambient/display-chrome
+SVG regression passed. Actual updated browser layout/PWA OS
+installability, refreshed portable release and device acceptance
+remain separately gated. No full local build, firmware compile,
+release rebuild, browser or hardware access in this increment.

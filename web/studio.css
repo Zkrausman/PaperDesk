@@ -33,7 +33,7 @@ a{color:var(--blue);}
  flex:0 0 var(--studio-header);height:var(--studio-header);min-height:var(--studio-header);
  padding:0 22px;background:var(--panel);border-color:var(--line);
 }
-.brand{font-size:23px;letter-spacing:-.85px;gap:10px;white-space:nowrap;}
+.brand{font-size:23px;letter-spacing:-.85px;gap:4px;white-space:nowrap;}
 
 .topbar-context{font-size:10px;letter-spacing:1.05px;color:var(--muted);white-space:nowrap;}
 .topbar-actions,.studio-tools,.save-cluster{display:flex;align-items:center;gap:8px;min-width:0;}
@@ -251,7 +251,7 @@ input[type="checkbox"]{inline-size:15px;block-size:15px;flex:none;}
  .canvas-workbench{flex:1 0 auto;}
 }
 @media(max-width:1049px){
- .brand-mark{width:42px;height:42px;}
+ .brand-mark{width:72px;height:40.5px;}
  .workspace{grid-template-columns:minmax(0,1fr) minmax(310px,36vw);grid-template-rows:auto auto;align-items:start;}
  .scene-sidebar{grid-column:1/-1;border-right:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(120px,180px) minmax(0,1fr);gap:12px;padding:16px 18px 12px;}
  .scene-nav-head h1{font-size:28px;}
@@ -281,8 +281,8 @@ input[type="checkbox"]{inline-size:15px;block-size:15px;flex:none;}
  .page-card{flex-basis:166px;}
  .scene-add-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
  .topbar{position:sticky;top:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:9px 12px;height:auto;min-height:0;flex-basis:auto;}
- .brand{font-size:20px;gap:7px;}
- .brand-mark{width:36px;height:36px;}
+ .brand{font-size:20px;gap:4px;}
+ .brand-mark{width:64px;height:36px;}
  .topbar-actions{display:contents;}
  .save-cluster{grid-column:2;grid-row:1;margin:0;border:0;padding:0;gap:7px;}
  .save-status{font-size:10px;}
@@ -321,6 +321,7 @@ input[type="checkbox"]{inline-size:15px;block-size:15px;flex:none;}
  .focus-caption{flex-wrap:wrap;gap:4px;}
 }
 @media(max-width:370px){
+ .brand-mark{width:56px;height:31.5px;}
  .save-status{max-width:96px;white-space:normal;line-height:1.1;}
  .studio-tools>.top-button{font-size:10px;padding:7px 6px;}
  .status-grid{grid-template-columns:1fr;}
