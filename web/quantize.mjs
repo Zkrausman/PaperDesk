@@ -1,14 +1,14 @@
 export const WIDTH = 800;
 export const HEIGHT = 480;
 
-export const PALETTE = [
+export const PALETTE = Object.freeze([
   { name: "Black", hex: "#20201E", rgb: [32, 32, 30] },
   { name: "White", hex: "#F7F5EF", rgb: [247, 245, 239] },
   { name: "Red", hex: "#D85045", rgb: [216, 80, 69] },
   { name: "Yellow", hex: "#F0C84B", rgb: [240, 200, 75] },
   { name: "Green", hex: "#588469", rgb: [88, 132, 105] },
   { name: "Blue", hex: "#39769B", rgb: [57, 118, 155] },
-];
+].map(ink => Object.freeze({ ...ink, rgb: Object.freeze(ink.rgb) })));
 
 // Map a browser-rendered SVG frame to the six palette inks. Ties resolve to
 // the earliest palette entry, making output stable across repeated exports.
@@ -19,8 +19,16 @@ export function quantizeRGBA(source, width = WIDTH, height = HEIGHT, palette = P
   if (!(source instanceof Uint8ClampedArray) || source.length !== width * height * 4) {
     throw new TypeError("source must be an 800×480 RGBA pixel buffer");
   }
-  if (!Array.isArray(palette) || palette.length !== 6 || palette.some((ink) => !Array.isArray(ink.rgb) || ink.rgb.length !== 3)) {
-    throw new TypeError("palette must contain exactly six RGB inks");
+  // Canonical iteration visits every required index, including holes in a
+  // caller-supplied sparse or malformed array.
+  const validPalette = Array.isArray(palette) && palette.length === PALETTE.length &&
+    PALETTE.every((canonical, index) => {
+      const rgb = palette[index]?.rgb;
+      return Array.isArray(rgb) && rgb.length === 3 &&
+        canonical.rgb.every((channel, c) => channel === rgb[c]);
+    });
+  if (!validPalette) {
+    throw new TypeError("palette must contain exactly six device RGB inks in canonical order");
   }
   const output = new Uint8ClampedArray(source.length);
   for (let i = 0; i < source.length; i += 4) {

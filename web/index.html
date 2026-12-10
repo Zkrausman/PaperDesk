@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f4f2ec">
     <title>PaperDesk · Local e-paper studio</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/paperdesk.png">
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/studio.css">
     <script type="module" src="/app.js"></script>
@@ -13,7 +15,7 @@
     <div class="app-shell">
       <header class="topbar">
         <a class="brand" href="/" aria-label="PaperDesk home">
-          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <img class="brand-mark" src="/paperdesk-brand.png" width="2048" height="1152" alt="">
           <span>Paper<span class="brand-light">Desk</span></span>
         </a>
         <div class="topbar-context"><span class="local-dot"></span> LOCAL STUDIO <span class="context-divider">/</span> E1002</div>
@@ -99,8 +101,46 @@
             <div id="week-grid" class="week-grid"></div>
           </section>
           <section class="simulator-result" id="simulator-result" tabindex="-1" hidden aria-live="polite">
-            <div class="sim-head"><div><div class="eyebrow">LOCAL SETUP SIMULATOR</div><h3>Preview setup complete</h3></div><button type="button" id="sim-close" aria-label="Close setup simulator">×</button></div>
-            <ol id="sim-steps"></ol>
+            <div class="sim-head"><div><div class="eyebrow">DELIVERY DAY · LOCAL SETUP</div><h3>Set up your E1002</h3><p class="rotation-note">A guided local checklist. Nothing is detected, provisioned or flashed automatically.</p></div><button type="button" id="sim-close" aria-label="Close setup wizard">×</button></div>
+            <div class="setup-wizard">
+              <div class="setup-step-label" id="setup-step-label" aria-live="polite">Step 1 of 5 · Identify device</div>
+              <progress id="setup-progress" value="1" max="5" aria-label="Setup step"></progress>
+              <section data-setup-step="0" aria-labelledby="setup-identify-heading">
+                <h4 id="setup-identify-heading">Identify your hardware</h4>
+                <p class="rotation-note">Read the board label or vendor specifications. Unknown values stay unverified; do not guess.</p>
+                <div class="setup-fields">
+                  <label>Model<select id="setup-model" class="select-input"><option value="">Unknown</option><option value="E1002">reTerminal E1002</option><option value="E1001">reTerminal E1001</option><option value="E1003">reTerminal E1003</option><option value="E1004">reTerminal E1004</option><option value="other">Other</option></select></label>
+                  <label>Panel resolution<select id="setup-panel" class="select-input"><option value="">Unknown</option><option value="800×480">800 × 480</option><option value="other">Other</option></select></label>
+                  <label>Native colors<select id="setup-inks" class="select-input"><option value="">Unknown</option><option value="6">Six (Spectra 6)</option><option value="other">Other</option></select></label>
+                  <label>Flash (MiB)<select id="setup-flash" class="select-input"><option value="">Unknown</option><option value="32">32</option><option value="16">16</option><option value="other">Other</option></select></label>
+                  <label>PSRAM (MiB)<select id="setup-psram" class="select-input"><option value="">Unknown</option><option value="8">8</option><option value="other">Other</option></select></label>
+                </div>
+                <ul id="setup-compatibility"></ul><p id="setup-compat-status" class="rotation-note" role="status"></p>
+              </section>
+              <section data-setup-step="1" hidden aria-labelledby="setup-preview-heading">
+                <h4 id="setup-preview-heading">Verify your preview</h4>
+                <p id="setup-preview-status" class="rotation-note" role="status">Waiting for a local scene check.</p><ol id="sim-steps"></ol>
+                <button type="button" class="quiet-button" id="setup-recheck">Check current scene</button><button type="button" class="download-button" id="setup-download">Download current six-ink PNG</button>
+                <p class="rotation-note">The existing native renderer and export enforce the 800 × 480 frame contract. Preview colors are not calibrated physical pigments.</p>
+              </section>
+              <section data-setup-step="2" hidden aria-labelledby="setup-feed-heading">
+                <h4 id="setup-feed-heading">Prepare the read-only feed</h4>
+                <ol><li>Use the host pack-frame command to pack the downloaded PNG as a PDK1 file.</li><li>Run device-feed with <code>-check -frame desk.pdk</code> for an offline input check.</li><li>For a physical E1002, add your actual private LAN address and a private <code>-token-file</code>. Never paste a token here. Only start the feed when you intentionally need it.</li></ol>
+                <p class="rotation-note">The offline check does not test address ownership, port availability, Wi-Fi, credentials on the device, or LAN connectivity. The wizard never reads credential files or starts a feed.</p>
+              </section>
+              <section data-setup-step="3" hidden aria-labelledby="setup-backup-heading">
+                <h4 id="setup-backup-heading">Back up or restore configuration</h4>
+                <p class="rotation-note">Export saved pages, themes, schedules and photo references. Private workspace backups may contain page titles and location overrides. They exclude Wi-Fi/feed credentials, provider settings, actual imports, and caches. Keep the file private.</p>
+                <div class="setup-actions"><button type="button" class="download-button" id="setup-backup">Download saved configuration</button><label class="setup-file-label" for="setup-restore-file">Preview a backup <input class="setup-file" type="file" id="setup-restore-file" accept=".json,application/json"></label></div>
+                <p id="setup-backup-status" class="rotation-note" role="status">Restore requires a saved workspace and explicit confirmation. A unique recovery file is created before replacement.</p>
+              </section>
+              <section data-setup-step="4" hidden aria-labelledby="setup-refresh-heading">
+                <h4 id="setup-refresh-heading">First physical refresh · pending</h4>
+                <ol><li>Verify model, backup stock firmware/settings, and remove microSD while powered off and panel idle. Current firmware has no SD support.</li><li>Follow the board-specific firmware guide only after explicit authorization. Keep cache formatting disabled.</li><li>Allow the five-minute boot hold; a vendor full refresh typically takes 25–30 seconds. Confirm all six color swatches and orientation, no overlap or partial refresh.</li><li>If a BUSY fault occurs, stop; do not interrupt an active waveform. Once safely idle, stop the feed and use the verified board-specific vendor recovery path only with authorization.</li></ol>
+                <p class="rotation-note">The detailed setup and recovery checklist is in firmware/README.md. No hardware checks are marked complete here.</p>
+              </section>
+              <div class="setup-actions setup-nav"><button type="button" class="quiet-button" id="setup-back">Back</button><button type="button" class="download-button" id="setup-next">Next</button></div>
+            </div>
             <div class="virtual-lab">
               <div class="virtual-lab-head"><div><div class="eyebrow">DEVICE LAB · ACCELERATED TIME</div><h3>Virtual E1002</h3><p>Offer your current preview, lose Wi-Fi, or press the virtual wake button. No real device commands are sent.</p></div><b id="virtual-state" role="status">Boot hold</b></div>
               <div class="virtual-grid">
@@ -110,7 +150,7 @@
               <div class="virtual-actions"><button class="download-button" id="virtual-offer">Offer current page</button><button class="quiet-button" id="virtual-wake">Wake button · poll</button><button class="quiet-button" id="virtual-network">Disconnect Wi-Fi</button><button class="quiet-button" id="virtual-30">+30 sec</button><button class="quiet-button" id="virtual-300">+5 min</button><button class="quiet-button" id="virtual-day">+24 hours</button><button class="quiet-button" id="virtual-stuck">Simulate BUSY timeout</button><button class="quiet-button" id="virtual-charge">Recharge model</button><button class="quiet-button" id="virtual-reboot">Virtual reboot</button></div>
               <div class="section-label">RECENT DEVICE EVENTS</div><ol class="virtual-log" id="virtual-log"></ol>
               <p class="rotation-note">The browser model uses 30s illustrative refresh duration, 5min boot hold and completed-to-next-refresh spacing, retry backoff, and 24h maintenance. Battery coefficients are arbitrary, not measured runtime. Virtual buttons are simulator controls, not confirmed physical E1002 button mappings.</p>
-            </div><div class="sim-stop"><span>PHYSICAL FLASH</span><b>NOT RUN</b><small>No device or USB connection is present.</small></div>
+            </div><div class="sim-stop"><span>PHYSICAL DEVICE</span><b>NOT CHECKED</b><small>No live feed, Wi-Fi, USB or flashing tests were performed.</small></div>
           </section>
 
         </section>
@@ -405,6 +445,21 @@
         </div>
         <div class="focus-canvas"><img id="focus-frame" alt="Native 800 by 480 e-paper artwork" hidden><p id="focus-feedback" role="status">Preparing native preview…</p></div>
         <div class="focus-caption"><span>Full-screen preview · no device connection</span><span>Native 800 × 480 · 5:3</span></div>
+      </dialog>
+      <dialog id="restore-dialog" class="restore-dialog" aria-labelledby="restore-heading">
+        <div class="sim-head"><div><div class="eyebrow">CONFIGURATION · LOCAL ONLY</div><h2 id="restore-heading">Review configuration replacement</h2></div></div>
+        <p id="restore-status" role="status" aria-live="polite"></p>
+        <div id="restore-review">
+          <div class="restore-comparison"><section><h3>Currently saved</h3><ul id="restore-current"></ul></section><section><h3>Replacement</h3><ul id="restore-replacement"></ul></section></div>
+          <h3>Replacement first page · day/default palette</h3>
+          <canvas id="restore-frame" width="800" height="480" aria-label="Native replacement preview" hidden></canvas>
+          <p id="restore-frame-status" class="rotation-note" role="status">Rendering local preview…</p>
+          <details class="restore-json"><summary>Inspect full replacement configuration (private)</summary><pre id="restore-json"></pre></details>
+          <p class="rotation-note">This replaces saved workspace settings, not the actual local content files, credentials, provider settings or cached data. Missing referenced imports may render unavailable. A unique private recovery file will be created beside your workspace before any replacement.</p>
+          <label class="restore-confirm-label"><input type="checkbox" id="restore-ack"> I reviewed the replacement and want to replace the saved workspace configuration.</label>
+        </div>
+        <div id="restore-result" hidden><p id="restore-recovery-note" class="rotation-note"></p><button type="button" class="quiet-button" id="restore-download-prior" hidden>Download prior configuration</button></div>
+        <div class="setup-actions setup-nav"><button type="button" class="quiet-button" id="restore-cancel" autofocus>Cancel</button><button type="button" class="download-button" id="restore-confirm" disabled>Confirm replacement</button><button type="button" class="download-button" id="restore-reload" hidden>Reload saved workspace</button></div>
       </dialog>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
       <footer class="app-footer"><span>PAPERDESK <b>·</b> GALLERY STUDIO</span><span>LOCAL WORKSPACE <b>·</b> OPTIONAL PUBLIC FORECAST &amp; SKY</span></footer>

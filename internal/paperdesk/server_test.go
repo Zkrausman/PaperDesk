@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -190,5 +191,71 @@ func TestLocalStaticPageAndSecurityHeaders(t *testing.T) {
 	}
 	if !strings.Contains(response.Header().Get("Content-Security-Policy"), "connect-src 'self'") {
 		t.Fatal("local-only connect policy missing")
+	}
+}
+
+func TestSetupReadinessUsesSavedSceneAndNeverClaimsDeviceCheck(t *testing.T) {
+	store, err := OpenWorkspace(filepath.Join(t.TempDir(), "workspace.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := store.Get()
+	w.Scenes[0].ID = "custom-setup-scene"
+	w.Rotation.PageIDs[0] = w.Scenes[0].ID
+	if _, err := store.Save(w); err != nil {
+		t.Fatal(err)
+	}
+	web := fstest.MapFS{"web/index.html": &fstest.MapFile{Data: []byte("test")}}
+	h := NewContentHandler(web, store, NewLocalContent(t.TempDir()))
+	response := postJSON(h, "/api/setup-simulation", []byte(`{"sceneId":"custom-setup-scene"}`))
+	if response.Code != 200 || !strings.Contains(response.Body.String(), "-check") || !strings.Contains(response.Body.String(), "feed or USB") ||
+		!strings.Contains(response.Body.String(), `"physicalFlashAttempted":false`) {
+		t.Fatalf("saved scene setup status = %d: %s", response.Code, response.Body.String())
+	}
+	response = postJSON(h, "/api/setup-simulation", []byte(`{"sceneId":"weather"}`))
+	if response.Code != 422 {
+		t.Fatalf("deleted scene status = %d", response.Code)
+	}
+	response = postJSON(h, "/api/setup-simulation", []byte(`{"sceneId":"secret-value","scene":{"id":"different-secret","kind":"bad"}}`))
+	if response.Code != 422 || strings.Contains(response.Body.String(), "secret") {
+		t.Fatalf("invalid scene diagnostic = %d: %s", response.Code, response.Body.String())
+	}
+	response = postJSON(h, "/api/setup-simulation", []byte(`{"private-token-example":"secret"}`))
+	if response.Code != 400 || strings.Contains(response.Body.String(), "private-token-example") {
+		t.Fatalf("setup parser echoed supplied fields: %d: %s", response.Code, response.Body.String())
+	}
+}
+
+func TestEmbeddedStaticMIMEIndependentOfHost(t *testing.T) {
+	web := fstest.MapFS{
+		"web/index.html":          &fstest.MapFile{Data: []byte("<html></html>")},
+		"web/module.mjs":          &fstest.MapFile{Data: []byte("export const fixture = true;")},
+		"web/script.js":           &fstest.MapFile{Data: []byte("const fixture = true;")},
+		"web/style.css":           &fstest.MapFile{Data: []byte("body {}")},
+		"web/paperdesk-brand.png": &fstest.MapFile{Data: []byte("png logo fixture")},
+		"web/paperdesk.png":       &fstest.MapFile{Data: []byte("png fixture")},
+		"web/favicon.ico":         &fstest.MapFile{Data: []byte("icon fixture")},
+	}
+	h := NewHandler(web)
+	for _, tc := range []struct{ path, media string }{
+		{"/module.mjs", "text/javascript; charset=utf-8"},
+		{"/script.js", "text/javascript; charset=utf-8"},
+		{"/style.css", "text/css; charset=utf-8"},
+		{"/paperdesk.png", "image/png"},
+		{"/paperdesk-brand.png", "image/png"},
+		{"/favicon.ico", "image/x-icon"},
+	} {
+		for _, method := range []string{"GET", "HEAD"} {
+			r := httptest.NewRecorder()
+			h.ServeHTTP(r, httptest.NewRequest(method, tc.path, nil))
+			if r.Code != 200 || r.Header().Get("Content-Type") != tc.media || r.Header().Get("X-Content-Type-Options") != "nosniff" {
+				t.Fatalf("%s %s: %d %s", method, tc.path, r.Code, r.Header().Get("Content-Type"))
+			}
+		}
+	}
+	r := httptest.NewRecorder()
+	h.ServeHTTP(r, httptest.NewRequest("GET", "/missing.mjs", nil))
+	if r.Code != 404 || strings.Contains(r.Header().Get("Content-Type"), "javascript") {
+		t.Fatal("missing asset misrepresented")
 	}
 }

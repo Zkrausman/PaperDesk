@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"hash/crc32"
@@ -13,6 +14,8 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -39,13 +42,15 @@ func PackFramePNG(data []byte) ([]byte, error) {
 		return nil, e
 	}
 	out := newFrame()
-	table := make(map[color.NRGBA]uint8, len(photoPalette))
+	table := make(map[color.RGBA64]uint8, len(photoPalette))
 	for i, c := range photoPalette {
-		table[color.NRGBAModel.Convert(c).(color.NRGBA)] = uint8(i)
+		table[color.RGBA64Model.Convert(c).(color.RGBA64)] = uint8(i)
 	}
 	for y := 0; y < CanvasHeight; y++ {
 		for x := 0; x < CanvasWidth; x++ {
-			c := color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA)
+			// RGBA64 conversion preserves full channel and alpha precision;
+			// reducing to 8-bit here would silently accept near-ink pixels.
+			c := color.RGBA64Model.Convert(img.At(x, y)).(color.RGBA64)
 			idx, ok := table[c]
 			if !ok {
 				return nil, fmt.Errorf("non-palette or transparent pixel at (%d,%d)", x, y)
@@ -100,12 +105,67 @@ func ValidateFrame(data []byte) error {
 	return nil
 }
 func LoadFrame(path string) ([]byte, error) {
-	data, e := readBounded(path, FrameWireSize)
+	data, e := readDeviceFile(path, FrameWireSize)
 	if e != nil {
 		return nil, e
 	}
 	return data, ValidateFrame(data)
 }
+
+// Read explicitly selected feed input using the existing bounded, no-follow
+// regular-file reader on Linux and Windows. Return only fixed diagnostics,
+// never filenames or file contents.
+func readDeviceFile(path string, max int) ([]byte, error) {
+	if !safeRegularSubscriptionSupported {
+		return nil, errors.New("safe device feed file access requires Linux or Windows")
+	}
+	absolute, err := filepath.Abs(path)
+	if path == "" || err != nil || validateSubscriptionPath(absolute) != nil {
+		return nil, errors.New("select a local regular file")
+	}
+	root, err := os.OpenRoot(filepath.Dir(absolute))
+	if err == nil {
+		defer root.Close()
+		if validateSubscriptionRoot(root) != nil {
+			return nil, errors.New("select a local regular file")
+		}
+		var data []byte
+		data, err = readRegularBounded(root, filepath.Base(absolute), max)
+		if err == nil {
+			return data, nil
+		}
+	}
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return nil, os.ErrNotExist
+	case errors.Is(err, errNotRegular):
+		return nil, errors.New("select a regular file, not a link or directory")
+	case errors.Is(err, errRegularLimit):
+		return nil, errors.New("file exceeds the size limit")
+	case errors.Is(err, errSourceChanged):
+		return nil, errors.New("file changed while being read; retry")
+	default:
+		return nil, errors.New("file could not be read; check local permissions")
+	}
+}
+
+// ReadDeviceTokenFile never exposes a filename or token in a diagnostic.
+// Accept the customary trailing newline (including CRLF), not unbounded input.
+func ReadDeviceTokenFile(path string) (string, error) {
+	raw, err := readDeviceFile(path, 130)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", errors.New("token file not found; create it privately and pass -token-file")
+		}
+		return "", fmt.Errorf("token file: %w; use a private file containing 32–128 ASCII token characters", err)
+	}
+	token := strings.TrimSpace(string(raw))
+	if ValidateDeviceToken(token) != nil {
+		return "", errors.New("token file must contain a 32–128 character token using only ASCII letters, digits, underscores or hyphens; do not paste it into the command")
+	}
+	return token, nil
+}
+
 func PublishFrame(path string, data []byte) error {
 	if e := ValidateFrame(data); e != nil {
 		return e
@@ -166,7 +226,7 @@ func NewDeviceFeed(paths []string, intervalMinutes int, token string, elapsed fu
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		if r.URL.Path != "/frame" || r.URL.RawQuery != "" {
+		if (r.URL.Path != "/frame" && r.URL.Path != "/status") || r.URL.RawQuery != "" {
 			http.NotFound(w, r)
 			return
 		}
@@ -183,7 +243,8 @@ func NewDeviceFeed(paths []string, intervalMinutes int, token string, elapsed fu
 				return
 			}
 		}
-		path, e := SelectFeedFrame(paths, intervalMinutes, elapsed())
+		age := elapsed()
+		path, e := SelectFeedFrame(paths, intervalMinutes, age)
 		if e != nil {
 			http.Error(w, "frame unavailable", 503)
 			return
@@ -193,10 +254,34 @@ func NewDeviceFeed(paths []string, intervalMinutes int, token string, elapsed fu
 			http.Error(w, "frame unavailable", 503)
 			return
 		}
+		digest := sha256.Sum256(data)
+		if r.URL.Path == "/status" {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(struct {
+				Available       bool   `json:"available"`
+				FrameNumber     int    `json:"frameNumber"`
+				FrameCount      int    `json:"frameCount"`
+				IntervalMinutes int    `json:"intervalMinutes"`
+				SHA256          string `json:"sha256"`
+			}{true, int(age/(time.Duration(intervalMinutes)*time.Minute)%time.Duration(len(paths))) + 1, len(paths), intervalMinutes, fmt.Sprintf("%x", digest)})
+			return
+		}
 		w.Header().Set("Content-Type", FrameContentType)
 		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
-		w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(data)))
+		w.Header().Set("ETag", fmt.Sprintf(`"%x"`, digest))
 		w.WriteHeader(200)
 		_, _ = w.Write(data)
 	}), nil
+}
+
+// ReadLocalDeviceArtifact uses the existing bounded no-follow regular-file
+// reader for explicitly selected offline device packages. It does not start
+// a listener or expose file content/path in errors. The caller must perform
+// its own format validation.
+func ReadLocalDeviceArtifact(path string, maxBytes int) ([]byte, error) {
+	if maxBytes <= 0 || maxBytes > 8<<20 {
+		return nil, errors.New("invalid local artifact size bound")
+	}
+	return readDeviceFile(path, maxBytes)
 }

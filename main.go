@@ -19,6 +19,26 @@ import (
 //go:embed web/*
 var webFiles embed.FS
 
+// Keep first-run diagnostics actionable without echoing paths, raw JSON
+// parser text, profile fields or credentials.
+func openLocalSetup(workspacePath, dataPath string) (*paperdesk.WorkspaceStore, *paperdesk.LocalContent, error) {
+	if workspacePath == "" {
+		return nil, nil, errors.New("no user workspace directory available; specify -workspace with a private local JSON path")
+	}
+	if dataPath == "" {
+		return nil, nil, errors.New("no user data directory available; specify -data with a private local directory")
+	}
+	store, err := paperdesk.OpenWorkspace(workspacePath)
+	if err != nil {
+		return nil, nil, errors.New("workspace is invalid or unreadable; check -workspace, local permissions and the saved JSON version; back it up before correction")
+	}
+	content := paperdesk.NewLocalContent(dataPath)
+	if _, err := content.Office.Profile(); err != nil {
+		return nil, nil, errors.New("private office profile is invalid or unreadable; check -data and back up office-location.json before correcting it")
+	}
+	return store, content, nil
+}
+
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "local address to serve PaperDesk on")
 	defaults, _ := paperdesk.DefaultHostPaths()
@@ -28,19 +48,8 @@ func main() {
 	calendarZone := flag.String("calendar-zone", "", "explicit IANA timezone for local ICS subscription")
 	calendarRefresh := flag.Duration("calendar-refresh", paperdesk.DefaultCalendarRefresh, "local ICS check interval (1m–1h)")
 	flag.Parse()
-	if *workspacePath == "" {
-		log.Fatal("no user workspace directory available; specify -workspace")
-	}
-	if *dataPath == "" {
-		log.Fatal("no user data directory available; specify -data")
-	}
-	store, err := paperdesk.OpenWorkspace(*workspacePath)
+	store, content, err := openLocalSetup(*workspacePath, *dataPath)
 	if err != nil {
-		log.Fatal(err)
-	}
-
-	content := paperdesk.NewLocalContent(*dataPath)
-	if _, err := content.Office.Profile(); err != nil {
 		log.Fatal(err)
 	}
 	refreshSpecified := false
@@ -79,7 +88,7 @@ func main() {
 	go func() { defer close(officeDone); content.Office.Run(officeCtx) }()
 	defer func() { cancelOffice(); <-officeDone; <-skyDone }()
 	server := &http.Server{
-		Handler:           paperdesk.NewContentHandler(webFiles, store, content),
+		Handler:           paperdesk.WithModernStudio(paperdesk.NewContentHandler(webFiles, store, content), modernAssetFS()),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

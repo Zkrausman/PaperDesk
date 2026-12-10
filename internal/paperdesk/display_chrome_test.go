@@ -64,6 +64,9 @@ func TestDisplayChromeNativeSVG(t *testing.T) {
 					t.Fatal(e, kind)
 				}
 				checkDisplaySVG(t, raw)
+				if s.Kind == "ambient" && bytes.Contains(bytes.ToLower(raw), []byte("<image")) {
+					t.Fatal("ambient artwork must not embed app branding or other bitmap overlays")
+				}
 				if seen[string(raw)] {
 					t.Fatal("header/footer not independently effective")
 				}
@@ -92,6 +95,9 @@ func TestDisplayChromeNativeSVG(t *testing.T) {
 					t.Fatal(e)
 				}
 				checkDisplaySVG(t, themed)
+				if s.Kind == "ambient" && bytes.Contains(bytes.ToLower(themed), []byte("<image")) {
+					t.Fatal("themed ambient artwork must not embed app branding or bitmap overlays")
+				}
 			}
 		})
 	}

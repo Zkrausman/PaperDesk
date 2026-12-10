@@ -2,11 +2,14 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"net/http/httptest"
+	"os"
 	"paperdesk/internal/paperdesk"
 	"path/filepath"
 	"strings"
@@ -22,7 +25,7 @@ func TestEmbeddedEditorEntryPoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(t.TempDir()))
-	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/", "id=\"weather-import\""}, {"/", "id=\"office-save\""}, {"/", "id=\"sky-settings-save\""}, {"/", "id=\"theme-studio\""}, {"/api/themes", "\"id\":\"midnight\""}, {"/theme-studio.mjs", "contrastRatio"}, {"/sky-status.mjs", "skyFrameKey"}, {"/api/sky/settings", "\"contactSaved\":false"}, {"/api/office", "\"weatherProvider\":\"manual\""}, {"/", "id=\"sky-apply\""}, {"/", "id=\"museum-caption\""}, {"/daily-frame.mjs", "dailyFrameKey"}, {"/weather-status.mjs", "weatherFrameKey"}, {"/app.js", "/api/workspace"}, {"/api/museum", "\"fallback\":false"}, {"/", "id=\"museum-context\""}, {"/photo-curation.mjs", "collectionIDs"}, {"/", "id=\"photo-collection-filter\""}, {"/adaptive-scenes.mjs", "canSelectAdaptive"}, {"/", "id=\"adaptive-enabled\""}, {"/widget-studio.mjs", "validComposition"}, {"/", "id=\"custom-grid\""}, {"/virtual-device.mjs", "VirtualDevice"}, {"/", "id=\"virtual-offer\""}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":15"}, {"/api/content", "\"available\":false"}} {
+	for _, route := range []struct{ path, fragment string }{{"/", "id=\"save-workspace\""}, {"/", "id=\"weather-import\""}, {"/", "id=\"office-save\""}, {"/", "id=\"sky-settings-save\""}, {"/", "id=\"theme-studio\""}, {"/api/themes", "\"id\":\"midnight\""}, {"/theme-studio.mjs", "contrastRatio"}, {"/sky-status.mjs", "skyFrameKey"}, {"/api/sky/settings", "\"contactSaved\":false"}, {"/api/office", "\"weatherProvider\":\"manual\""}, {"/", "id=\"sky-apply\""}, {"/", "id=\"museum-caption\""}, {"/daily-frame.mjs", "dailyFrameKey"}, {"/weather-status.mjs", "weatherFrameKey"}, {"/app.js", "/api/workspace"}, {"/api/museum", "\"fallback\":false"}, {"/", "id=\"museum-context\""}, {"/photo-curation.mjs", "collectionIDs"}, {"/", "id=\"photo-collection-filter\""}, {"/adaptive-scenes.mjs", "canSelectAdaptive"}, {"/", "id=\"adaptive-enabled\""}, {"/widget-studio.mjs", "validComposition"}, {"/", "id=\"custom-grid\""}, {"/virtual-device.mjs", "VirtualDevice"}, {"/setup-readiness.mjs", "setupFailureMessage"}, {"/setup-wizard.mjs", "deviceCompatibility"}, {"/", "id=\"restore-dialog\""}, {"/api/workspace/backup", "\"version\": 15"}, {"/", "id=\"virtual-offer\""}, {"/rotation.mjs", "pageAtElapsed"}, {"/quantize.mjs", "quantizeRGBA"}, {"/api/workspace", "\"version\":15"}, {"/api/content", "\"available\":false"}} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest("GET", route.path, nil))
 		if w.Code != 200 || !strings.Contains(w.Body.String(), route.fragment) {
@@ -448,5 +451,128 @@ func TestFullscreenStudioEntryPoint(t *testing.T) {
 	h.ServeHTTP(rr, req)
 	if rr.Code != 200 || store.Get().Version != paperdesk.WorkspaceVersion || store.Get().Scenes[len(doc.Scenes)-1].ID != s.ID {
 		t.Fatal(rr.Code)
+	}
+}
+
+func TestLocalSetupDiagnostics(t *testing.T) {
+	dir := t.TempDir()
+	workspace := filepath.Join(dir, "private-workspace.json")
+	_, _, err := openLocalSetup("", dir)
+	if err == nil || !strings.Contains(err.Error(), "-workspace") {
+		t.Fatal("missing workspace not diagnosed")
+	}
+	_, _, err = openLocalSetup(workspace, "")
+	if err == nil || !strings.Contains(err.Error(), "-data") {
+		t.Fatal("missing data not diagnosed")
+	}
+	if store, content, err := openLocalSetup(workspace, dir); err != nil || store == nil || content == nil {
+		t.Fatal("fresh setup failed", err)
+	}
+	secret := "SYNTHETIC-PRIVATE-INPUT"
+	invalid := []byte(secret)
+	if err := os.WriteFile(workspace, invalid, 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = openLocalSetup(workspace, dir)
+	if err == nil || !strings.Contains(err.Error(), "back it up") || strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), dir) {
+		t.Fatal("workspace diagnostic not safe")
+	}
+	if b, err := os.ReadFile(workspace); err != nil || !bytes.Equal(b, invalid) {
+		t.Fatal("invalid workspace modified")
+	}
+	if err := os.Remove(workspace); err != nil {
+		t.Fatal(err)
+	}
+	profile := filepath.Join(dir, "office-location.json")
+	if err := os.WriteFile(profile, invalid, 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = openLocalSetup(workspace, dir)
+	if err == nil || !strings.Contains(err.Error(), "back up") || strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), dir) {
+		t.Fatal("profile diagnostic not safe")
+	}
+	if b, err := os.ReadFile(profile); err != nil || !bytes.Equal(b, invalid) {
+		t.Fatal("invalid profile modified")
+	}
+}
+
+func TestModernSceneDefaultsRenderThroughHost(t *testing.T) {
+	raw, err := os.ReadFile("frontend/tests/scene-defaults.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scenes []paperdesk.Scene
+	if err = json.Unmarshal(raw, &scenes); err != nil || len(scenes) != 9 {
+		t.Fatalf("scene fixture: %v", err)
+	}
+	store, err := paperdesk.OpenWorkspace(filepath.Join(t.TempDir(), "workspace.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := paperdesk.NewContentHandler(webFiles, store, paperdesk.NewLocalContent(t.TempDir()))
+	for _, scene := range scenes {
+		t.Run(scene.Kind, func(t *testing.T) {
+			if e := paperdesk.ValidateScene(scene); e != nil {
+				t.Fatal(e)
+			}
+			payload, e := json.Marshal(map[string]any{"scene": scene, "photoIndex": 0})
+			if e != nil {
+				t.Fatal(e)
+			}
+			req := httptest.NewRequest("POST", "/api/render-content", bytes.NewReader(payload))
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			if w.Code != 200 {
+				t.Fatalf("native render status %d", w.Code)
+			}
+			if w.Header().Get("Content-Type") == "image/png" {
+				frame, e := paperdesk.PackFramePNG(w.Body.Bytes())
+				if e != nil || paperdesk.ValidateFrame(frame) != nil {
+					t.Fatal("native PNG invalid", e)
+				}
+			} else if !strings.Contains(w.Header().Get("Content-Type"), "image/svg+xml") || !strings.Contains(w.Body.String(), `width="800"`) || !strings.Contains(w.Body.String(), `height="480"`) {
+				t.Fatal("native SVG contract missing")
+			}
+		})
+	}
+	if store.Get().Revision != 0 {
+		t.Fatal("render mutated saved workspace")
+	}
+}
+
+// The owner-approved application icon is also available from the classic root
+// without altering its controls or renderer.
+func TestClassicIconAssets(t *testing.T) {
+	h := paperdesk.NewHandler(webFiles)
+	page := httptest.NewRecorder()
+	h.ServeHTTP(page, httptest.NewRequest("GET", "/", nil))
+	// Header serves the exact rectangular transparent source, not a
+	// cropped/recolored derivative. Favicons remain square platform assets.
+	logo := httptest.NewRecorder()
+	h.ServeHTTP(logo, httptest.NewRequest("GET", "/paperdesk-brand.png", nil))
+	cfg, err := png.DecodeConfig(bytes.NewReader(logo.Body.Bytes()))
+	if logo.Code != 200 || logo.Header().Get("Content-Type") != "image/png" || err != nil || cfg.Width != 2048 || cfg.Height != 1152 ||
+		fmt.Sprintf("%x", sha256.Sum256(logo.Body.Bytes())) != "4c58a363885954296d527c9131bef96478a7b22b5b4dfd990a3fe2c2d45f2ca2" ||
+		!strings.Contains(page.Body.String(), `src="/paperdesk-brand.png"`) {
+		t.Fatal("classic approved header asset invalid", err)
+	}
+	for _, asset := range []struct{ path, media string }{{"/paperdesk.png", "image/png"}, {"/favicon.ico", "image/x-icon"}} {
+		if page.Code != 200 || !strings.Contains(page.Body.String(), `href="`+asset.path+`"`) {
+			t.Fatal("classic favicon declaration missing", asset.path)
+		}
+		for _, method := range []string{"GET", "HEAD"} {
+			r := httptest.NewRecorder()
+			h.ServeHTTP(r, httptest.NewRequest(method, asset.path, nil))
+			if r.Code != 200 || r.Header().Get("Content-Type") != asset.media || r.Header().Get("X-Content-Type-Options") != "nosniff" {
+				t.Fatal("classic icon unavailable", asset.path, r.Code)
+			}
+			if method == "GET" && asset.media == "image/png" {
+				cfg, err := png.DecodeConfig(bytes.NewReader(r.Body.Bytes()))
+				if err != nil || cfg.Width != 192 || cfg.Height != 192 {
+					t.Fatal("owner-approved classic icon invalid", err)
+				}
+			}
+		}
 	}
 }

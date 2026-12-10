@@ -76,6 +76,54 @@ func TestSmartPhotoCropAndDiffusion(t *testing.T) {
 		t.Fatalf("uniform crop not centered: %f %f", x, y)
 	}
 }
+// A synthetic ramp checks local color coverage against the native nearest-ink
+// baseline; this is a software quality regression, not panel calibration.
+func TestPhotoDitherPreservesLocalToneOnNeutralRamp(t *testing.T) {
+	const width, height = 128, 16
+	source := image.NewNRGBA(image.Rect(0, 0, width, height))
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			value := uint8(x * 2)
+			source.SetNRGBA(x, y, color.NRGBA{R: value, G: value, B: value, A: 255})
+		}
+	}
+	data := auditPNG(t, source)
+	localToneError := func(mode string) float64 {
+		t.Helper()
+		pngBytes, err := renderPhotoAtMat(data, "contain", mode, width, height, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		frame, err := png.Decode(bytes.NewReader(pngBytes))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var total float64
+		tiles := 0
+		for left := 0; left < width; left += 8 {
+			var want, got float64
+			for y := 0; y < height; y++ {
+				for x := left; x < left+8; x++ {
+					value, _, _, _ := source.At(x, y).RGBA()
+					want += float64(value) / 257
+					r, g, b, _ := frame.At(x, y).RGBA()
+					got += (.2126*float64(r) + .7152*float64(g) + .0722*float64(b)) / 257
+				}
+			}
+			const pixels = 8 * height
+			total += math.Abs(want/pixels - got/pixels)
+			tiles++
+		}
+		return total / float64(tiles)
+	}
+	none, ordered, diffusion := localToneError("none"), localToneError("ordered"), localToneError("diffusion")
+	if ordered >= none*0.65 {
+		t.Fatalf("ordered dither local-tone error = %.2f, nearest = %.2f", ordered, none)
+	}
+	if diffusion >= ordered*0.55 {
+		t.Fatalf("error diffusion local-tone error = %.2f, ordered = %.2f", diffusion, ordered)
+	}
+}
 func TestPhotoCollectionPersistence(t *testing.T) {
 	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
 	c := &PhotoCuration{Favorites: []string{a}, Albums: []PhotoAlbum{{ID: "album-one", Name: "Curated", PhotoIDs: []string{b, a}}}}

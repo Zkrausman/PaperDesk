@@ -2,7 +2,10 @@ package paperdesk
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/json"
+	"fmt"
 	"hash/crc32"
 	"image"
 	"image/color"
@@ -124,9 +127,15 @@ func TestFramePublishAndFeedOnlyValidatedPayload(t *testing.T) {
 	if w := request("GET", "/frame", "Bearer wrong"); w.Code != 401 {
 		t.Fatal(w.Code)
 	}
+	if w := request("GET", "/status", ""); w.Code != 401 {
+		t.Fatal("unauthenticated status exposed", w.Code)
+	}
 	auth := "Bearer " + token
 	if w := request("POST", "/frame", auth); w.Code != 405 {
 		t.Fatal(w.Code)
+	}
+	if w := request("POST", "/status", auth); w.Code != 405 {
+		t.Fatal("status accepted non-GET", w.Code)
 	}
 	for _, path := range []string{"/", "/api/workspace", "/frame?path=other"} {
 		if w := request("GET", path, auth); w.Code != 404 {
@@ -137,7 +146,36 @@ func TestFramePublishAndFeedOnlyValidatedPayload(t *testing.T) {
 	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != FrameContentType || w.Header().Get("Content-Length") != "192020" || !bytes.Equal(w.Body.Bytes(), frame) {
 		t.Fatal("feed did not return first exact frame")
 	}
+	w = request("GET", "/status", auth)
+	var status struct {
+		Available       bool   `json:"available"`
+		FrameNumber     int    `json:"frameNumber"`
+		FrameCount      int    `json:"frameCount"`
+		IntervalMinutes int    `json:"intervalMinutes"`
+		SHA256          string `json:"sha256"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil || w.Code != 200 || w.Header().Get("Content-Type") != "application/json; charset=utf-8" || w.Header().Get("Cache-Control") != "no-store" || !status.Available || status.FrameNumber != 1 || status.FrameCount != 2 || status.IntervalMinutes != 5 || status.SHA256 != fmt.Sprintf("%x", sha256.Sum256(frame)) {
+		t.Fatalf("unexpected authenticated status: code=%d body=%q err=%v", w.Code, w.Body.String(), err)
+	}
+	for _, private := range []string{token, first, second} {
+		if strings.Contains(w.Body.String(), private) {
+			t.Fatal("status disclosed private token or local frame path")
+		}
+	}
+	loopback, err := NewDeviceFeed([]string{first}, 5, "", func() time.Duration { return 0 })
+	if err != nil {
+		t.Fatal(err)
+	}
+	loopbackResponse := httptest.NewRecorder()
+	loopback.ServeHTTP(loopbackResponse, httptest.NewRequest("GET", "/status", nil))
+	if loopbackResponse.Code != http.StatusOK {
+		t.Fatal("loopback status should follow the optional-token configuration", loopbackResponse.Code)
+	}
 	elapsed = 5 * time.Minute
+	w = request("GET", "/status", auth)
+	if json.Unmarshal(w.Body.Bytes(), &status) != nil || status.FrameNumber != 2 || status.SHA256 != fmt.Sprintf("%x", sha256.Sum256(other)) {
+		t.Fatalf("status did not track playlist selection: %q", w.Body.String())
+	}
 	w = request("GET", "/frame", auth)
 	if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), other) {
 		t.Fatal("playlist boundary wrong")
@@ -152,6 +190,9 @@ func TestFramePublishAndFeedOnlyValidatedPayload(t *testing.T) {
 	}
 	if w := request("GET", "/frame", auth); w.Code != 503 {
 		t.Fatal("invalid published payload leaked", w.Code)
+	}
+	if w := request("GET", "/status", auth); w.Code != 503 || strings.Contains(w.Body.String(), first) {
+		t.Fatal("invalid selected frame was reported ready or path leaked", w.Code, w.Body.String())
 	}
 }
 func TestDeviceAddressAndTokenBounds(t *testing.T) {
@@ -200,5 +241,38 @@ func TestStorageClearFrame(t *testing.T) {
 	packed, e := PackFramePNG(buf.Bytes())
 	if e != nil || !bytes.Equal(frame, packed) {
 		t.Fatal("clear does not match ordinary all-white frame", e)
+	}
+}
+
+func TestDeviceFilePreflightRejectsNonRegularAndOversized(t *testing.T) {
+	dir := t.TempDir()
+	frame := filepath.Join(dir, "frame.pdk")
+	if e := PublishFrame(frame, StorageClearFrame()); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := LoadFrame(dir); e == nil || !strings.Contains(e.Error(), "regular") {
+		t.Fatal("directory accepted", e)
+	}
+	if _, e := ReadDeviceTokenFile(dir); e == nil || !strings.Contains(e.Error(), "regular") {
+		t.Fatal("directory token accepted", e)
+	}
+	link := filepath.Join(dir, "linked.pdk")
+	if e := os.Symlink(frame, link); e == nil {
+		if _, e := LoadFrame(link); e == nil {
+			t.Fatal("terminal symlink accepted")
+		}
+		if _, e := ReadDeviceTokenFile(link); e == nil {
+			t.Fatal("token symlink accepted")
+		}
+	}
+	large := filepath.Join(dir, "too-large")
+	if e := os.WriteFile(large, bytes.Repeat([]byte("x"), FrameWireSize+1), 0600); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := LoadFrame(large); e == nil || !strings.Contains(e.Error(), "size limit") {
+		t.Fatal("oversized frame accepted", e)
+	}
+	if _, e := ReadDeviceTokenFile(large); e == nil || !strings.Contains(e.Error(), "size limit") {
+		t.Fatal("oversized token accepted", e)
 	}
 }

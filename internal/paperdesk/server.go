@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"mime"
 	"net/http"
+	"path"
+	"strings"
 	"time"
 )
 
@@ -32,6 +34,7 @@ func newHandler(embedded fs.FS, content *LocalContent, stores ...*WorkspaceStore
 		content.routes(mux, store)
 	}
 	if store != nil {
+		workspaceRestoreRoutes(mux, store)
 		mux.HandleFunc("GET /api/workspace", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, store.Get()) })
 		mux.HandleFunc("PUT /api/workspace", func(w http.ResponseWriter, r *http.Request) {
 			var doc Workspace
@@ -59,8 +62,44 @@ func newHandler(embedded fs.FS, content *LocalContent, stores ...*WorkspaceStore
 	if err != nil {
 		panic(err)
 	}
-	mux.Handle("/", http.FileServer(http.FS(web)))
+	static := http.FileServer(http.FS(web))
+	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Go's MIME database can depend on the Windows registry. Explicitly
+		// identify the shipped modules so nosniff does not block the editor.
+		name := strings.TrimPrefix(r.URL.Path, "/")
+		if media := embeddedAssetMIME(name); media != "" && fs.ValidPath(name) {
+			if info, err := fs.Stat(web, name); err == nil && !info.IsDir() {
+				w.Header().Set("Content-Type", media)
+			}
+		}
+		static.ServeHTTP(w, r)
+	}))
 	return securityHeaders(mux)
+}
+
+func embeddedAssetMIME(name string) string {
+	switch path.Ext(name) {
+	case ".js", ".mjs":
+		return "text/javascript; charset=utf-8"
+	case ".css":
+		return "text/css; charset=utf-8"
+	case ".html":
+		return "text/html; charset=utf-8"
+	case ".webmanifest":
+		return "application/manifest+json; charset=utf-8"
+	case ".png":
+		return "image/png"
+	case ".svg":
+		return "image/svg+xml"
+	case ".ico":
+		return "image/x-icon"
+	case ".woff2":
+		return "font/woff2"
+	case ".txt":
+		return "text/plain; charset=utf-8"
+	default:
+		return ""
+	}
 }
 
 func securityHeaders(next http.Handler) http.Handler {
@@ -137,50 +176,49 @@ func handleSetupSimulation(w http.ResponseWriter, r *http.Request, content *Loca
 		Theme      *Theme `json:"theme,omitempty"`
 	}
 	if err := decodeJSON(w, r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, "invalid setup request; select a page and retry")
 		return
 	}
-	cfg := DefaultConfig()
-	found := false
-	for _, scene := range append(cfg.Scenes, LegacyConfig().Scenes...) {
-		if req.SceneID == scene.ID {
-			found = true
-			break
+	scene := req.Scene
+	if scene == nil {
+		candidates := append(DefaultConfig().Scenes, LegacyConfig().Scenes...)
+		if store != nil {
+			candidates = store.Get().Scenes
 		}
-	}
-	if req.Scene != nil {
-		found = req.Scene.ID == req.SceneID
-		if found {
-			theme, e := themeForRequest(*req.Scene, req.Theme, store, content)
-			if e != nil {
-				writeError(w, 422, e.Error())
-				return
-			}
-			if content != nil {
-				_, _, err := content.RenderWithTheme(*req.Scene, req.PhotoIndex, theme)
-				found = err == nil
-			} else {
-				if req.Scene.Kind == "seasonal" {
-					_, err := RenderSeasonalArt(*req.Scene, ResolveSeasonal(time.Now(), OfficeProfile{}, req.Scene.SeasonalMode), theme)
-					found = err == nil
-				} else if req.Scene.Kind == "museum" {
-					_, err := renderMuseum(*req.Scene, time.Now(), theme)
-					found = err == nil
-				} else {
-					scene := *req.Scene
-					scene.themeActive = theme != nil
-					scene.ArtFrame = themedArtFrame(scene.ArtFrame, theme)
-					svg, err := RenderSVG(scene)
-					if err == nil && theme != nil {
-						_, err = themeSVG([]byte(svg), scene, *theme)
-					}
-					found = err == nil
-				}
+		for _, candidate := range candidates {
+			if candidate.ID == req.SceneID {
+				scene = &candidate
+				break
 			}
 		}
 	}
-	if !found {
-		writeError(w, http.StatusUnprocessableEntity, "invalid page for setup simulation")
+	if scene == nil || scene.ID != req.SceneID {
+		writeError(w, http.StatusUnprocessableEntity, "select an existing page for setup simulation")
+		return
+	}
+	theme, err := themeForRequest(*scene, req.Theme, store, content)
+	if err == nil {
+		if content != nil {
+			_, _, err = content.RenderWithTheme(*scene, req.PhotoIndex, theme)
+		} else if req.PhotoIndex != 0 || len(scene.PhotoIDs) != 0 {
+			err = errors.New("local photo content is unavailable")
+		} else if scene.Kind == "seasonal" {
+			_, err = RenderSeasonalArt(*scene, ResolveSeasonal(time.Now(), OfficeProfile{}, scene.SeasonalMode), theme)
+		} else if scene.Kind == "museum" {
+			_, err = renderMuseum(*scene, time.Now(), theme)
+		} else {
+			rendered := *scene
+			rendered.themeActive = theme != nil
+			rendered.ArtFrame = themedArtFrame(rendered.ArtFrame, theme)
+			var svg string
+			svg, err = RenderSVG(rendered)
+			if err == nil && theme != nil {
+				_, err = themeSVG([]byte(svg), rendered, *theme)
+			}
+		}
+	}
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, "page could not render for setup simulation; review page settings and local imports")
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {
@@ -190,8 +228,8 @@ func handleSetupSimulation(w http.ResponseWriter, r *http.Request, content *Loca
 		Steps: []string{
 			"Local E1002 profile selected: 800 × 480, six-color palette.",
 			"Scene validated; the local renderer supports a downloadable preview frame.",
-			"Frame contract: export an exact 800 × 480 PNG, then pack it with the local pack-frame command. Device policy uses full refreshes only.",
-			"Physical flashing skipped: no device or USB connection is present in this simulator.",
+			"Next: download the exact 800 × 480 PNG, pack it with pack-frame, then run device-feed -check with the chosen frame, address and private token file (required for LAN). Keep credentials outside the editor.",
+			"Physical checks skipped: no live feed or USB connection was tested, and no firmware was flashed. Offline input validation cannot confirm LAN reachability or panel behavior.",
 		},
 		PhysicalFlashAttempted: false,
 	})

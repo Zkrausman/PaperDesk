@@ -303,6 +303,10 @@ func renderPhotoAt(data []byte, fit, dither string, width, height int) ([]byte, 
 	return renderPhotoAtMat(data, fit, dither, width, height, 1)
 }
 func renderPhotoAtMat(data []byte, fit, dither string, width, height int, mat uint8) ([]byte, error) {
+	if int(mat) >= len(photoPalette) {
+		return nil, errors.New("invalid photo mat ink")
+	}
+
 	if fit != "contain" && fit != "cover" && fit != "smart" {
 		return nil, errors.New("fit must be contain, cover or smart")
 	}
@@ -330,6 +334,8 @@ func renderPhotoAtMat(data []byte, fit, dither string, width, height int, mat ui
 		current = make([][3]float64, width+2)
 		next = make([][3]float64, width+2)
 	}
+	mr, mg, mb, _ := photoPalette[mat].RGBA()
+	matte := [3]float64{float64(mr) / 257, float64(mg) / 257, float64(mb) / 257}
 	bayer := [4][4]int{{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}}
 	for y := 0; y < height; y++ {
 		for x := 0; x < width; x++ {
@@ -339,23 +345,60 @@ func renderPhotoAtMat(data []byte, fit, dither string, width, height int, mat ui
 				out.SetColorIndex(x, y, mat)
 				continue
 			}
-			sx = math.Max(0, math.Min(float64(w-1), sx))
-			sy = math.Max(0, math.Min(float64(h-1), sy))
-			ix, iy := int(sx), int(sy)
-			fx, fy := sx-float64(ix), sy-float64(iy)
 			var rgb [3]float64
-			for dy := 0; dy <= 1; dy++ {
-				for dx := 0; dx <= 1; dx++ {
-					xx, yy := min(ix+dx, w-1), min(iy+dy, h-1)
-					xx, yy = orientedPoint(xx, yy, bounds.Dx(), bounds.Dy(), o)
-					r, g, b, a := img.At(xx+bounds.Min.X, yy+bounds.Min.Y).RGBA()
-					weight := []float64{1 - fx, fx}[dx] * []float64{1 - fy, fy}[dy]
-					alpha := float64(a) / 65535
-					rgb[0] += weight * (float64(r)/257 + (1-alpha)*247)
-					rgb[1] += weight * (float64(g)/257 + (1-alpha)*245)
-					rgb[2] += weight * (float64(b)/257 + (1-alpha)*239)
+			alphaSum, totalWeight := 0., 0.
+			// image.Color.RGBA supplies premultiplied 16-bit channels.
+			// Composite against the selected mat before filtering.
+			accumulate := func(x, y int, weight float64) {
+				if weight <= 0 {
+					return
+				}
+				xx, yy := orientedPoint(x, y, bounds.Dx(), bounds.Dy(), o)
+				r, g, b, a := img.At(xx+bounds.Min.X, yy+bounds.Min.Y).RGBA()
+				alpha := float64(a) / 65535
+				rgb[0] += weight * (float64(r)/257 + (1-alpha)*matte[0])
+				rgb[1] += weight * (float64(g)/257 + (1-alpha)*matte[1])
+				rgb[2] += weight * (float64(b)/257 + (1-alpha)*matte[2])
+				alphaSum += weight * alpha
+				totalWeight += weight
+			}
+			if scale < 1 {
+				// Integrate the full source footprint when shrinking. A single
+				// bilinear sample aliases repeated patterns at integer scales.
+				half := .5 / scale
+				left, right := math.Max(0, sx+.5-half), math.Min(float64(w), sx+.5+half)
+				top, bottom := math.Max(0, sy+.5-half), math.Min(float64(h), sy+.5+half)
+				for yy := int(math.Floor(top)); yy < min(h, int(math.Ceil(bottom))); yy++ {
+					wy := math.Min(bottom, float64(yy+1)) - math.Max(top, float64(yy))
+					for xx := int(math.Floor(left)); xx < min(w, int(math.Ceil(right))); xx++ {
+						wx := math.Min(right, float64(xx+1)) - math.Max(left, float64(xx))
+						accumulate(xx, yy, wx*wy)
+					}
+				}
+				if totalWeight > 0 {
+					for k := range rgb {
+						rgb[k] /= totalWeight
+					}
+				}
+			} else {
+				sx = math.Max(0, math.Min(float64(w-1), sx))
+				sy = math.Max(0, math.Min(float64(h-1), sy))
+				ix, iy := int(sx), int(sy)
+				fx, fy := sx-float64(ix), sy-float64(iy)
+				for dy := 0; dy <= 1; dy++ {
+					for dx := 0; dx <= 1; dx++ {
+						weight := []float64{1 - fx, fx}[dx] * []float64{1 - fy, fy}[dy]
+						accumulate(min(ix+dx, w-1), min(iy+dy, h-1), weight)
+					}
 				}
 			}
+			// Transparent pixels are part of the mat, not dithered artwork.
+			// Do not diffuse error into or through such pixels.
+			if alphaSum == 0 || totalWeight <= 0 {
+				out.SetColorIndex(x, y, mat)
+				continue
+			}
+
 			if dither == "diffusion" {
 				for k := 0; k < 3; k++ {
 					rgb[k] = math.Max(0, math.Min(255, rgb[k]+current[x+1][k]))

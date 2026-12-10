@@ -166,6 +166,7 @@ type WorkspaceStore struct {
 	mu      sync.Mutex
 	path    string
 	current Workspace
+	restore *restoreReceipt
 }
 
 func OpenWorkspace(path string) (*WorkspaceStore, error) {
@@ -230,6 +231,10 @@ func cloneWorkspace(w Workspace) Workspace {
 func (s *WorkspaceStore) Save(w Workspace) (Workspace, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.saveLocked(w)
+}
+
+func (s *WorkspaceStore) saveLocked(w Workspace) (Workspace, error) {
 	if err := ValidateWorkspace(w); err != nil {
 		return Workspace{}, err
 	}
@@ -240,13 +245,9 @@ func (s *WorkspaceStore) Save(w Workspace) (Workspace, error) {
 		return Workspace{}, errors.New("workspace revision exhausted")
 	}
 	w.Revision++
-	data, err := json.MarshalIndent(w, "", "  ")
+	data, err := workspaceBytes(w)
 	if err != nil {
 		return Workspace{}, err
-	}
-	data = append(data, '\n')
-	if len(data) > MaxWorkspaceBytes {
-		return Workspace{}, errors.New("workspace exceeds 64 KiB")
 	}
 	committed, err := atomicWrite(s.path, data, ".workspace-*")
 	if committed {

@@ -1,0 +1,75 @@
+name: PaperDesk Next Studio
+# Owner-approved, branch-scoped frontend acceptance only. No deployment,
+# secrets, browser job, firmware job, or release artifact upload.
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/audit-host-correctness]
+    paths:
+      - 'frontend/**'
+      - 'internal/paperdesk/modern_studio*'
+      - 'internal/paperdesk/server.go'
+      - 'internal/paperdesk/server_test.go'
+      - 'modern_assets*'
+      - 'main.go'
+      - 'main_test.go'
+      - 'tools/verify_studio_browser.cjs'
+      - 'tools/build_host_release.py'
+      - '.github/workflows/modern-ui.yml'
+permissions:
+  contents: read
+jobs:
+  next-studio:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      GOTOOLCHAIN: local
+      GOPROXY: 'off'
+      GOSUMDB: 'off'
+      CGO_ENABLED: '0'
+      GOAMD64: v1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24.21.0'
+          package-manager-cache: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: '1.26.8'
+          cache: false
+      - name: Locked dependencies
+        working-directory: frontend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: TypeScript
+        working-directory: frontend
+        run: npm run typecheck
+      - name: Verify exact owner-approved icon conversions
+        run: go run -p 1 frontend/tools/generate_icons.go -check
+      - name: Focused frontend tests
+        working-directory: frontend
+        run: npm test
+      - name: Browser acceptance harness syntax
+        run: node --check tools/verify_studio_browser.cjs
+      - name: Build local production assets
+        working-directory: frontend
+        run: npm run build
+      - name: Legacy quantizer and setup regressions
+        run: node --test web/quantize.test.mjs web/setup-readiness.test.mjs web/setup-wizard.test.mjs web/studio-structure.test.mjs web/rotation.test.mjs web/theme-studio.test.mjs web/theme-cycle.test.mjs web/gallery-design.test.mjs web/adaptive-scenes.test.mjs web/widget-studio.test.mjs web/photo-curation.test.mjs web/virtual-device.test.mjs web/weather-status.test.mjs web/calendar-status.test.mjs web/sky-status.test.mjs web/daily-frame.test.mjs web/studio-navigation.test.mjs
+      - name: Local Go route and restore regressions
+        run: go test -count=1 ./internal/paperdesk -run '^(TestEmbeddedStaticMIME|TestModernStudio|TestWorkspaceRestore|TestSetup|TestFrame|TestContentRoutesAndDurability|TestWeatherContentRoutesAndPersistence|TestWeekPreview|TestAdaptive|TestThemeAPI)'
+      - name: Round-one renderer, durable state and time regressions
+        run: go test -count=1 ./internal/paperdesk -run '^(TestAudit|TestPhotoRenderBoundsPaletteAndFit|TestPhotoOrientationJPEG|TestPNGOrientationAndAlpha|TestThemeAllNativeRenderersAndProtectedArtwork|TestThemePhotoMuseumPreserveActualPixels|TestThemeCycleNativeAllPagesAndMat|TestRenderAPIProducesExactSizeSafeSVG|TestEverySampleFrameUsesOnlyTheSixPaletteInks|TestArtFrameNativeRender|TestArtFramePhotoAndTheme|TestCustomRenderingAndThemes|TestWorkspaceRoundTripConflictAndRestart|TestWorkspaceMigrationAndBounds|TestFailedWritePreservesState|TestThemeMigrationPersistenceAndReferences|TestThemeCycleSunriseSunsetDSTAndPolar|TestThemeCyclePersistenceAndOverride|TestCalendar|TestNominalDayDurationThroughDST|TestSubscriptionFailuresRecoveryAndRestart|TestSubscriptionDSTAllDayAndMovedOccurrence|TestSubscriptionSaveFailureRetainsVerifiedData|TestRefreshGate|TestModernClassicThemeRenderAgreement)'
+      - name: Embedded production bundle acceptance
+        run: go test -tags modernui -count=1 . -run '^(TestModernEmbeddedBundle|TestModernSceneDefaultsRenderThroughHost|TestEmbeddedEditorEntryPoint|TestCustomWidgetEntryPoint|TestAdaptiveSelectionEntryPoint|TestClassicIconAssets)$'
+      - name: Compile tagged host without external Go dependencies
+        run: go build -o "${{ runner.temp }}/paperdesk-modern" -tags modernui -mod=readonly -trimpath -buildvcs=false .
+      - name: Verify private Linux and Windows portable packages
+        if: runner.os == 'Linux'
+        run: python3 tools/build_host_release.py --modern --verify --milestone m26 --out "${{ runner.temp }}/paperdesk-m26"
