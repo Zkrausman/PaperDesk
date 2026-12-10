@@ -18,6 +18,23 @@ async function ready(page){await page.getByRole('status').filter({hasText:'Nativ
 async function appearance(page){return page.evaluate(()=>{const root=getComputedStyle(document.documentElement);return {mode:root.colorScheme,surface:root.getPropertyValue('--pd-surface').trim(),accent:root.getPropertyValue('--pd-accent').trim(),canvas:root.getPropertyValue('--pd-canvas').trim(),body:getComputedStyle(document.body).backgroundColor,selected:document.querySelector('.pd-scene[aria-pressed=true]')?.textContent};});}
 async function frame(page){await page.locator('.pd-preview .pd-frame img:visible').waitFor();return page.evaluate(async()=>{const img=document.querySelector('.pd-preview .pd-frame img');await img.decode();const c=document.createElement('canvas');c.width=800;c.height=480;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);const pixels=ctx.getImageData(0,0,800,480).data;const allowed=new Set(['32,32,30,255','247,245,239,255','216,80,69,255','240,200,75,255','88,132,105,255','57,118,155,255']);let invalid=0;const inks=new Set;for(let i=0;i<pixels.length;i+=4){const a=[pixels[i],pixels[i+1],pixels[i+2],pixels[i+3]].join(',');inks.add(a);if(!allowed.has(a))invalid++;}const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pixels))).map(v=>v.toString(16).padStart(2,'0')).join('');return {width:img.naturalWidth,height:img.naturalHeight,invalid,inks:inks.size,hash};});}
 function assertFrame(f){assert.equal(f.width,800);assert.equal(f.height,480);assert.equal(f.invalid,0);assert.ok(f.inks>0&&f.inks<=6);}
+const relayThemes=[
+  {name:'Carbon',mode:'dark',surface:'#201f21',accent:'#ffd05b'},
+  {name:'Phosphor',mode:'dark',surface:'#151a17',accent:'#c0f583'},
+  {name:'Ember',mode:'dark',surface:'#211918',accent:'#ff997c'},
+  {name:'Ultraviolet',mode:'dark',surface:'#201c2a',accent:'#cbb2ff'},
+  {name:'Glacier',mode:'dark',surface:'#152027',accent:'#85d9f7'},
+  {name:'Parchment',mode:'light',surface:'#fffbef',accent:'#794600'},
+  {name:'Porcelain',mode:'light',surface:'#f5faff',accent:'#195794'},
+];
+async function checkRelayTheme(page,theme,selected,physicalHash,device){
+  const a=await appearance(page);
+  assert.equal(a.mode,theme.mode);assert.equal(a.surface,theme.surface);assert.equal(a.accent,theme.accent);assert.equal(a.selected,selected);
+  const f=await frame(page);assertFrame(f);assert.equal(f.hash,physicalHash);
+  const layout=await page.evaluate(()=>({viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth}));assert.ok(layout.scrollWidth<=layout.viewport+1,`${device} ${theme.name} horizontal overflow`);
+  const screenshotName=`${device}-${theme.name.toLowerCase()}-${layout.viewport}`;await screenshot(page,screenshotName);
+  pass(`${device} ${theme.name} appearance and native preview`,{...layout,frameHash:f.hash});
+}
 async function selectPreset(page,name){await page.getByRole('button',{name:/Editor color scheme:/}).click();await page.getByRole('dialog',{name:'Color scheme'}).waitFor();await page.getByRole('dialog',{name:'Color scheme'}).getByRole('button',{name:new RegExp(name)}).click();await page.getByRole('dialog',{name:'Color scheme'}).waitFor({state:'hidden'});await page.waitForFunction(n=>document.querySelector('.pd-shell')?.dataset.preset===n,name);}
 async function setupContext(options){let c=await browser.newContext({...options,serviceWorkers:'allow',locale:'en-US',timezoneId:'America/New_York'});await c.route('**/*',route=>{const u=route.request().url();if(u.startsWith(base+'/')||u.startsWith('blob:')||u.startsWith('data:'))return route.continue();report.externalRequests.push(u.split('?')[0]);return route.abort();});c.on('page',p=>{p.on('pageerror',e=>report.pageErrors.push(e.message));p.on('console',m=>{if(m.type()==='error'||m.type()==='warning')report.console.push({type:m.type(),text:m.text()});});});return c;}
 async function cacheCheck(page){return page.evaluate(async()=>{let keys=await caches.keys(),entries=[];for(let k of keys){let c=await caches.open(k);entries.push(...(await c.keys()).map(r=>new URL(r.url).pathname));}return {keys,entries:entries.sort(),secure:window.isSecureContext,controller:!!navigator.serviceWorker.controller};});}
@@ -29,11 +46,9 @@ async function cacheCheck(page){return page.evaluate(async()=>{let keys=await ca
   const page=await ctx.newPage();await page.goto(base+'/studio-next/',{waitUntil:'networkidle'});await ready(page);
   const initial=await appearance(page);assert.equal(initial.mode,'dark');assert.equal(initial.surface,'#201f21');assert.equal(initial.accent,'#ffd05b');const f=await frame(page);assertFrame(f);pass('Carbon first-use and native exact preview',f);
   const fonts=await page.evaluate(async()=>{await Promise.all([document.fonts.load('15px Inter'),document.fonts.load('650 29px "Space Grotesk"'),document.fonts.load('12px "JetBrains Mono"')]);await document.fonts.ready;return Array.from(document.fonts).map(f=>({family:f.family,status:f.status}));});assert.equal(fonts.filter(f=>f.status==='loaded').length,3);pass('all three local fonts loaded',fonts);
-  await screenshot(page,'desktop-carbon-1440');
-  for(const [name,surface,accent] of [['Parchment','#fffbef','#794600'],['Porcelain','#f5faff','#195794']]){
-    await selectPreset(page,name);await ready(page);const a=await appearance(page);assert.equal(a.mode,'light');assert.equal(a.surface,surface);assert.equal(a.accent,accent);assert.equal(a.selected,initial.selected);
-    const g=await frame(page);assertFrame(g);assert.equal(g.hash,f.hash);pass(name+' editor, selection and identical physical pixels',a);
-    await screenshot(page,'desktop-'+name.toLowerCase()+'-1440');
+  for(const theme of relayThemes){
+    if(theme.name!=='Carbon')await selectPreset(page,theme.name);
+    await ready(page);await checkRelayTheme(page,theme,initial.selected,f.hash,'desktop');
   }
   await page.getByRole('navigation',{name:'Application'}).getByRole('button',{name:'Settings'}).click();
   await page.getByRole('heading',{name:'Settings'}).waitFor();
@@ -56,12 +71,14 @@ async function cacheCheck(page){return page.evaluate(async()=>{let keys=await ca
   await page.waitForFunction(()=>document.querySelector('.pd-shell')?.dataset.preset==='Carbon');
   assert.equal(await page.locator('.pd-shell').evaluate(e=>e.classList.contains('compact')),false);pass('reload and confirmed Carbon reset preserve independent settings');
   await page.getByRole('navigation',{name:'Application'}).getByRole('button',{name:'Workspace'}).click();await ready(page);
-  await page.setViewportSize({width:1920,height:1080});await screenshot(page,'desktop-carbon-1920');
+  await selectPreset(page,'Carbon');await ready(page);await page.setViewportSize({width:1920,height:1080});await screenshot(page,'desktop-carbon-1920');
   await page.getByRole('button',{name:'Present',exact:true}).click();await page.getByRole('dialog',{name:'Full-screen native preview'}).waitFor();await screenshot(page,'desktop-presentation');await page.keyboard.press('Escape');await page.getByRole('dialog',{name:'Full-screen native preview'}).waitFor({state:'hidden'});pass('presentation mode and Escape');
   await ctx.close();
 
   const mobile=await setupContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
   const phone=await mobile.newPage();await phone.goto(base+'/studio-next/',{waitUntil:'networkidle'});await ready(phone);
+  const mobileInitial=await appearance(phone);assert.equal(mobileInitial.mode,'dark');assert.equal(mobileInitial.surface,'#201f21');assert.equal(mobileInitial.accent,'#ffd05b');
+  const mobileFrame=await frame(phone);assertFrame(mobileFrame);
   const narrow=await phone.evaluate(()=>({viewport:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,columns:getComputedStyle(document.querySelector('.pd-scene-list')).gridTemplateColumns,inspector:!!document.querySelector('.pd-inspector')}));
   assert.ok(narrow.scrollWidth<=narrow.viewport+1);assert.equal(narrow.columns.split(' ').length,2);assert.ok(narrow.inspector);pass('mobile portrait layout',narrow);
   const previewTop=await phone.locator('.pd-preview').evaluate(e=>e.getBoundingClientRect().top);
@@ -72,8 +89,11 @@ async function cacheCheck(page){return page.evaluate(async()=>{let keys=await ca
   await phone.getByRole('button',{name:'Hide scene tools'}).click();
   assert.equal(await phone.getByRole('button',{name:/Add scene/}).isVisible(),false);
   pass('phone scene tools are reversible; preview starts in viewport',previewTop);
-  await screenshot(phone,'mobile-carbon-390');
-  await selectPreset(phone,'Porcelain');await ready(phone);assert.equal((await appearance(phone)).mode,'light');await screenshot(phone,'mobile-porcelain-390');await phone.locator('.pd-preview').scrollIntoViewIfNeeded();await screenshot(phone,'mobile-porcelain-preview');await phone.evaluate(()=>window.scrollTo(0,0));
+  for(const theme of relayThemes){
+    if(theme.name!=='Carbon')await selectPreset(phone,theme.name);
+    await ready(phone);await checkRelayTheme(phone,theme,mobileInitial.selected,mobileFrame.hash,'mobile');
+  }
+  await phone.locator('.pd-preview').scrollIntoViewIfNeeded();await screenshot(phone,'mobile-porcelain-preview');await phone.evaluate(()=>window.scrollTo(0,0));
   await phone.setViewportSize({width:844,height:390});await phone.waitForTimeout(150);const landscape=await phone.evaluate(()=>({viewport:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));assert.ok(landscape.scrollWidth<=landscape.viewport+1);await screenshot(phone,'mobile-porcelain-landscape');pass('mobile landscape layout',landscape);
   await phone.setViewportSize({width:390,height:844});await phone.evaluate(()=>navigator.serviceWorker.ready);if(!await phone.evaluate(()=>!!navigator.serviceWorker.controller))await phone.reload({waitUntil:'networkidle'});
   await phone.waitForFunction(()=>!!navigator.serviceWorker.controller);
