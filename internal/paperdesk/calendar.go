@@ -146,7 +146,8 @@ func (s *CalendarStore) readLocked() (CalendarSnapshot, []event, error) {
 	if e != nil {
 		return snap, nil, e
 	}
-	events, err := ParseICS(raw, snap.Zone)
+	// Existing manual snapshots may predate duplicate-UID validation on import.
+	events, err := parseICS(raw, snap.Zone, false)
 	return snap, events, err
 }
 func (s *CalendarStore) Status(now time.Time) (CalendarStatus, error) {
@@ -281,7 +282,9 @@ func unfoldICS(data []byte) ([]string, error) {
 	}
 	return lines, nil
 }
-func ParseICS(data []byte, zone string) ([]event, error) { return parseICS(data, zone, false) }
+func ParseICS(data []byte, zone string) ([]event, error) {
+	return parseICSMode(data, zone, false, true)
+}
 func validComponentToken(p property) bool {
 	if len(p.params) != 0 || p.value == "" {
 		return false
@@ -294,6 +297,10 @@ func validComponentToken(p property) bool {
 	return true
 }
 func parseICS(data []byte, zone string, strictSnapshot bool) ([]event, error) {
+	return parseICSMode(data, zone, strictSnapshot, strictSnapshot)
+}
+
+func parseICSMode(data []byte, zone string, strictSnapshot, validateUIDs bool) ([]event, error) {
 	loc, err := calendarZone(zone)
 	if err != nil {
 		return nil, err
@@ -347,22 +354,24 @@ func parseICS(data []byte, zone string, strictSnapshot bool) ([]event, error) {
 				if eventCount > MaxEvents {
 					return nil, errors.New("calendar exceeds 500 VEVENTs")
 				}
-				uid := ""
-				uidPresent := false
-				for _, prop := range props {
-					if prop.name == "UID" {
-						if uidPresent || strings.TrimSpace(prop.value) == "" {
-							return nil, errors.New("invalid repeated event UID")
+				if validateUIDs {
+					uid := ""
+					uidPresent := false
+					for _, prop := range props {
+						if prop.name == "UID" {
+							if uidPresent || strings.TrimSpace(prop.value) == "" {
+								return nil, errors.New("invalid repeated event UID")
+							}
+							uidPresent = true
+							uid = prop.value
 						}
-						uidPresent = true
-						uid = prop.value
 					}
-				}
-				if uidPresent {
-					if uids[uid] {
-						return nil, errors.New("duplicate event UID")
+					if uidPresent {
+						if uids[uid] {
+							return nil, errors.New("duplicate event UID")
+						}
+						uids[uid] = true
 					}
-					uids[uid] = true
 				}
 				ev, skip, e := parseEvent(props, loc)
 				if e != nil {

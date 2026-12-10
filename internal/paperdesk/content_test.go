@@ -234,6 +234,24 @@ func TestCalendarManualImportRejectsDuplicateEventUIDs(t *testing.T) {
 	}
 }
 
+func TestCalendarSnapshotReadKeepsPreviouslyAcceptedDuplicateUIDs(t *testing.T) {
+	duplicate := ics(vevent("UID:meeting-1\nDTSTART:20261208T090000Z\nSUMMARY:First") +
+		vevent("UID:meeting-1\nDTSTART:20261209T090000Z\nSUMMARY:Second"))
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	encoded, err := json.Marshal(newCalendarSnapshot("UTC", now, duplicate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "calendar.json")
+	if err := os.WriteFile(path, encoded, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	status, err := NewCalendarStore(path).Status(now)
+	if err != nil || !status.Available || status.Events != 2 {
+		t.Fatalf("previously saved calendar became unreadable: %+v %v", status, err)
+	}
+}
+
 func TestCalendarDailyRecurrencesKeepWallTimeAcrossDST(t *testing.T) {
 	cases := []struct {
 		name, zone, event, date, want string
