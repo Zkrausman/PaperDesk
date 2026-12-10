@@ -287,6 +287,31 @@ func TestCalendarDailyRecurrencesKeepWallTimeAcrossDST(t *testing.T) {
 		})
 	}
 }
+
+func TestCalendarDailyRecurrenceHandlesLordHoweHalfHourFold(t *testing.T) {
+	const zone = "Australia/Lord_Howe"
+	raw := ics(vevent("DTSTART;TZID=Australia/Lord_Howe:20240406T014500\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Half-hour fold"))
+	events, err := ParseICS(raw, zone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		date, want string
+	}{
+		{"2024-04-07", "2024-04-07 01:45 +1100"},
+		{"2024-04-08", "2024-04-08 01:45 +1030"},
+	} {
+		items, err := agendaItems(events, dayIn(t, tc.date, zone))
+		if err != nil || len(items) != 1 || items[0].Start.Format("2006-01-02 15:04 -0700") != tc.want {
+			t.Fatalf("%s recurrence = %+v, want %s (err %v)", tc.date, items, tc.want, err)
+		}
+	}
+	items, err := agendaItems(events, dayIn(t, "2024-04-09", zone))
+	if err != nil || len(items) != 0 {
+		t.Fatalf("series continued past COUNT: %+v (err %v)", items, err)
+	}
+}
+
 func TestContentRoutesAndDurability(t *testing.T) {
 	root := t.TempDir()
 	store, e := OpenWorkspace(filepath.Join(root, "workspace.json"))
