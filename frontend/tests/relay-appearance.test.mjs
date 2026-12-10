@@ -16,12 +16,12 @@ const expected={
   Porcelain:{surface:"#f5faff",accent:"#195794"}
 };
 const memory=(initial=null)=>{let raw=initial;return {getItem(key){assert.equal(key,appearanceKey);return raw;},setItem(key,v){assert.equal(key,appearanceKey);raw=v;}}};
-test("approved Relay presets, Carbon defaults, stable status roles and Material UI tokens",()=>{
+test("approved Relay presets, Carbon defaults, accessible contrast and Material UI tokens",()=>{
   assert.deepEqual(relayPresets,expected);
   assert.deepEqual(relayDefault,{preset:"Carbon",...expected.Carbon,compact:false});
   for(const [name,pair] of Object.entries(expected)){
     assert.ok(validRelayColors(pair.surface,pair.accent),name);
-    const theme=relayEditorTheme(choosePreset(relayDefault,name));
+    const prefs=choosePreset(relayDefault,name),theme=relayEditorTheme(prefs),variables=relayStyleVariables(prefs);
     const light=name==="Parchment"||name==="Porcelain";
     assert.equal(theme.palette.mode,light?"light":"dark");
     assert.equal(theme.palette.primary.main,pair.accent);
@@ -31,7 +31,16 @@ test("approved Relay presets, Carbon defaults, stable status roles and Material 
     assert.equal(theme.palette.text.primary,light?"#202420":"#f3f4ed");
     assert.equal(theme.palette.text.secondary,light?"#505a53":"#bcc3bb");
     assert.equal(surfaceMode(pair.surface),light?"light":"dark");
-    for(const role of ["success","warning","error"])assert.ok(accentContrast(pair.surface,theme.palette[role].main)>=4.5,`semantic ${role}: ${name}`);
+    assert.ok(accentContrast(pair.surface,pair.accent)>=4.5,`accent and focus indicator: ${name}`);
+    for(const background of [pair.surface,theme.palette.background.default,variables["--pd-selected-canvas"]]){
+      for(const foreground of [theme.palette.text.primary,theme.palette.text.secondary]){
+        assert.ok(accentContrast(background,foreground)>=4.5,`${name} text ${foreground} on ${background}`);
+      }
+    }
+    for(const role of ["success","warning","error"]){
+      assert.ok(accentContrast(pair.surface,theme.palette[role].main)>=4.5,`semantic ${role} on theme surface: ${name}`);
+      assert.ok(accentContrast(theme.palette[role].main,theme.palette[role].contrastText)>=4.5,`semantic ${role} foreground: ${name}`);
+    }
     assert.equal(theme.palette.divider,relayRuleHex(pair.surface));
     assert.equal(theme.shape.borderRadius,6);
     assert.match(theme.typography.fontFamily,/\bInter\b/);
