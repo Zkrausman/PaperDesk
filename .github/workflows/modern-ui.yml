@@ -14,6 +14,7 @@ on:
       - 'main.go'
       - 'main_test.go'
       - 'tools/verify_studio_browser.cjs'
+      - 'tools/build_host_release.py'
       - '.github/workflows/modern-ui.yml'
 permissions:
   contents: read
@@ -24,7 +25,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 20
     env:
       GOTOOLCHAIN: local
       GOPROXY: 'off'
@@ -69,3 +70,6 @@ jobs:
         run: go test -tags modernui -count=1 . -run '^(TestModernEmbeddedBundle|TestModernSceneDefaultsRenderThroughHost|TestEmbeddedEditorEntryPoint|TestCustomWidgetEntryPoint|TestAdaptiveSelectionEntryPoint|TestClassicIconAssets)$'
       - name: Compile tagged host without external Go dependencies
         run: go build -tags modernui -mod=readonly -trimpath -buildvcs=false .
+      - name: Verify private Linux and Windows portable packages
+        if: runner.os == 'Linux'
+        run: python3 tools/build_host_release.py --modern --verify --milestone m26 --out "${{ runner.temp }}/paperdesk-m26"
