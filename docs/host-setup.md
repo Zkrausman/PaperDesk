@@ -130,11 +130,14 @@ The readiness check is newly implemented in source (`go run ./cmd/device-feed -c
 The running read-only feed also serves `GET /status` using the same optional
 bearer-token rule as `GET /frame`. It reports whether the currently selected
 local frame validates, its one-based playlist number and total, interval, and
-SHA-256. It never returns a local path or token. A successful authenticated
-request confirms that the caller can reach the feed and that the selected file
-validates at that moment; it does not confirm that an E1002 polled, refreshed
-its panel, or is reachable over USB. The startup log confirms only that the
-local listener bound successfully.
+SHA-256. Missing or incorrect LAN credentials return `401`; an unavailable or
+invalid selected frame returns `503`. It never returns a local path or token.
+A successful authenticated request confirms that the caller can reach the
+feed and that the selected file validates at that moment; it does not confirm
+that an E1002 polled, refreshed its panel, or is reachable over USB. Firmware
+uses `GET /frame` only, does not poll `/status`, and logs a generic fetch error
+that cannot distinguish authentication from frame failure. The startup log
+confirms only that the local listener bound successfully.
 
 The script/toolchain for compiling ESP32-S3 firmware is Linux x86-64 only. Windows host preview, packing and serving are independent of that toolchain. Native Windows firmware build/USB flashing and physical panel behavior are not verified. See [firmware guide](firmware/README.md) (included documentation) for the separately built candidate, storage-clear procedure and physical acceptance checklist. Do not flash a nonexistent or unverified device.
 

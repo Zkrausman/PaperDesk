@@ -140,13 +140,19 @@ void provisioningChecks(const std::string& dir,SystemHash& hash,Bytes& scratch){
     pv::Key key{};for(unsigned i=0;i<key.size();++i)key[i]=std::uint8_t(i+1);
     pv::Key parsed{};CHECK(!pv::parseKey("",parsed));CHECK(!pv::parseKey("0000000000000000000000000000000000000000000000000000000000000000",parsed));
     CHECK(pv::parseKey("0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",parsed)&&parsed==key);
-    const auto golden=load("provision-one",".in"),answer=load("provision-one",".out");
+    const auto golden=load("provision-one",".in"),answer=load("provision-one",".out"),nextSession=load("provision-inspect",".in");
     TestEntropy rng;
     {
         MemoryBank bank;sa::Journal j(bank,hash,scratch.data());j.open();TestStage stage;TestLink link(golden);
+        // One authorized boot session consumes one host operation only; a
+        // later inspect/package command needs its own physical approval.
+        link.input.insert(link.input.end(),nextSession.begin(),nextSession.end());
         CHECK(pv::serve(link,rng,stage,j,bank,hash,key,false)==pv::Status::unauthorized&&link.reads==0&&link.writes==0&&bank.writes==0);
         CHECK(pv::serve(link,rng,stage,j,bank,hash,key,true)==pv::Status::ok);
-        CHECK(link.output==answer&&link.position==link.input.size()&&bank.writes==2&&bank.retires==1&&j.active()->generation==1&&stage.allocations==1&&stage.releases==1);
+        CHECK(link.output==answer&&link.position==golden.size()&&bank.writes==2&&bank.retires==1&&j.active()->generation==1&&stage.allocations==1&&stage.releases==1);
+        sa::Journal reopened(bank,hash,scratch.data());reopened.open();
+        CHECK(reopened.active()&&reopened.active()->generation==j.active()->generation&&
+              reopened.active()->bundleDigest==j.active()->bundleDigest&&reopened.active()->scheduleDigest==j.active()->scheduleDigest);
         // Independent Python HMAC vector with the Go-produced envelope.
         TestLink inspect(load("provision-inspect",".in"));const auto before=bank.writes;
         CHECK(pv::serve(inspect,rng,stage,j,bank,hash,key,true)==pv::Status::ok&&inspect.output==load("provision-inspect",".out")&&bank.writes==before&&stage.allocations==1);
@@ -303,24 +309,28 @@ int main(int argc,char** argv){
         for(auto flag:{0x20,0x80,0x08}){std::memcpy(badRTC,leap,9);badRTC[0]=flag;CHECK(!sa::decodeRTC(badRTC,9,utc));}
         std::cout<<"PASS RTC leap date, invalid BCD, low voltage and unknown century\n";
 
-        MemoryBank offline;sa::Journal j(offline,hash,scratch.data());j.open();
-        CHECK(j.activate(one.bundle,one.schedule)==sa::Result::verified);
+        MemoryBank offline;sa::Journal provisioned(offline,hash,scratch.data());provisioned.open();
+        CHECK(provisioned.activate(one.bundle,one.schedule)==sa::Result::verified);
         const auto provisionWrites=offline.writes;
-        TestClock clock;clock.now=j.active()->anchor;sa::SceneTransport source(j,clock);
+        // A fresh Journal instance models device restart; it must recover the
+        // configured schedule from durable records without host/RTC setup.
+        sa::Journal rebooted(offline,hash,scratch.data());rebooted.open();
+        CHECK(rebooted.active()&&rebooted.active()->generation==1&&rebooted.active()->slotCount==2);
+        TestClock clock;clock.now=rebooted.active()->anchor;clock.trusted=false;sa::SceneTransport source(rebooted,clock);
         TestPanel panel;NoCache cache;Bytes r(kFrameSize),p(kFrameSize),i(kFrameSize),c(kFrameSize);
         Policy policy;policy.freshSelectionOnly=true;policy.persistFrames=false;policy.pollInterval=60000;
         Engine engine(source,panel,cache,{r.data(),p.data(),i.data(),c.data()},policy);
         CHECK(engine.boot(0));
         engine.tick(0);engine.tick(1);
         // A pending stale sample must not start a refresh at the boot boundary.
-        clock.now=j.active()->anchor+300;
+        clock.now=rebooted.active()->anchor+300;
         engine.tick(300000);CHECK(panel.starts==0);engine.tick(300001);
-        CHECK(panel.starts==1&&std::equal(panel.frame.begin(),panel.frame.end(),one.bundle.bytes.begin()+104+kFrameSize));
+        CHECK(panel.starts==1&&std::equal(panel.frame.begin(),panel.frame.end(),one.bundle.bytes.begin()+104));
         panel.complete=true;engine.tick(330001);
-        clock.trusted=false;engine.tick(360001);engine.tick(360002);
+        clock.trusted=true;clock.now=rebooted.active()->anchor+300;engine.tick(360001);engine.tick(360002);
         CHECK(panel.starts==1);
         engine.tick(630001);CHECK(panel.starts==1);engine.tick(630002);
-        CHECK(panel.starts==2&&std::equal(panel.frame.begin(),panel.frame.end(),one.bundle.bytes.begin()+104));
+        CHECK(panel.starts==2&&std::equal(panel.frame.begin(),panel.frame.end(),one.bundle.bytes.begin()+104+kFrameSize));
         panel.complete=true;engine.tick(660002);
         CHECK(cache.calls==0&&offline.writes==provisionWrites&&engine.stats().cacheWrites==0);
         const auto maintenance=660002+kMaintenanceInterval;engine.tick(maintenance);engine.tick(maintenance+1);
@@ -328,10 +338,10 @@ int main(int argc,char** argv){
         panel.complete=true;engine.tick(maintenance+30001);
         CHECK(engine.stats().maintenanceCompletions==1&&offline.writes==provisionWrites);
         // Current selected asset corrupts; the approved fallback is reverified.
-        offline.parts[0][0].bytes.back()^=1;clock.trusted=true;clock.now=j.active()->anchor+300;
+        offline.parts[0][0].bytes.back()^=1;clock.trusted=true;clock.now=rebooted.active()->anchor+300;
         CHECK(source.start(out.data(),out.size())&&source.poll().state==State::success&&std::equal(out.begin(),out.end(),one.bundle.bytes.begin()+104));
-        j.open();CHECK(!j.active());CHECK(!source.start(out.data(),out.size()));
-        std::cout<<"PASS actual portable Engine offline selection, fresh-at-refresh, cooldown, maintenance, zero routine writes, corrupt-asset fallback and reboot\n";
+        rebooted.open();CHECK(!rebooted.active());CHECK(!source.start(out.data(),out.size()));
+        std::cout<<"PASS one-session provisioning, durable schedule after journal reopen, untrusted-clock fallback, offline cycle, zero routine writes, corrupt-asset fallback and reboot\n";
         provisioningChecks(argv[5],hash,scratch);
         return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
