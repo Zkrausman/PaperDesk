@@ -225,6 +225,15 @@ func TestCalendarManualImportRejectsEmbeddedCalendarComponents(t *testing.T) {
 		}
 	}
 }
+
+func TestCalendarManualImportRejectsDuplicateEventUIDs(t *testing.T) {
+	duplicate := vevent("UID:meeting-1\nDTSTART:20261208T090000Z\nSUMMARY:First") +
+		vevent("UID:meeting-1\nDTSTART:20261209T090000Z\nSUMMARY:Second")
+	if _, err := ParseICS(ics(duplicate), "UTC"); err == nil {
+		t.Fatal("ordinary import accepted duplicate event UIDs")
+	}
+}
+
 func TestCalendarDailyRecurrencesKeepWallTimeAcrossDST(t *testing.T) {
 	cases := []struct {
 		name, zone, event, date, want string

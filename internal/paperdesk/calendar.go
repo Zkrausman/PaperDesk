@@ -347,24 +347,22 @@ func parseICS(data []byte, zone string, strictSnapshot bool) ([]event, error) {
 				if eventCount > MaxEvents {
 					return nil, errors.New("calendar exceeds 500 VEVENTs")
 				}
-				if strictSnapshot {
-					uid := ""
-					uidPresent := false
-					for _, prop := range props {
-						if prop.name == "UID" {
-							if uidPresent || strings.TrimSpace(prop.value) == "" {
-								return nil, errors.New("invalid repeated event UID")
-							}
-							uidPresent = true
-							uid = prop.value
+				uid := ""
+				uidPresent := false
+				for _, prop := range props {
+					if prop.name == "UID" {
+						if uidPresent || strings.TrimSpace(prop.value) == "" {
+							return nil, errors.New("invalid repeated event UID")
 						}
+						uidPresent = true
+						uid = prop.value
 					}
-					if uidPresent {
-						if uids[uid] {
-							return nil, errors.New("duplicate event UID in snapshot")
-						}
-						uids[uid] = true
+				}
+				if uidPresent {
+					if uids[uid] {
+						return nil, errors.New("duplicate event UID")
 					}
+					uids[uid] = true
 				}
 				ev, skip, e := parseEvent(props, loc)
 				if e != nil {
