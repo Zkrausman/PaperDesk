@@ -1,17 +1,11 @@
-# PaperDesk M4–M5 — E1002 device candidate
+# PaperDesk E1002 firmware guide
 
-The prior ESP32-S3 feed candidate is compiled (see [verification](verification.md)).
-The later opt-in standalone source is **host-tested and target-compiled**
-(including a reproducible synthetic standalone/RTC-enabled build);
-see [verification](verification.md#standalone-target-compile-and-reproducibility--2026-12-09)
-and [autonomous design](autonomous-design.md) for the bounded package,
-journal, read-only RTC adapter and new local authenticated provisioner.
-The later provisioner has portable tests and a separate pinned target
-compile proof; it is not part of the earlier accepted binary.
-See [the compile receipt](verification.md#authenticated-local-usb-target-compile--2026-12-09).
-Keep both experimental private flags false. No device was connected,
-flashed, or measured. The browser preview remains local; the separate device
-feed exposes only validated frames.
+PaperDesk firmware has a read-only local feed mode and an experimental
+standalone mode for static schedules. Keep physical acceptance separate from
+host tests and target compiles. No emulator result verifies a real panel,
+radio, USB link, RTC, or flash.
+
+See [verification boundaries](verification.md), the [standalone design](autonomous-design.md), and the [first power-on checklist](first-power-on.md). Before relying on a candidate image, confirm that it was built from the exact source revision being reviewed.
 
 ## Verified hardware target
 
@@ -27,7 +21,7 @@ The [official reTerminal E-Series Firmware Hub](https://seeed-projects.github.io
 
 ## Compile and simulate locally (Linux x86-64 only)
 
-The pinned Arduino/ESP32 shell tooling and current compiled proof are Linux x86-64. The M14 Windows x64 **host** editor, packer and device feed are separate native programs; they do not compile or flash firmware. Windows-native USB, flashing and toolchain acceptance are not verified. See the host setup guide in the source repository.
+The pinned Arduino/ESP32 shell tooling is for Linux x86-64. The Windows x64 host editor, packer and device feed are separate programs; they do not compile or flash firmware. Windows-native USB, flashing and toolchain behavior require their own acceptance. See the [host setup guide](../docs/host-setup.md).
 
 From the repository root:
 
@@ -40,7 +34,7 @@ firmware/tools/host-tests.sh --sanitize
 firmware/tools/standalone-host-tests.sh
 ```
 
-The first script explicitly downloads the pinned official toolchain (Linux x86-64), checks the Arduino CLI archive SHA-256, and uses local package indexes and pinned library commits. The Arduino package manager verifies its indexed archive checksums. Everything is in ignored `.paperdesk/toolchain/`, including Arduino paths, downloads and build cache. Metrics are disabled. The install occupies about 7.1 GiB on this machine because the official core includes cross-toolchains and SDK libraries for several ESP32 families. No global install is required. The build script verifies pins, stages the known sketch sources inside ignored build storage, and compiles only; it refuses to overwrite the unconfigured proof while a private configuration exists. This also confines Arduino CLI’s additional sketch-folder exports to ignored storage. `--configured` builds elsewhere and suppresses compiler diagnostics that might quote private literals.
+The prepare script downloads the pinned official toolchain, checks the Arduino CLI archive digest, and uses local package indexes and pinned library commits. Toolchain downloads, configuration, build output, and caches stay in ignored `.paperdesk/` directories. No global install is required. The target script compiles only; it does not flash a device. Configured builds are separated from the unconfigured build path and suppress diagnostics that might echo private values.
 
 | Component | Pin used |
 |---|---|
@@ -51,13 +45,13 @@ The first script explicitly downloads the pinned official toolchain (Linux x86-6
 | Adafruit BusIO | tag 1.17.4, `3b8364267c3ee6e16bad91bc2101aefbd5b5915f` |
 | Host compiler | g++ 15.2.0, C++17 |
 
-The build uses Espressif's generic ESP32S3 Dev Module target with the device's verified memory dimensions and explicit panel pins:
+The build uses Espressif's generic ESP32S3 Dev Module target with the selected memory dimensions and explicit panel pins:
 
 ```text
 esp32:esp32:esp32s3:FlashSize=32M,FlashMode=qio,PSRAM=opi,PartitionScheme=app5M_little24M_32MB,CDCOnBoot=cdc,UploadSpeed=115200,DebugLevel=none
 ```
 
-The named 32 MB layout provides the 4.5 MiB application partition and a LittleFS-capable data partition (`spiffs` label). This is the candidate's layout and may differ from the factory firmware. The unconfigured artifacts are under `.paperdesk/firmware-build/artifacts/`; see [verification.md](verification.md) for actual output, checksums and validation scope. The host simulator uses `firmware/e1002/src/core.cpp` directly, builds actual PDK1 fixtures using the Go pack command, and supplies in-memory transport, panel and interrupted-cache adapters. It uses simulated monotonic time, never a physical panel or real Wi-Fi.
+The selected 32 MB layout provides a 4.5 MiB application partition and a LittleFS-capable data partition (`spiffs` label). It is a candidate layout and may differ from factory firmware. The portable host simulator uses `firmware/e1002/src/core.cpp`, synthetic PDK1 frames, and in-memory transport, panel, and cache adapters; it does not use a physical panel or real Wi-Fi.
 
 ## Frame and cache contracts
 
@@ -134,14 +128,14 @@ polling, or refreshing its panel.
 
 The default command without `-addr` listens on loopback for local checks. A repeated `-frame` argument selects a local playlist of up to 32 pre-packed frames, with `-interval 5` through `-interval 1440` minutes; default dwell is 30 minutes. Feed rotation uses elapsed host time, resets on feed restart, and can skip pages when the device is offline or cooling down. This is a local pre-rendered playlist, separate from the M2 browser schedule: live editor/calendar changes are exported and republished explicitly. The LAN feed is plain HTTP with bearer-token access, not encrypted: use a trusted LAN, no port forwarding, no public bind or proxy, and avoid publishing sensitive agenda frames where other network participants can observe them. Firmware accepts only a literal RFC1918 IPv4 feed address and follows no redirects or DNS lookups.
 
-4. On your own computer, copy `firmware/e1002/private_config.example.h` to ignored `firmware/e1002/private_config.h` using private permissions. Edit this file locally with your 2.4 GHz Wi-Fi SSID, WPA password, the feed IP/port and bearer token. Do not commit or share it. Compiled configured binaries contain these values, so do not share the private artifacts. No user credentials were used in the verification build. For initial cache setup, leave format disabled until you have backed up the device and explicitly accept initializing its LittleFS partition; then, if needed, set the cache-format opt-in true for initialization and return it to false afterward.
+4. On your own computer, copy `firmware/e1002/private_config.example.h` to ignored `firmware/e1002/private_config.h` using private permissions. Edit this file locally with your 2.4 GHz Wi-Fi SSID, WPA password, the feed IP/port and bearer token. Do not commit or share it. Compiled configured binaries contain these values, so do not share them. For initial cache setup, leave format disabled until you have backed up the device and explicitly accept initializing its LittleFS partition; then, if needed, set the cache-format opt-in true for initialization and return it to false afterward.
 
 ```sh
 (umask 077; cp -n firmware/e1002/private_config.example.h firmware/e1002/private_config.h)
 firmware/tools/build-esp32.sh --configured
 ```
 
-5. **Physical action, not executed here:** identify the E1002 through the official device guide and verify its flash/PSRAM configuration and USB connection. Back up factory firmware/settings and any data first using the vendor-supported recovery path. Consult the [official firmware hub](https://seeed-projects.github.io/OSHW-reTerminal-Series-E-D/) for compatible recovery and self-test options before changing firmware. Flashing a new partition table/application can replace that layout and its data even without a full-flash erase. Only after the owner explicitly decides to install this candidate, use the isolated Arduino CLI with the same FQBN and configured artifacts. Select the actual serial port on the machine; do not use the placeholder blindly. No `EraseFlash=all` or full-chip erase is requested.
+5. **Before installation:** identify the E1002 through the official device guide and verify its flash/PSRAM configuration and USB connection. Back up factory firmware/settings and any data first using the vendor-supported recovery path. Consult the [official firmware hub](https://seeed-projects.github.io/OSHW-reTerminal-Series-E-D/) for compatible recovery and self-test options before changing firmware. Flashing a new partition table/application can replace that layout and its data even without a full-flash erase. Only after the owner explicitly decides to install this candidate, use the isolated Arduino CLI with the same FQBN and configured artifacts. Select the actual serial port on the machine; do not use the placeholder blindly. No `EraseFlash=all` or full-chip erase is requested.
 
 ```sh
 .paperdesk/toolchain/bin/arduino-cli --config-file .paperdesk/toolchain/arduino-cli.yaml upload \
@@ -202,51 +196,20 @@ go run ./cmd/device-feed -addr 192.168.1.10:8081 -token-file .paperdesk/device/f
 3. Keep the device connected to the local network. Allow normal polling, retry backoff, and the five-minute post-refresh cooldown; do not power-cycle or repeatedly press refresh. If a preceding frame is still in flight, the white candidate waits. Wait for the accepted full-refresh serial status and verify the actual panel is uniformly white and idle. If the verified frame was already white, no extra refresh is required merely to repeat the request. An offline/busy/faulted device cannot be cleared by this feed until it recovers safely; the command does not override the fault latch. The separate five-second green-button procedure in Seeed's owner guide applies only to factory firmware.
 4. After visually confirming the white image and that the panel is idle, switch the device off for storage using the hardware power switch and stop the clear feed. Do not resume the normal playlist first. A successfully cached blank frame is the last-good frame on an offline reboot; if cache saving failed, the older cache may still be recovered. The clear workflow changes displayed content; it does not securely erase flash, the older journal slot, original photos, workspace, or calendar data. Restore the ordinary feed before the next use when desired.
 
-## Autonomous device · target-compiled, physical acceptance pending
+## Autonomous device · experimental
 
-The [standalone design and verification record](autonomous-design.md) now
-cover a versioned static-frame package, two-slot persistent schedule, local
-authenticated USB provisioning, UTC selection, and conservative offline
-refresh behavior. The target-compiled firmware source and portable simulator
-provide code-level evidence only; no E1002 was connected, configured, flashed,
-or measured. Standalone is a separate compile-time choice and has no feed
-fallback. The normal feed path remains the default when standalone mode is
-disabled. See the compact [first-power-on checklist](first-power-on.md) for
-the owner sequence and verified/unverified evidence map.
+Standalone mode uses a versioned static-frame package and UTC schedule. It is
+separate from feed mode and has no feed fallback. See the [standalone design](autonomous-design.md) and the [first power-on checklist](first-power-on.md) for design limits and hardware acceptance steps.
 
-## Detailed physical acceptance checklist (all pending)
+## Physical acceptance
 
-The items below expand the owner-facing [first-power-on checklist](first-power-on.md).
+Use the [first power-on checklist](first-power-on.md) for the owner-facing physical procedure. Keep host-feed status, portable simulation, target compilation, and observed E1002 behavior as separate evidence layers.
 
-- [ ] Confirm this is the E1002 (not E1001/E1003/E1004), actual 32 MB flash, 8 MB OPI PSRAM and matching panel wiring; recoverable stock firmware/settings backup exists before flashing.
-- [ ] For the normal feed path, run host `-check`, then separately verify the listener bind and authenticate `GET /status` from the intended trusted LAN. Record its frame position/count/interval/digest and confirm wrong or missing credentials return `401`; use a disposable synthetic frame to confirm an invalid selected file returns `503`, without altering a real user frame. These are host-feed checks; separately observe whether the device polls `GET /frame`, since firmware does not call `/status` and its fetch diagnostic is generic.
-- [ ] If accepting standalone mode, follow the [first-power-on checklist](first-power-on.md): confirm default-off mode behavior, no-package screen hold/radio-off behavior, one approved USB operation per boot, read-only inspect vs package activation, receipt digest reconciliation, host-disconnected cold reboot persistence, untrusted-clock fallback, and trusted-UTC schedule selection. Record each device result separately from portable simulator evidence; do not infer physical acceptance from the compiled candidate.
-- [ ] Before the first physical refresh, verify the panel is idle, power the device off (disconnect USB power as well), and remove any microSD card. Leave the slot empty for the initial acceptance run: PaperDesk does not support SD storage. Seeed's [display troubleshooting Q1](https://wiki.seeedstudio.com/reterminal_e10xx_with_arduino/#troubleshooting) warns of shared-SPI interference with an inserted card when its control pins are not managed. If the display does not update, record the symptoms rather than repeatedly refreshing or interrupting a BUSY panel.
-- [ ] Confirm boot logs only generic status and never emit credentials, token, or rendered event text; unconfigured candidate leaves the radio off.
-- [ ] Confirm the configured feed supplies only the intended local frame and rejects an incorrect token; no external lookups/redirects.
-- [ ] Display [`panel-check.png`](../samples/m4/panel-check.png): 800×480 landscape without mirrored or swapped rows, distinct top-left/right markers and all six labeled inks in proper order. Compare color identity and landscape orientation with Seeed's [E1002 `GxEPD2_reTerminal_E1002` demo](https://wiki.seeedstudio.com/reterminal_e10xx_with_arduino/) (Color Palette screen, rotation zero); record a photograph after completion. The vendor example is a diagnostic reference, not a requirement to flash a second firmware. If a separate vendor run is needed, use the backed-up recovery workflow with explicit owner authorization. Judge physical pigments versus preview rather than treating preview RGB as calibrated ink.
-- [ ] Measure wall time of normal and cold full refresh, BUSY behavior, apparent image quality and hibernate completion. The E1002-specific GxEPD2 demo describes approximately 25–30 seconds for a full update; the same [Seeed cookbook](https://wiki.seeedstudio.com/reterminal_e10xx_with_arduino/) gives a broader 25–40-second range for six-color displays. Treat these as reference timings, not measured PaperDesk results or hard limits. Distinguish panel refresh duration from boot hold and feed polling. Confirm no partial refresh or overlap and wait ≥5 minutes measured from accepted completion. Investigate any timeout once the physical BUSY line is safely idle.
-- [ ] Publish a new frame and compare visible change; identical fetches should produce no extra refresh before daily maintenance. Cycle a playlist and verify that cooldown/polling safely coalesce or skip missed slots.
-- [ ] Leave a known valid image in service through the 24-hour elapsed maintenance boundary, both with the feed unchanged and disconnected. Verify exactly one full maintenance start/completion, no repeated rapid refresh, and a restarted daily interval. Confirm a newer valid pending frame takes precedence. Record the actual elapsed and BUSY durations; the host simulator is not evidence of panel longevity.
-- [ ] Execute the explicit local storage-clear workflow using the single all-white frame. Verify uniformly white output, accepted completion and idle panel before powering off; ensure the normal playlist was stopped. Confirm no new admin route and no forced refresh during cooldown or fault.
-- [ ] After accepted cache commit, disconnect Wi-Fi or stop the feed. Confirm the visible image is retained, retries back off, and reconnect offers latest valid frame. Try invalid/truncated feed and confirm it cannot alter the current visible/cached frame.
-- [ ] With approval, test a controlled cache write interruption or recovery after device shutdown **while panel is idle**, recover the valid earlier slot, and verify no unexpected data loss. Do not deliberately interrupt a physical waveform; the host simulation already covers interrupted logical refresh.
-- [ ] Verify mount/format behavior on the actual partition and battery/power-switch behavior. Measure idle current, radio-on duration, light-sleep wake, panel hibernation, and battery life with external instrumentation before making any power claims.
-- [ ] Verify serial/USB recovery and rollback to stock on the actual board using the [official firmware hub](https://seeed-projects.github.io/OSHW-reTerminal-Series-E-D/) and applicable E1002 self-test/recovery option after backup and owner authorization. Retain source, configured binary and token privately.
+## Local USB configure and send (experimental)
 
-### Future SD coexistence acceptance (only if SD support is added)
-
-- [ ] Before proposing or implementing pin changes, identify the actual board revision and cross-check the E1002-specific wiring and SD power/detect/chip-select functions against the [official E1002 schematic linked under Resources](https://wiki.seeedstudio.com/getting_started_with_reterminal_e1002/#resources) and Seeed's [onboard peripherals cookbook](https://wiki.seeedstudio.com/reterminal_e10xx_with_arduino_peripherals/). Do not copy assumptions from another reTerminal model. With the panel idle and the device powered off, insert a backed-up test card; confirm card access and full panel refresh coexist without SPI contention, stuck BUSY, corruption, or changes to refresh scheduling. Repeat the empty-slot baseline. This is not part of current first-day acceptance; no SD initialization or pin changes are introduced here.
-
-Vendor guidance checked 2026-12-09; all physical checks above remain pending.
-
-## Future local USB configure-and-send (compiled, physical acceptance pending)
-
-**Do not enable or use on hardware yet**: the new local provisioner
-passed its pinned target compile; physical acceptance remains. Existing
-default feed setup and previously compiled binary remain valid for
-their tested sources. The provisioner has no network endpoint, USB
-auto-discovery, calendar/account sync or remote administration.
+The local provisioner requires an exact-source target compile and physical
+acceptance before use. It has no network endpoint, USB auto-discovery,
+calendar/account sync, or remote administration.
 
 After the applicable acceptance gates and owner authorization:
 

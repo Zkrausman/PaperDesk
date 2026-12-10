@@ -4,7 +4,9 @@
 
 **Status: Alpha.** Host and simulator checks are available; physical E1002 acceptance is still pending. A simulator or rendered preview does not prove panel wiring, firmware behavior, Wi-Fi, or pigment fidelity.
 
-<img src="web/paperdesk-brand.png" alt="PaperDesk's existing gold display mark" width="240" align="right">
+**License:** [MIT](LICENSE) for project code. Bundled data, artwork, fonts, and brand assets have separate terms; see [assets and licensing](docs/assets-and-licensing.md).
+
+<img src="web/paperdesk-brand.png" alt="Gold outline display mark for PaperDesk" width="240" align="right">
 
 ## Run locally
 
@@ -20,7 +22,7 @@ Open [http://127.0.0.1:8080](http://127.0.0.1:8080). PaperDesk listens on loopba
 
 - Edit local pages, arrange widgets, preview manual rotation, and export six-ink PNG frames.
 - Use optional local photos and explicitly selected calendar files; the app does not read a live calendar or account.
-- Enable supported weather or astronomy sources explicitly; see the [product guide](docs/product-guide.md) for the exact endpoints and data sent.
+- Enable supported weather or astronomy sources explicitly; see the [product guide](docs/product-guide.md) and [host setup](docs/host-setup.md) for source and privacy details.
 - Explore a virtual device lab and local firmware workflow without treating simulation as physical-device acceptance.
 
 ```mermaid
@@ -48,4 +50,4 @@ node web/calendar-status.test.mjs
 
 ## Documentation
 
-GitHub Wiki is disabled for this private repository. Use the [documentation index](docs/README.md) to find the product guide, host setup, test matrix, migration status, and firmware checklists. See [contribution guidance](CONTRIBUTING.md) before changing product behavior.
+Use the [documentation index](docs/README.md) to find the product guide, architecture, host setup, test matrix, migration status, and firmware checklists. See [contribution guidance](CONTRIBUTING.md) before changing product behavior.

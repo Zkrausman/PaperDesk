@@ -1,14 +1,21 @@
 # PaperDesk documentation
 
-This is the in-repository guide index because GitHub Wiki is disabled. Start with the [root README](../README.md) for the short project overview and local quickstart.
+This in-repository index is the canonical guide map. Start with the [root README](../README.md) for the short project overview and local quickstart.
 
 See the repository's [contribution guidance](../CONTRIBUTING.md) before changing behavior or adding new data sources.
+
+## Project reference
+
+| Guide | Use it for |
+|---|---|
+| [Architecture](architecture.md) | Process boundaries, local data flow, optional sources, and the separate device path |
+| [Assets and licensing](assets-and-licensing.md) | MIT code scope and bundled data, image, font, and brand notices |
 
 ## Product and host use
 
 | Guide | Use it for |
 |---|---|
-| [Product guide](product-guide.md) | Feature behavior, local data rules, optional sources, actual samples, and milestone details |
+| [Product guide](product-guide.md) | Feature behavior, local data rules, optional sources, and operating limits |
 | [Host setup](host-setup.md) | Portable Linux/Windows host packages, storage locations, and manual setup |
 | [Bug-bash matrix](bug-bash-matrix.md) | Feature-to-check mapping and acceptance coverage |
 | [Next Studio migration ledger](modern-ui-migration.md) | Isolated React/Material preview scope and parity gates; not the default editor |

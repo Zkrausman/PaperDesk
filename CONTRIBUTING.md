@@ -1,6 +1,6 @@
 # Contributing
 
-PaperDesk is an alpha local editor and device emulator. The repository's host and simulator checks do not establish physical E1002 behavior. Keep that distinction explicit in code, docs, and review notes.
+PaperDesk is an alpha local editor and device emulator. The repository's host and simulator checks do not establish physical E1002 behavior. Keep that distinction explicit in code, docs, and review notes. Project code is licensed under MIT; bundled data and media retain their own terms in the [assets and licensing guide](docs/assets-and-licensing.md).
 
 ## Boundaries
 
@@ -9,6 +9,7 @@ PaperDesk is an alpha local editor and device emulator. The repository's host an
 - Keep optional public data requests limited to their documented hosts, routes, and fields. Never include private coordinates, calendar data, API contact details, credentials, workspace files, or user photos in fixtures or logs.
 - Keep Next Studio isolated until the migration ledger's integration and acceptance gates are completed.
 - Do not flash or exercise physical hardware as part of unattended development. Physical acceptance must follow the repository checklist under owner supervision.
+- For every bundled image, dataset, font, or other third-party material, retain its source URL, exact item identity, rights statement, and digest where practical. Do not infer a license from age, source availability, or an item's presence in the repository.
 
 ## Checks
 
