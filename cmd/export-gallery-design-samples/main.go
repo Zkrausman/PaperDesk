@@ -40,7 +40,7 @@ func main() {
 		context             bool
 	}{
 		{"red-fuji-full", "red-fuji", "#F7F5EF", "#20201E", 0, 0, false},
-		{"ursa-major-framed", "ursa-major", "#F7F5EF", "#20201E", 24, 6, false},
+		{"blaeu-globe-framed", "blaeu-globe", "#F7F5EF", "#20201E", 24, 6, false},
 		{"rose-curator-mat", "frankfort-rose", "#F7F5EF", "#20201E", 16, 2, true},
 	} {
 		s := paperdesk.DefaultConfig().Scenes[4]
@@ -68,13 +68,13 @@ func main() {
 		}
 		put(v.file+".png", b)
 	}
-	r := paperdesk.RotationModel{PageIDs: []string{"red-fuji-full", "rose-curator-mat", "ursa-major-framed"}, Enabled: true, IntervalMinutes: 60, FullRefreshOnly: true,
-		Adaptive: &paperdesk.AdaptiveSchedule{Zone: "UTC", Fallback: "ursa-major-framed", Rules: []paperdesk.SceneRule{
+	r := paperdesk.RotationModel{PageIDs: []string{"red-fuji-full", "rose-curator-mat", "blaeu-globe-framed"}, Enabled: true, IntervalMinutes: 60, FullRefreshOnly: true,
+		Adaptive: &paperdesk.AdaptiveSchedule{Zone: "UTC", Fallback: "blaeu-globe-framed", Rules: []paperdesk.SceneRule{
 			{PageID: "red-fuji-full", Mode: "time", Days: 127, Start: 360, End: 660},
 			{PageID: "rose-curator-mat", Mode: "time", Days: 62, Start: 660, End: 1080},
 			{PageID: "red-fuji-full", Mode: "time", Days: 65, Start: 660, End: 1080},
 		}}}
-	plan, e := paperdesk.BuildWeekPlan(paperdesk.WeekPreviewRequest{Rotation: r, StartDate: "2026-12-07", Zone: "UTC", AnchorPage: "ursa-major-framed", Minutes: []int{480, 720, 1200}}, paperdesk.OfficeProfile{})
+	plan, e := paperdesk.BuildWeekPlan(paperdesk.WeekPreviewRequest{Rotation: r, StartDate: "2026-12-07", Zone: "UTC", AnchorPage: "blaeu-globe-framed", Minutes: []int{480, 720, 1200}}, paperdesk.OfficeProfile{})
 	if e != nil {
 		panic(e)
 	}

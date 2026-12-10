@@ -1,0 +1,17 @@
+{
+  "provider": "met",
+  "objectID": 193606,
+  "title": "Celestial globe with clockwork",
+  "artistDisplayName": "Gerhard Emmoser",
+  "objectDate": "1579",
+  "culture": "",
+  "medium": "Case: partially gilded silver, gilded brass; movement: brass, steel",
+  "accessionNumber": "17.190.636",
+  "creditLine": "Gift of J. Pierpont Morgan, 1917",
+  "isPublicDomain": true,
+  "primaryImageSmall": "https://images.metmuseum.org/CRDImages/es/web-large/DP231286.jpg",
+  "apiURL": "https://collectionapi.metmuseum.org/public/collection/v1/objects/193606",
+  "objectURL": "https://www.metmuseum.org/art/collection/search/193606",
+  "sha256": "074362eab61a2b960d0487dad395745be7e238e6f2ece52efc0aa8aed0a079f3",
+  "retrievedDate": "2026-12-10"
+}

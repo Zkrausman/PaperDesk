@@ -18,7 +18,7 @@ function Note({children}:{children:React.ReactNode}){return <Typography variant=
 function Toggle({label,value,onChange,disabled}:{label:string;value:boolean;onChange:(value:boolean)=>void;disabled?:boolean}){
   return <FormControlLabel control={<Switch checked={value} disabled={disabled} onChange={e=>onChange(e.target.checked)}/>} label={label}/>;
 }
-const collectionOptions:Option[]=[{value:"all",label:"All classic works"},{value:"japan",label:"Japanese woodblock"},{value:"europe",label:"European painting"},{value:"america",label:"American landscape"},{value:"woodblock",label:"Weather in Woodblock"},{value:"natural",label:"Natural history"},{value:"botanical",label:"Botanical illustrations"},{value:"birds",label:"Audubon birds"},{value:"astronomical",label:"Historical star plates"}];
+const collectionOptions:Option[]=[{value:"all",label:"All classic works"},{value:"japan",label:"Japanese woodblock"},{value:"europe",label:"European painting"},{value:"america",label:"American landscape"},{value:"woodblock",label:"Weather in Woodblock"},{value:"natural",label:"Natural history"},{value:"botanical",label:"Botanical illustrations"},{value:"birds",label:"Audubon birds"},{value:"astronomical",label:"Celestial globes"}];
 
 export function ArtFrameControls({scene,device,effective,edit,disabled}:{scene:Scene;device:DeviceProfile;effective?:DisplayTheme;edit:(patch:ScenePatch)=>void;disabled:boolean}){
   if(!isArtFrameKind(scene.kind))return null;
