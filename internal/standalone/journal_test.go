@@ -229,6 +229,37 @@ func TestJournalUncertainReadCorruptionAndGenerationLimits(t *testing.T) {
 		t.Fatal("generation wrapped", e)
 	}
 }
+
+func TestJournalEqualGenerationDifferentSchedulesBlock(t *testing.T) {
+	left := fixturePackage(t, 2, 1, 2)
+	right, e := Build(2, fixtureAnchor, []Scene{{fixtureFrame(1), 10}, {fixtureFrame(2), 15}}, fixtureFrame(1))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if !bytes.Equal(left.BundleBytes(), right.BundleBytes()) || bytes.Equal(left.ScheduleBytes(), right.ScheduleBytes()) {
+		t.Fatal("fixtures must share a generation manifest and carry conflicting schedules")
+	}
+	if _, e := DecodePair(left.BundleBytes(), left.ScheduleBytes()); e != nil {
+		t.Fatal("left package is not independently valid", e)
+	}
+	if _, e := DecodePair(right.BundleBytes(), right.ScheduleBytes()); e != nil {
+		t.Fatal("right package is not independently valid", e)
+	}
+
+	m := newBank(t)
+	m.parts[0][BundlePart] = left.BundleBytes()
+	m.parts[0][SchedulePart] = left.ScheduleBytes()
+	m.parts[1][BundlePart] = right.BundleBytes()
+	m.parts[1][SchedulePart] = right.ScheduleBytes()
+	j, report := OpenJournal(m)
+	if report.Slots != [2]SlotState{SlotVerified, SlotVerified} || !report.ProvisioningBlocked || j.Active() != nil {
+		t.Fatalf("conflicting schedules for the same generation were orderable: %+v", report)
+	}
+	if m.Writes() != 0 || m.Retires() != 0 {
+		t.Fatal("opening an ambiguous schedule pair modified storage")
+	}
+}
+
 func TestJournalBudgetFailureRetainsBothGenerations(t *testing.T) {
 	a, b, c := fixturePackage(t, 1, 1), fixturePackage(t, 2, 2), fixturePackage(t, 3, 3)
 	reserve := c.Receipt().RequiredFreeBeforeStage
