@@ -12,6 +12,10 @@ export const photoId=(id:unknown):id is string=>typeof id==="string"&&/^[a-f0-9]
 
 // Shared mutation gate: status text alone is not enough to protect local settings.
 export function localContentDisabled(disabled:boolean,metadataAvailable:boolean|null){return disabled||metadataAvailable!==true;}
+export interface SelectionConfirmation {action:"delete"|"preset"|"remove";target:string}
+export function matchingConfirmation(pending:SelectionConfirmation|null,action:SelectionConfirmation["action"],target:string|undefined){
+  return !!target&&pending?.action===action&&pending.target===target;
+}
 export function boundedFile(file:{size:number}|undefined,max:number){return !!file&&Number.isInteger(file.size)&&file.size>0&&file.size<=max;}
 export function addPhotoID(ids:string[],id:string):string[]{
   if(!photoId(id))throw new Error("Invalid imported photo identifier.");

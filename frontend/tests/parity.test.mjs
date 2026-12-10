@@ -70,3 +70,14 @@ test("read-only cached metadata is not authority to mutate local content after a
   assert.equal(localContentDisabled(true,true),true);
   assert.equal(localContentDisabled(false,true),false); // later successful GET
 });
+
+test("a destructive confirmation cannot silently retarget when selection changes",async()=>{
+  const {matchingConfirmation}=await import("../src/parity.ts");
+  const pending={action:"delete",target:"note"};
+  assert.equal(matchingConfirmation(pending,"delete","note"),true);
+  assert.equal(matchingConfirmation(pending,"delete","metric"),false);
+  assert.equal(matchingConfirmation(pending,"preset","note"),false);
+  assert.equal(matchingConfirmation({action:"remove",target:"album-1"},"remove","album-2"),false);
+  assert.equal(matchingConfirmation({action:"preset",target:"focus"},"preset","minimal"),false);
+  assert.equal(matchingConfirmation(null,"delete","note"),false);
+});
