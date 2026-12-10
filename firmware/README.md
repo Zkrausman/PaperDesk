@@ -207,56 +207,20 @@ go run ./cmd/device-feed -addr 192.168.1.10:8081 -token-file .paperdesk/device/f
 The [standalone design and verification record](autonomous-design.md) now
 cover a versioned static-frame package, two-slot persistent schedule, local
 authenticated USB provisioning, UTC selection, and conservative offline
-refresh behavior. The target source compiled and the ordinary C++ host
-simulator exercises the journal and refresh engine. No E1002 was connected,
-configured, flashed, or measured. Standalone mode is a separate compile-time
-choice: when enabled it keeps the radio off, does not use the legacy feed as a
-fallback, and leaves the screen unchanged if no verified package is present.
-The normal feed path remains the default when standalone mode is disabled.
+refresh behavior. The target-compiled firmware source and portable simulator
+provide code-level evidence only; no E1002 was connected, configured, flashed,
+or measured. Standalone is a separate compile-time choice and has no feed
+fallback. The normal feed path remains the default when standalone mode is
+disabled. See the compact [first-power-on checklist](first-power-on.md) for
+the owner sequence and verified/unverified evidence map.
 
-### First standalone configuration and persistence check (all hardware steps pending)
+## Detailed physical acceptance checklist (all pending)
 
-1. On the host, select only approved static PDK1 scenes, an explicit timeless
-   fallback, a whole-second UTC anchor, and a new positive generation. Review
-   `standalone-bundle -inspect` output and, if useful, its `-simulate` result;
-   these are local package checks, not measured device capacity or behavior.
-   The current schedule repeats static frames by elapsed UTC dwell. It does not
-   provision calendar, weather, civil-time/DST rules, or the RTC.
-2. Keep the per-device 32-byte provisioning key and configured header private.
-   Enable standalone plus USB provisioning only in the private build, keep
-   `PAPERDESK_RTC_PROVISIONED_UTC` false until UTC/century/oscillator state is
-   physically verified, and leave cache formatting disabled. The USB session
-   does not set the clock. Back up factory firmware/settings and confirm the
-   exact E1002 before any owner-authorized flash operation.
-3. With the panel idle, open the explicit serial port and hold the middle
-   button through reset. Source requires a continuous 750 ms hold and serves
-   one bounded USB session per boot. Treat the exact button, carrier bridge,
-   reset timing, and serial behavior as unverified until measured on the board.
-   A status-only `-inspect -confirm` session is read-only; use a separately
-   approved boot/session for package activation.
-4. Compare the activation receipt's generation, bundle SHA-256, and complete
-   schedule SHA-256 with the local package inspection receipt. If the final
-   receipt is missing, treat the result as ambiguous: do not auto-retry,
-   format, or overwrite. After the panel is idle, use a fresh approved
-   status-only inspection and reconcile both digests first.
-5. Boot without button approval and with the host disconnected. Confirm the
-   verified generation is recovered, the schedule continues across a cold
-   reboot, and routine selection causes no flash writes. An untrusted RTC must
-   choose the package fallback; only after independently setting and verifying
-   UTC may the private build mark the RTC trusted and test scheduled selection.
-   The source holds at boot and observes the normal full-refresh cooldown;
-   measure actual panel timing and idle behavior separately.
-
-Do not combine the normal Wi-Fi feed and standalone modes as if they were
-failover paths: the compiled standalone branch intentionally has no feed
-fallback. Host simulator receipts demonstrate source behavior only; all
-hardware observations below remain pending.
-
-## Physical acceptance checklist (all pending)
+The items below expand the owner-facing [first-power-on checklist](first-power-on.md).
 
 - [ ] Confirm this is the E1002 (not E1001/E1003/E1004), actual 32 MB flash, 8 MB OPI PSRAM and matching panel wiring; recoverable stock firmware/settings backup exists before flashing.
 - [ ] For the normal feed path, run host `-check`, then separately verify the listener bind and authenticate `GET /status` from the intended trusted LAN. Record its frame position/count/interval/digest and confirm wrong or missing credentials return `401`; use a disposable synthetic frame to confirm an invalid selected file returns `503`, without altering a real user frame. These are host-feed checks; separately observe whether the device polls `GET /frame`, since firmware does not call `/status` and its fetch diagnostic is generic.
-- [ ] If accepting standalone mode, follow “First standalone configuration and persistence check” above: confirm default-off mode behavior, no-package screen hold/radio-off behavior, one approved USB operation per boot, read-only inspect vs package activation, receipt digest reconciliation, host-disconnected cold reboot persistence, untrusted-clock fallback, and trusted-UTC schedule selection. Record each device result separately from portable simulator evidence; do not infer physical acceptance from the compiled candidate.
+- [ ] If accepting standalone mode, follow the [first-power-on checklist](first-power-on.md): confirm default-off mode behavior, no-package screen hold/radio-off behavior, one approved USB operation per boot, read-only inspect vs package activation, receipt digest reconciliation, host-disconnected cold reboot persistence, untrusted-clock fallback, and trusted-UTC schedule selection. Record each device result separately from portable simulator evidence; do not infer physical acceptance from the compiled candidate.
 - [ ] Before the first physical refresh, verify the panel is idle, power the device off (disconnect USB power as well), and remove any microSD card. Leave the slot empty for the initial acceptance run: PaperDesk does not support SD storage. Seeed's [display troubleshooting Q1](https://wiki.seeedstudio.com/reterminal_e10xx_with_arduino/#troubleshooting) warns of shared-SPI interference with an inserted card when its control pins are not managed. If the display does not update, record the symptoms rather than repeatedly refreshing or interrupting a BUSY panel.
 - [ ] Confirm boot logs only generic status and never emit credentials, token, or rendered event text; unconfigured candidate leaves the radio off.
 - [ ] Confirm the configured feed supplies only the intended local frame and rejects an incorrect token; no external lookups/redirects.
