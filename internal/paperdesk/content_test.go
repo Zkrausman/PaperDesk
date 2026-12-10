@@ -236,6 +236,7 @@ func TestCalendarDailyRecurrencesKeepWallTimeAcrossDST(t *testing.T) {
 		{"spring series stops after COUNT", "America/New_York", "DTSTART;TZID=America/New_York:20260307T023000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Spring series", "2026-03-11", ""},
 		{"fall repeated hour uses its first occurrence", "Europe/Berlin", "DTSTART;TZID=Europe/Berlin:20261024T023000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Fall series", "2026-10-25", "2026-10-25 02:30 +0200"},
 		{"fall series retains wall time after offset change", "Europe/Berlin", "DTSTART;TZID=Europe/Berlin:20261024T023000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Fall series", "2026-10-26", "2026-10-26 02:30 +0100"},
+		{"fall series stops after COUNT", "Europe/Berlin", "DTSTART;TZID=Europe/Berlin:20261024T023000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Fall series", "2026-10-27", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
