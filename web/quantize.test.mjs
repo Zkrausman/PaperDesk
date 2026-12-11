@@ -17,6 +17,17 @@ test("uses deterministic nearest-ink selection with a fixed palette", () => {
   assert.deepEqual([...result.slice(4, 8)], [...PALETTE[0].rgb, 255]);
 });
 
+test("selects the earlier ink on a weighted Red/Yellow palette tie", () => {
+  const source = new Uint8ClampedArray(WIDTH * HEIGHT * 4);
+  [[228, 139, 72], [228, 140, 72], [228, 141, 72]].forEach((rgb, index) => {
+    source.set([...rgb, 255], index * 4);
+  });
+  const result = quantizeRGBA(source);
+  assert.deepEqual([...result.slice(0, 4)], [...PALETTE[2].rgb, 255]);
+  assert.deepEqual([...result.slice(4, 8)], [...PALETTE[2].rgb, 255]);
+  assert.deepEqual([...result.slice(8, 12)], [...PALETTE[3].rgb, 255]);
+});
+
 test("rejects output dimensions and source buffers outside the hardware frame", () => {
   assert.throws(() => quantizeRGBA(new Uint8ClampedArray(4), 1, 1), /exactly 800×480/);
   assert.throws(() => quantizeRGBA(new Uint8ClampedArray(4)), /800×480 RGBA/);
