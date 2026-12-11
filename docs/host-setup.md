@@ -41,6 +41,8 @@ It excludes unsaved edits, actual photo/calendar files, shared location and
 provider configuration, contact details, Wi-Fi/feed tokens and caches. Keep
 independent private backups of other local data if an entire computer or
 profile must be recovered; this wizard never reads or restores those files.
+At revision 0 the button is labeled **Download workspace baseline**; it
+contains only host workspace state. Save first to persist your setup changes.
 
 To restore, save any edits first, select a backup file using the local file
 chooser, and review the current/replacement page order, themes, scheduling,

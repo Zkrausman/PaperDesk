@@ -182,6 +182,46 @@ func TestSetupSimulatorNeverClaimsPhysicalFlash(t *testing.T) {
 	}
 }
 
+func TestFirstRunSetupSimulatorLabelsWorkspaceScheduleAndFeedBoundary(t *testing.T) {
+	store, err := OpenWorkspace(filepath.Join(t.TempDir(), "workspace.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	web := fstest.MapFS{"web/index.html": &fstest.MapFile{Data: []byte("test")}}
+	handler := NewContentHandler(web, store, NewLocalContent(t.TempDir()))
+	get := func(path string) *httptest.ResponseRecorder {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		return response
+	}
+	workspaceResponse := get("/api/workspace")
+	var workspace Workspace
+	if workspaceResponse.Code != http.StatusOK || json.Unmarshal(workspaceResponse.Body.Bytes(), &workspace) != nil || workspace.Revision != 0 {
+		t.Fatalf("fresh workspace state = %d: %s", workspaceResponse.Code, workspaceResponse.Body.String())
+	}
+	backupResponse := get("/api/workspace/backup")
+	var backup Workspace
+	if backupResponse.Code != http.StatusOK || json.Unmarshal(backupResponse.Body.Bytes(), &backup) != nil || backup.Revision != 0 {
+		t.Fatalf("fresh workspace baseline = %d: %s", backupResponse.Code, backupResponse.Body.String())
+	}
+	response := postJSON(handler, "/api/setup-simulation", []byte(`{"sceneId":"weather"}`))
+	if response.Code != http.StatusOK {
+		t.Fatalf("fresh default scene status = %d; body=%s", response.Code, response.Body.String())
+	}
+	var result struct {
+		Steps                  []string `json:"steps"`
+		PhysicalFlashAttempted bool     `json:"physicalFlashAttempted"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(result.Steps, " ")
+	if !strings.Contains(joined, "saved browser rotation") || !strings.Contains(joined, "not part of the read-only feed") ||
+		!strings.Contains(joined, "no live feed or USB") || result.PhysicalFlashAttempted {
+		t.Fatalf("fresh setup reported unclear readiness boundaries: %#v", result)
+	}
+}
+
 func TestLocalStaticPageAndSecurityHeaders(t *testing.T) {
 	handler := testHandler()
 	response := httptest.NewRecorder()

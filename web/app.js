@@ -5,7 +5,7 @@ import { normalizeCuration,toggleFavorite,albumNameOK,collectionIDs } from "/pho
 import { minimumCheckMs,timeMinutes,formatMinutes,canSelectAdaptive,validAdaptive,afterPageRemoved } from "/adaptive-scenes.mjs";
 import { compositionPreset,validComposition,moveWidget,newWidget,compositionFile } from "/widget-studio.mjs";
 import { VirtualDevice } from "/virtual-device.mjs";
-import {setupFailureMessage,startupFailureMessage,setupResultCurrent} from "/setup-readiness.mjs";
+import {setupFailureMessage,startupFailureMessage,setupBackupState,setupBackupDownloadedMessage,setupResultCurrent} from "/setup-readiness.mjs";
 import {setupSteps,deviceCompatibility,compatibilityMessage,canPreviewRestore,canConfirmRestore,restorePreviewRequest,maxBackupBytes} from "/setup-wizard.mjs";
 import { HEIGHT, WIDTH, quantizeRGBA } from "/quantize.mjs";
 
@@ -331,8 +331,8 @@ async function checkWeatherStatus(){
 setInterval(checkWeatherStatus,60000);
 
 function setSaveStatus(state,label){const status=$("#save-status");status.dataset.state=state;status.textContent=label;}
-function changed() { dirty = true; frameReady = false; setSaveStatus("dirty","Unsaved changes");setRenderState("rendering","Updating"); }
-function markSettingsChanged() { dirty = true; setSaveStatus("dirty","Unsaved changes"); }
+function changed() { dirty = true; frameReady = false; setSaveStatus("dirty","Unsaved changes");setRenderState("rendering","Updating");paintSetupBackup(); }
+function markSettingsChanged() { dirty = true; setSaveStatus("dirty","Unsaved changes");paintSetupBackup(); }
 function setRotationRunning(running) {
   clearInterval(rotationTimer); rotationTimer = undefined;
   const generation=++adaptiveGeneration;adaptiveLastChange=performance.now();adaptiveLastCheck=-Infinity;adaptiveBusy=false;
@@ -597,7 +597,7 @@ function exportTheme(){
 async function saveWorkspace() {
   if (saving || !workspace || restoreDialog.open) return;
   const doc={...workspace,scenes:structuredClone(scenes),rotation:structuredClone(config.rotation),themeDefault:workspaceTheme,themeSchedule:structuredClone(themeSchedule),themes:structuredClone(customThemes),photoCuration:structuredClone(photoCuration)};
-  saving=true;setSaveStatus("saving","Saving…"); $("#save-workspace").disabled=true;$("#theme-workspace-save").disabled=true;
+  saving=true;setSaveStatus("saving","Saving…"); $("#save-workspace").disabled=true;$("#theme-workspace-save").disabled=true;paintSetupBackup();
   try {
     const response=await fetch("/api/workspace",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(doc)});
     const result=await response.json(); if (!response.ok) throw new Error(result.error);
@@ -606,7 +606,7 @@ async function saveWorkspace() {
     dirty=JSON.stringify(scenes)!==JSON.stringify(doc.scenes)||JSON.stringify(config.rotation)!==JSON.stringify(doc.rotation)||workspaceTheme!==doc.themeDefault||JSON.stringify(themeSchedule)!==JSON.stringify(doc.themeSchedule)||JSON.stringify(customThemes)!==JSON.stringify(doc.themes)||JSON.stringify(photoCuration)!==JSON.stringify(doc.photoCuration);
     setSaveStatus(dirty?"dirty":"saved",dirty?"Unsaved changes":"Saved locally");$("#theme-save-status").textContent=dirty?"Unsaved changes":"Workspace and themes saved locally";
   } catch(error) { setSaveStatus("failed","Save failed");$("#theme-save-status").textContent="Save failed";announce(error.message); }
-  finally {saving=false;$("#save-workspace").disabled=false;$("#theme-workspace-save").disabled=false;}
+  finally {saving=false;$("#save-workspace").disabled=false;$("#theme-workspace-save").disabled=false;paintSetupBackup();}
 }
 function addPage(kind) {
   if (scenes.length>=8) { announce("A workspace supports up to eight pages."); return; }
@@ -1061,7 +1061,13 @@ function paintSetupWizard(){
   for(const section of document.querySelectorAll("[data-setup-step]"))section.hidden=Number(section.dataset.setupStep)!==setupStep;
   $("#setup-back").disabled=setupStep===0;
   $("#setup-next").textContent=setupStep===setupSteps.length-1?"Done":"Next";
-  paintCompatibility();
+  paintCompatibility();paintSetupBackup();
+}
+function paintSetupBackup(){
+  const state=setupBackupState(workspace,dirty,saving);
+  const button=$("#setup-backup"),note=$("#setup-backup-status");
+  if(!button||!note)return;
+  button.textContent=state.label;button.disabled=state.disabled;note.textContent=state.message;
 }
 function closeSetupWizard(){simPanel.hidden=true;$("#setup-open").focus({preventScroll:true});}
 function invalidateSetupPreview(){
@@ -1113,13 +1119,15 @@ function downloadConfig(blob,name){
   link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 async function exportConfig(){
-  if(!workspace)return;
+  if(!workspace||saving)return;
   try{
     const response=await fetch("/api/workspace/backup",{cache:"no-store"});
     if(!response.ok)throw new Error("backup unavailable");
-    downloadConfig(await response.blob(),"paperdesk-workspace.json");
-    $("#setup-backup-status").textContent=dirty?"Downloaded the saved configuration only. Unsaved edits are not included.":"Saved configuration downloaded. Keep it private.";
-  }catch{$("#setup-backup-status").textContent="Could not download the saved configuration. Keep the host running and try again.";}
+    const blob=await response.blob(),snapshot=JSON.parse(await blob.text());
+    if(!Number.isSafeInteger(snapshot.revision)||snapshot.revision<0)throw new Error("invalid backup revision");
+    downloadConfig(blob,"paperdesk-workspace.json");
+    $("#setup-backup-status").textContent=setupBackupDownloadedMessage(snapshot.revision,dirty,workspace?.revision);
+  }catch{$("#setup-backup-status").textContent="Could not download the workspace backup. Keep the host running and try again.";}
 }
 function renderRestoreSummary(target,summary){
   target.replaceChildren();
@@ -1305,6 +1313,7 @@ async function start() {
     if(cycleEnabled())await refreshThemeCycle(false);
     setSaveStatus(workspace.revision?"saved":"dirty",workspace.revision?"Saved locally":"Not saved");
     $("#setup-open").textContent=workspace.revision?"Device lab":"Start setup";
+    paintSetupBackup();
     $("#rotation-enabled").checked=config.rotation.enabled;
     setRotationRunning(config.rotation.enabled);
     $("#page-count").textContent = String(scenes.length).padStart(2, "0");

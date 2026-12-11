@@ -126,13 +126,13 @@
               <section data-setup-step="2" hidden aria-labelledby="setup-feed-heading">
                 <h4 id="setup-feed-heading">Prepare the read-only feed</h4>
                 <ol><li>Use the host pack-frame command to pack the downloaded PNG as a PDK1 file.</li><li>Run device-feed with <code>-check -frame desk.pdk</code> for an offline input check.</li><li>For a physical E1002, add your actual private LAN address and a private <code>-token-file</code>. Never paste a token here. Only start the feed when you intentionally need it.</li></ol>
-                <p class="rotation-note">The offline check does not test address ownership, port availability, Wi-Fi, credentials on the device, or LAN connectivity. The wizard never reads credential files or starts a feed.</p>
+                <p class="rotation-note">The saved page rotation is a host/browser preview. The read-only feed serves only the packed frame or playlist supplied to it; it does not read the workspace schedule. Host <code>/status</code> cannot confirm a device poll or panel refresh. The offline check does not test address ownership, port availability, Wi-Fi, credentials on the device, or LAN connectivity. The wizard never reads credential files or starts a feed.</p>
               </section>
               <section data-setup-step="3" hidden aria-labelledby="setup-backup-heading">
                 <h4 id="setup-backup-heading">Back up or restore configuration</h4>
-                <p class="rotation-note">Export saved pages, themes, schedules and photo references. Private workspace backups may contain page titles and location overrides. They exclude Wi-Fi/feed credentials, provider settings, actual imports, and caches. Keep the file private.</p>
+                <p class="rotation-note">Export pages, themes, schedules and photo references held by the host. Private workspace backups may contain page titles and location overrides. They exclude Wi-Fi/feed credentials, provider settings, actual imports, and caches. Keep the file private; save editor changes before downloading if they should be included.</p>
                 <div class="setup-actions"><button type="button" class="download-button" id="setup-backup">Download saved configuration</button><label class="setup-file-label" for="setup-restore-file">Preview a backup <input class="setup-file" type="file" id="setup-restore-file" accept=".json,application/json"></label></div>
-                <p id="setup-backup-status" class="rotation-note" role="status">Restore requires a saved workspace and explicit confirmation. A unique recovery file is created before replacement.</p>
+                <p id="setup-backup-status" class="rotation-note" role="status">The backup status appears after the workspace loads. Restore requires a saved workspace and explicit confirmation. A unique recovery file is created before replacement.</p>
               </section>
               <section data-setup-step="4" hidden aria-labelledby="setup-refresh-heading">
                 <h4 id="setup-refresh-heading">First physical refresh · pending</h4>

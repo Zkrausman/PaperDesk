@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {setupFailureMessage,setupFailureMessageFromError,startupFailureMessage,setupResultCurrent} from "./setup-readiness.mjs";
+import {setupFailureMessage,setupFailureMessageFromError,startupFailureMessage,setupBackupState,setupBackupDownloadedMessage,setupResultCurrent} from "./setup-readiness.mjs";
 
 test("setup errors provide fixed guidance for bad scenes, missing service and failure",()=>{
   assert.match(setupFailureMessage(422),/settings and local imports/);
@@ -36,4 +36,28 @@ test("setup result is rejected if preview changed or physical checks claimed",()
   assert.ok(!setupResultCurrent(request,{...request,version:3},result));
   assert.ok(!setupResultCurrent(request,request,{...result,physicalFlashAttempted:true}));
   assert.ok(!setupResultCurrent(request,request,{...result,steps:[]}));
+});
+
+test("first-run backup is labeled as a baseline until a workspace revision is saved",()=>{
+  const fresh=setupBackupState({revision:0},false,false);
+  assert.equal(fresh.label,"Download workspace baseline");
+  assert.equal(fresh.disabled,false);
+  assert.match(fresh.message,/revision 0/);
+  assert.match(fresh.message,/unsaved browser edits are excluded/);
+  assert.match(fresh.message,/Save the workspace to persist/);
+  assert.match(setupBackupDownloadedMessage(0,false),/initial workspace baseline \(revision 0\)/);
+
+  const edited=setupBackupState({revision:0},true,false);
+  assert.match(setupBackupDownloadedMessage(0,true),/Unsaved browser edits were not included/);
+  assert.equal(edited.label,"Download workspace baseline");
+  assert.equal(edited.disabled,false);
+
+  const saved=setupBackupState({revision:1},true,false);
+  assert.equal(saved.label,"Download saved configuration");
+  assert.match(saved.message,/Save edits first/);
+  assert.match(setupBackupDownloadedMessage(1,true),/Unsaved edits are not included/);
+  assert.match(setupBackupDownloadedMessage(1,false,2),/predates the latest save/);
+  assert.match(setupBackupDownloadedMessage(1,true,2),/unsaved edits were also excluded/);
+  assert.equal(setupBackupState({revision:1},false,true).disabled,true);
+  assert.equal(setupBackupState(null,false,false).disabled,true);
 });
