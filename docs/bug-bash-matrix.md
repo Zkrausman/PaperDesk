@@ -11,7 +11,7 @@ Use this matrix to plan a focused review of a PaperDesk change or release candid
 | Schedules | Manual and adaptive selection, DST folds/gaps, missing data, and safe fallback | Fixed time and zone; deterministic schedule output and no unexpected bursts |
 | Browser and accessibility | Keyboard, focus, dialogs, screen sizes, touch, installability, offline recovery, and cache scope | Actual browser/session and viewport notes; source tests alone are not visual acceptance |
 | Portable host | Startup, shutdown, storage path, assets, notices, and platform-specific behavior | Exact candidate and platform; hosted or native run evidence |
-| Firmware model | Frame validation, cache recovery, retry/cooldown, BUSY handling, and offline behavior | Portable simulator result; do not infer target or physical behavior |
+| Firmware model | Frame validation, cache recovery, retry/cooldown, BUSY handling, offline behavior, and simulated feed-poll age across reboot/reconnect | Host journal and browser-simulator checks cover rollback, last-good, offline schedule/reboot, stale age, and successful reconnect; `/status` reports only the current host frame. Do not infer physical flash, lifetime, or panel behavior. |
 | Physical device | Configuration, network, panel output, refresh timing, storage durability, and recovery | Owner-supervised E1002 observation under the [first power-on checklist](../firmware/first-power-on.md) |
 
 ## Review sequence

@@ -1246,6 +1246,7 @@ function paintVirtual(){
  $("#virtual-battery").textContent=`${d.charge.toFixed(1)}%`;
  $("#virtual-battery-meter").value=d.charge;
  $("#virtual-wifi").textContent=d.online?"Connected":"Offline";
+ $("#virtual-feed-age").textContent=d.lastFeedPoll===null?"Never this boot":`${virtualTime(d.now-d.lastFeedPoll)} ago`;
  $("#virtual-network").textContent=d.online?"Disconnect Wi-Fi":"Restore Wi-Fi";
  $("#virtual-cooldown").textContent=d.fault?"Fault latched":d.busy?"After completion + 5 min":virtualTime(d.sleepUntil-d.now);
  $("#virtual-count").textContent=`${d.fulls} / ${d.writes}`;

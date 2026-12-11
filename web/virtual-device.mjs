@@ -5,14 +5,14 @@ const same=(a,b)=>!!a&&!!b&&a.id===b.id;
 const frameOK=f=>f&&typeof f.id==="string"&&f.id.length>0&&f.id.length<=100&&typeof f.label==="string"&&f.label.length<=100;
 
 export class VirtualDevice {
-  constructor() {this.now=0;this.online=true;this.charge=100;this.host=null;this.last=null;this.confirmedSinceBoot=false;this.pending=null;this.busy=null;this.fault=false;this.stuck=false;this.sleepUntil=policy.bootHold;this.nextPoll=0;this.retry=policy.retry;this.lastComplete=null;this.starts=0;this.fulls=0;this.writes=0;this.maintenances=0;this.errors=0;this.events=[];this.log("Boot hold · panel untouched for five minutes");}
+  constructor() {this.now=0;this.online=true;this.charge=100;this.host=null;this.last=null;this.lastFeedPoll=null;this.confirmedSinceBoot=false;this.pending=null;this.busy=null;this.fault=false;this.stuck=false;this.sleepUntil=policy.bootHold;this.nextPoll=0;this.retry=policy.retry;this.lastComplete=null;this.starts=0;this.fulls=0;this.writes=0;this.maintenances=0;this.errors=0;this.events=[];this.log("Boot hold · panel untouched for five minutes");}
   log(message){this.events.unshift({time:this.now,message});this.events.length=Math.min(this.events.length,16);}
   offer(frame){if(!frameOK(frame))throw new TypeError("Invalid simulated frame");this.host=Object.freeze({...frame});this.log("Host offers "+frame.label);this.tick();}
   wifi(online){this.online=!!online;this.log(this.online?"Wi-Fi restored · waiting for poll/retry":"Wi-Fi unavailable · retaining last verified frame");this.tick();}
   wake(){if(!this.fault && this.charge>0){this.nextPoll=this.now;this.log("Virtual wake button · request poll, not refresh");this.tick();}}
   toggleStuck(){if(this.busy)throw new Error("Set simulated BUSY fault before a refresh starts");this.stuck=!this.stuck;this.log(this.stuck?"Next refresh will exceed BUSY deadline":"Normal nominal refresh timing");}
   recharge(){this.charge=100;this.log("Virtual battery charged (not a hardware estimate)");this.tick();}
-  reboot(){if(this.busy&&!this.fault)throw new Error("Wait for the in-flight refresh");this.busy=null;this.pending=this.last;this.confirmedSinceBoot=false;this.fault=false;this.stuck=false;this.sleepUntil=this.now+policy.bootHold;this.nextPoll=this.now;this.retry=policy.retry;this.log("Virtual reboot · recovery waits for boot hold");this.tick();}
+  reboot(){if(this.busy&&!this.fault)throw new Error("Wait for the in-flight refresh");this.busy=null;this.pending=this.last;this.lastFeedPoll=null;this.confirmedSinceBoot=false;this.fault=false;this.stuck=false;this.sleepUntil=this.now+policy.bootHold;this.nextPoll=this.now;this.retry=policy.retry;this.log("Virtual reboot · recovery waits for boot hold");this.tick();}
   drain(seconds){this.charge=Math.max(0,this.charge-seconds*(this.busy?0.004:0.000035));}
   tick(){
     if(this.charge<=0){if(this.busy&&!this.fault){this.fault=true;this.log("Battery model empty during refresh · panel result unknown");}return;}
@@ -29,7 +29,7 @@ export class VirtualDevice {
     if(this.fault)return;
     if(this.now>=this.nextPoll){
       this.charge=Math.max(0,this.charge-0.01);
-      if(this.online&&this.host){this.retry=policy.retry;this.nextPoll=this.now+policy.poll;
+      if(this.online&&this.host){this.lastFeedPoll=this.now;this.retry=policy.retry;this.nextPoll=this.now+policy.poll;
         this.pending=same(this.host,this.busy?.frame||(this.confirmedSinceBoot?this.last:null))?null:this.host;
       }else{this.errors++;this.nextPoll=this.now+this.retry;this.retry=Math.min(policy.retryMax,this.retry*2);this.log("Feed unavailable · backoff");}
     }

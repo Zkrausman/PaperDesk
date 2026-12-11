@@ -17,6 +17,13 @@ test("offline retains last-good, retries, reconnect and duplicate suppression",(
  d.wifi(true);d.wake();assert.equal(d.busy.frame.id,"B");d.advance(30);assert.equal(d.last.id,"B");
  d.advance(1000);assert.equal(d.starts,2);
 });
+test("simulated feed-poll age remains stale offline and refreshes only after a successful poll",()=>{
+ const d=new VirtualDevice();assert.equal(d.lastFeedPoll,null);
+ d.offer(frame("A"));assert.equal(d.lastFeedPoll,0);
+ d.wifi(false);d.advance(policy.poll);assert.equal(d.now-d.lastFeedPoll,policy.poll);
+ d.wifi(true);d.wake();assert.equal(d.lastFeedPoll,d.now);
+ d.advance(policy.full);d.wifi(false);d.reboot();assert.equal(d.lastFeedPoll,null);
+});
 test("offline daily maintenance has no extra cache write; fault does not commit",()=>{
  const d=new VirtualDevice();d.offer(frame("A"));d.advance(330);d.wifi(false);
  d.advance(policy.maintenance);assert.equal(d.busy.maintenance,true);d.advance(30);
