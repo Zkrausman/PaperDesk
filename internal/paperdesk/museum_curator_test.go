@@ -79,7 +79,7 @@ func TestMuseumCuratorVerifiedAndThemed(t *testing.T) {
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	for _, work := range MuseumWorks() {
 		info, e := museumInfo(work)
-		if e != nil || info.Era == "" || info.Context == "" || !(strings.HasPrefix(info.Source, "https://www.metmuseum.org/") || strings.HasPrefix(info.Source, "https://www.loc.gov/")) {
+		if e != nil || info.Era == "" || info.Context == "" || info.Institution != "The Met / Open Access" || info.Rights != "Public domain / CC0" || !strings.HasPrefix(info.Source, "https://www.metmuseum.org/") {
 			t.Fatal(work.ID, e)
 		}
 		selected, e := museumSelection(work.ID, "all", now, true, true)
@@ -107,10 +107,6 @@ func TestMuseumCuratorVerifiedAndThemed(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		selectedSource, e := museumDisplaySource(work, source)
-		if e != nil {
-			t.Fatal(e)
-		}
-		assertThemedContain(t, art, themed, image.Rect(24, 74, 494, 438), selectedSource, white, dark.Background)
+		assertThemedContain(t, art, themed, image.Rect(24, 74, 494, 438), source, white, dark.Background)
 	}
 }
