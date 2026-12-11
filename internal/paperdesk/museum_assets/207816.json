@@ -1,0 +1,17 @@
+{
+  "provider": "met",
+  "objectID": 207816,
+  "title": "Celestial globe",
+  "artistDisplayName": "Willem Jansz Blaeu",
+  "objectDate": "after 1621",
+  "culture": "",
+  "medium": "Paper, brass, oak and stained, light-colored wood",
+  "accessionNumber": "1990.84",
+  "creditLine": "Purchase, Friends of European Sculpture and Decorative Arts Gifts, 1990",
+  "isPublicDomain": true,
+  "primaryImageSmall": "https://images.metmuseum.org/CRDImages/es/web-large/DP-12901-001.jpg",
+  "apiURL": "https://collectionapi.metmuseum.org/public/collection/v1/objects/207816",
+  "objectURL": "https://www.metmuseum.org/art/collection/search/207816",
+  "sha256": "6aeded94fea361b4bd6ceaf180e5fc7573db325723d132c753fbfc57c54bfa0e",
+  "retrievedDate": "2026-12-10"
+}

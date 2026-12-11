@@ -1,10 +1,10 @@
 # PaperDesk host setup (Linux & Windows x64)
 
-PaperDesk host is a local-only Go application with embedded editor, six-ink renderer, curated museum images and astronomy catalog. The portable archive is not an installer: it changes no system settings, installs no dependencies, and requires no Go/Node runtime. It does not contain the owner's workspace, coordinates, calendar, contact information, Wi-Fi credentials, weather/sky caches or private previews.
+PaperDesk host is a local Go application with an embedded editor, six-ink renderer, curated museum images and astronomy catalog. The portable archive is not an installer: it changes no system settings, installs no dependencies, and requires no Go/Node runtime. It does not package workspace data, coordinates, calendars, contact information, Wi-Fi credentials, provider caches, or previews.
 
-**Modern editor migration:** the complete classic editor remains the default. The optional Next Studio build is an incremental React/Material UI migration; see the [migration ledger](modern-ui-migration.md) for scope, tagged source builds, and pending acceptance. Existing portable packages have not changed and do not need npm.
+**Modern editor migration:** the classic editor remains the default. Next Studio is an optional React/Material UI preview; see the [migration guide](modern-ui-migration.md) for scope and acceptance gates. The classic host does not need npm.
 
-**Status:** Linux x64 native tests/startup tested. Windows x64 build and test executables cross-compiled; the Windows-specific reader/replacement implementation still requires native Windows acceptance. The provided manual CI OS matrix can run that acceptance when authorized. No physical E1002 has been flashed.
+**Acceptance boundary:** host and simulator results are platform-specific. Native Windows interaction and physical E1002 behavior require their own acceptance; cross-compilation or simulation does not establish them.
 
 ## Quick start
 
@@ -61,8 +61,7 @@ advances the local revision rather than adopting the imported revision. Reload
 the editor after a restore or an ambiguous failure. Keep the recovery file in
 the private workspace directory; Linux uses the existing file/directory sync
 contract and Windows the existing write-through replacement and inherited
-private ACL. Native Windows crash durability remains unverified. This is a
-source improvement pending the next portable package rebuild.
+private ACL. Native Windows crash durability remains unverified.
 
 Page Details includes independent **Show header** and **Show footer** checkboxes (default off). Save per-page preferences after previewing; native images omit product branding and technical diagnostic labels. Essential source/status and museum attribution remain visible.
 
@@ -125,8 +124,6 @@ Windows PowerShell:
 
 Use `-replace` explicitly to replace a previously packed frame. The new offline `-check` accepts the same startup flags, validates all inputs, then exits without listening or discovering devices. It does not establish port availability or connectivity. Local Linux/Windows regular files are required for frames and token files; terminal symlinks/reparse points and oversized inputs are rejected. The separate read-only device feed may later bind to an explicitly selected private IPv4 address and requires `-token-file` for LAN access (match this token in the private firmware configuration). Keep the token file private; never put its contents in the shell arguments, package or repository. No firewall rule is changed by the program; grant access to a trusted private network only when you deliberately set up a physical device.
 
-The readiness check is newly implemented in source (`go run ./cmd/device-feed -check ...`); previously built portable archives do not include it until the next package rebuild.
-
 The running read-only feed also serves `GET /status` using the same optional
 bearer-token rule as `GET /frame`. It reports whether the currently selected
 local frame validates, its one-based playlist number and total, interval, and
@@ -139,13 +136,13 @@ uses `GET /frame` only, does not poll `/status`, and logs a generic fetch error
 that cannot distinguish authentication from frame failure. The startup log
 confirms only that the local listener bound successfully.
 
-The script/toolchain for compiling ESP32-S3 firmware is Linux x86-64 only. Windows host preview, packing and serving are independent of that toolchain. Native Windows firmware build/USB flashing and physical panel behavior are not verified. See [firmware guide](firmware/README.md) (included documentation) for the separately built candidate, storage-clear procedure and physical acceptance checklist. Do not flash a nonexistent or unverified device.
+The script/toolchain for compiling ESP32-S3 firmware is Linux x86-64 only. Windows host preview, packing, and serving are independent of that toolchain. Native Windows firmware build and physical panel behavior require their own checks. See the [firmware guide](../firmware/README.md) and [first power-on checklist](../firmware/first-power-on.md). Do not flash an unverified candidate.
 
 ## Build from source (optional)
 
-With Go 1.24+ and Node already installed, in the source directory run `go test ./...`, `go vet ./...`, `go build ./...` and `node --test`. The checked release toolchain is Go **1.26.8** and Node **24.21.0**. On Linux also run `go test -race ./...`. Native Windows test execution is an outstanding acceptance gate. The Python stdlib release script is optional and builds both portable x64 host archives without dependency downloads; see repository README. The optional sample SVG rasterizer and pinned firmware preparation scripts are Linux-specific and not needed to run the host.
+With Go 1.24+ and Node installed, contributors can run `go test ./...`, `go vet ./...`, `go build ./...`, and `node --test`. The Python standard-library release script builds portable x64 host archives without downloading build dependencies; see the [root README](../README.md). The optional sample SVG rasterizer and firmware preparation scripts are Linux-specific and are not needed to run the host.
 
-Data license and source receipts are in `DATA-LICENSES/`. These include HYG CC BY-SA, Roman/IAU boundary data provenance, Astropy BSD attribution, Met Open Access artwork records and Go runtime license. License scope and detailed original sources are in the repository README and data attribution files.
+Portable packages include applicable notices and source receipts in `DATA-LICENSES/`, including the Go runtime, bundled astronomy data, Met artwork records, and frontend notices. See [assets and licensing](assets-and-licensing.md) and the linked source-attribution files for license scope and provenance.
 
 
 ## Opt-in Next Studio candidate packages
@@ -157,40 +154,39 @@ tagged host with the classic root still available and Next Studio at
 `paperdesk-standalone-bundle` command, exact frontend asset hashes,
 the lockfile, the installed locked non-dev dependency notices and the three
 OFL font notices. The package does not install Node or dependencies at
-runtime. The normal build without `--modern` remains classic-only. Keep
-candidate ZIPs private and do not replace the working deployment until
-acceptance is complete.
+runtime. The normal build without `--modern` remains classic-only. Treat
+tagged candidate packages as review builds and complete their acceptance
+before replacing a working installation.
 
 The optional browser acceptance script requires an existing local Playwright
 installation and Chromium. It creates a fresh synthetic workspace, binds an
-ephemeral loopback port and uses isolated profiles, never the owner's browser
-or real data. After a tagged host build:
+ephemeral loopback port and uses an isolated profile rather than a personal
+browser profile. After a tagged host build:
 
 ```sh
 PAPERDESK_PLAYWRIGHT=/path/to/local/node_modules/playwright PAPERDESK_CHROME=/path/to/chrome \
-node tools/verify_studio_browser.cjs /path/to/tagged-paperdesk /path/to/private-evidence
+node tools/verify_studio_browser.cjs /path/to/tagged-paperdesk /path/to/acceptance-output
 ```
 
-Use an exclusive verification window; this script does not install a system
-PWA or flash hardware.
+This script does not install a system PWA or flash hardware.
 
 ### Desktop icon assets
 
 New portable packages include `icons/PaperDesk.ico` (16–256 px sizes)
 for Windows shortcuts, and `icons/PaperDesk-256.png` /
 `icons/PaperDesk-512.png` for Linux launchers/icons. Future refreshed
-packages also include `icons/PaperDesk-logo.png`, the exact
-owner-approved transparent folded-paper 16:9 PNG; square ICO/PNG
+packages also include `icons/PaperDesk-logo.png`, the transparent
+folded-paper 16:9 PNG; square ICO/PNG
 variants proportionally fit the full source on transparent square
 bounds, with no maskable or vector redraw. These are desktop assets rather than an
 installer or executable-resource change. The existing host process and
 previously generated ZIPs are not modified by icon generation.
 
-### Future standalone local provisioning CLI
+### Optional standalone local provisioning CLI
 
-The later `cmd/standalone-provision` implements an
+The source tree includes `cmd/standalone-provision`, an
 explicitly approved, mutually authenticated local serial session
-and status inspection. See [firmware setup](../firmware/README.md#future-local-usb-configure-and-send-compiled-physical-acceptance-pending).
-The current verified portable release is unchanged and does not
-contain this new CLI; its target compile passed, but a future package
-build and physical acceptance are required before connecting an E1002.
+and status inspection. See [firmware setup](../firmware/README.md#local-usb-configure-and-send-experimental).
+The source tree alone does not establish whether a portable host archive
+contains this CLI. Build and inspect the exact candidate package, then
+complete the applicable physical acceptance before connecting an E1002.

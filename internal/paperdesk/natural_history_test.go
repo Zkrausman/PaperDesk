@@ -13,8 +13,12 @@ import (
 
 func TestNaturalHistoryVerifiedSourcesAndCollection(t *testing.T) {
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	naturalWorks, e := museumCandidates("daily", "natural", now)
+	if e != nil || len(naturalWorks) != 6 {
+		t.Fatal("natural rotation", e)
+	}
 	seen := map[string]bool{}
-	for i := 0; i < 6; i++ {
+	for i := 0; i < len(naturalWorks); i++ {
 		works, e := museumCandidates("daily", "natural", now.AddDate(0, 0, i))
 		if e != nil || len(works) != 6 || seen[works[0].ID] {
 			t.Fatal("natural rotation", e)
@@ -37,40 +41,22 @@ func TestNaturalHistoryVerifiedSourcesAndCollection(t *testing.T) {
 	hashes := map[string]bool{}
 	for _, w := range MuseumWorks() {
 		rec, raw, e := museumSource(w)
-		if e != nil || !rec.PublicDomain || hashes[rec.SHA256] || fmt.Sprintf("%x", sha256.Sum256(raw)) != rec.SHA256 {
+		if e != nil || !rec.PublicDomain || hashes[rec.SHA256] || fmt.Sprintf("%x", sha256.Sum256(raw)) != rec.SHA256 || !validMuseumInstitution(rec) {
 			t.Fatal("source invalid or duplicate", w.ID, e)
 		}
 		hashes[rec.SHA256] = true
-		if !seen[w.ID] {
-			continue
-		}
 		info, e := museumInfo(w)
-		if e != nil || info.Institution == "" || info.Rights == "" {
+		if e != nil || info.Institution != "The Met / Open Access" || info.Rights != "Public domain / CC0" {
 			t.Fatal(w.ID, e)
-		}
-		if w.Collection == "astronomical" {
-			if info.Institution != "Library of Congress" || strings.Contains(info.Rights, "CC0") || !strings.Contains(info.Rights, "No known restrictions on publication in the U.S.") {
-				t.Fatal("incorrect LOC rights", info)
-			}
-			bad := rec
-			bad.RightsAdvisory = "copyright restricted"
-			if validMuseumInstitution(bad) {
-				t.Fatal("unverified rights accepted")
-			}
-			cropped, e := museumDisplaySource(w, raw)
-			if e != nil {
-				t.Fatal(e)
-			}
-			im, e := png.Decode(bytes.NewReader(cropped))
-			r := museumScanCrops[w.ObjectID]
-			if e != nil || im.Bounds() != image.Rect(0, 0, r.Dx(), r.Dy()) {
-				t.Fatal("scan crop", e)
-			}
-		} else if info.Institution != "The Met / Open Access" || !strings.Contains(info.Rights, "CC0") {
-			t.Fatal("incorrect Met rights", info)
 		}
 		if w.Collection == "birds" && !strings.HasPrefix(info.Artist, "After John James Audubon") {
 			t.Fatal("missing exact artist role", info)
+		}
+	}
+	for _, w := range naturalWorks {
+		info, e := museumInfo(w)
+		if e != nil || info.Collection != "astronomical" && info.Collection != "botanical" && info.Collection != "birds" {
+			t.Fatal(w.ID, e)
 		}
 		s := DefaultConfig().Scenes[4]
 		s.MuseumWork = w.ID
@@ -89,5 +75,14 @@ func TestNaturalHistoryVerifiedSourcesAndCollection(t *testing.T) {
 			t.Fatal(e)
 		}
 		checkDisplaySVG(t, []byte(svg))
+	}
+	for oldID, replacement := range museumWorkAliases {
+		works, e := museumCandidates(oldID, "astronomical", now)
+		if e != nil || !museumWorkKnown(oldID) || len(works) != 1 || works[0].ID != replacement {
+			t.Fatal("legacy saved selection did not resolve", oldID, works, e)
+		}
+	}
+	if validMuseumInstitution(museumRecord{Provider: "unknown"}) {
+		t.Fatal("unknown artwork provider accepted")
 	}
 }
