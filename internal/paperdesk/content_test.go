@@ -225,6 +225,33 @@ func TestCalendarManualImportRejectsEmbeddedCalendarComponents(t *testing.T) {
 		}
 	}
 }
+
+func TestCalendarManualImportRejectsDuplicateEventUIDs(t *testing.T) {
+	duplicate := vevent("UID:meeting-1\nDTSTART:20261208T090000Z\nSUMMARY:First") +
+		vevent("UID:meeting-1\nDTSTART:20261209T090000Z\nSUMMARY:Second")
+	if _, err := ParseICS(ics(duplicate), "UTC"); err == nil {
+		t.Fatal("ordinary import accepted duplicate event UIDs")
+	}
+}
+
+func TestCalendarSnapshotReadKeepsPreviouslyAcceptedDuplicateUIDs(t *testing.T) {
+	duplicate := ics(vevent("UID:meeting-1\nDTSTART:20261208T090000Z\nSUMMARY:First") +
+		vevent("UID:meeting-1\nDTSTART:20261209T090000Z\nSUMMARY:Second"))
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	encoded, err := json.Marshal(newCalendarSnapshot("UTC", now, duplicate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "calendar.json")
+	if err := os.WriteFile(path, encoded, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	status, err := NewCalendarStore(path).Status(now)
+	if err != nil || !status.Available || status.Events != 2 {
+		t.Fatalf("previously saved calendar became unreadable: %+v %v", status, err)
+	}
+}
+
 func TestCalendarDailyRecurrencesKeepWallTimeAcrossDST(t *testing.T) {
 	cases := []struct {
 		name, zone, event, date, want string
@@ -236,6 +263,7 @@ func TestCalendarDailyRecurrencesKeepWallTimeAcrossDST(t *testing.T) {
 		{"spring series stops after COUNT", "America/New_York", "DTSTART;TZID=America/New_York:20260307T023000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Spring series", "2026-03-11", ""},
 		{"fall repeated hour uses its first occurrence", "Europe/Berlin", "DTSTART;TZID=Europe/Berlin:20261024T023000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Fall series", "2026-10-25", "2026-10-25 02:30 +0200"},
 		{"fall series retains wall time after offset change", "Europe/Berlin", "DTSTART;TZID=Europe/Berlin:20261024T023000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Fall series", "2026-10-26", "2026-10-26 02:30 +0100"},
+		{"fall series stops after COUNT", "Europe/Berlin", "DTSTART;TZID=Europe/Berlin:20261024T023000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Fall series", "2026-10-27", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -259,6 +287,31 @@ func TestCalendarDailyRecurrencesKeepWallTimeAcrossDST(t *testing.T) {
 		})
 	}
 }
+
+func TestCalendarDailyRecurrenceHandlesLordHoweHalfHourFold(t *testing.T) {
+	const zone = "Australia/Lord_Howe"
+	raw := ics(vevent("DTSTART;TZID=Australia/Lord_Howe:20240406T014500\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Half-hour fold"))
+	events, err := ParseICS(raw, zone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		date, want string
+	}{
+		{"2024-04-07", "2024-04-07 01:45 +1100"},
+		{"2024-04-08", "2024-04-08 01:45 +1030"},
+	} {
+		items, err := agendaItems(events, dayIn(t, tc.date, zone))
+		if err != nil || len(items) != 1 || items[0].Start.Format("2006-01-02 15:04 -0700") != tc.want {
+			t.Fatalf("%s recurrence = %+v, want %s (err %v)", tc.date, items, tc.want, err)
+		}
+	}
+	items, err := agendaItems(events, dayIn(t, "2024-04-09", zone))
+	if err != nil || len(items) != 0 {
+		t.Fatalf("series continued past COUNT: %+v (err %v)", items, err)
+	}
+}
+
 func TestContentRoutesAndDurability(t *testing.T) {
 	root := t.TempDir()
 	store, e := OpenWorkspace(filepath.Join(root, "workspace.json"))

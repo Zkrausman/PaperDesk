@@ -29,13 +29,23 @@ SKY_FILES = (
     "ATTRIBUTION.md", "HYG-LICENSE.txt", "ASTROPY-LICENSE.txt",
     "stars.csv", "constellation-roman87.dat", "constellation-names.dat",
 )
-MUSEUM_RECORDS = ("36491.json", "436535.json", "56988.json", "437881.json", "10497.json", "435809.json", "55736.json", "36967.json", "36937.json", "45294.json", "762055.json", "697702.json", "918304.json", "918310.json", "2002695502.json", "2011645257.json", "56897.json", "56184.json", "36515.json", "55402.json", "10578.json", "57055.json")
+MUSEUM_RECORDS = (
+    "36491.json", "436535.json", "56988.json", "437881.json", "10497.json",
+    "435809.json", "55736.json", "36967.json", "36937.json", "45294.json",
+    "762055.json", "697702.json", "918304.json", "918310.json", "193606.json",
+    "207816.json", "56897.json", "56184.json", "36515.json", "55402.json",
+    "10578.json", "57055.json",
+)
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+
+def tracked_paths(*prefixes):
+    raw = subprocess.check_output(["git", "ls-files", "-z", "--", *prefixes], cwd=ROOT)
+    return [ROOT / os.fsdecode(path) for path in raw.split(b"\0") if path]
 
 def environment(target):
     env = os.environ.copy()
@@ -80,12 +90,21 @@ def publish(path, data, executable=False):
 
 def bundled_docs(goroot, modern=False):
     docs = {
-        "HOST-SETUP.md": (ROOT / "docs/host-setup.md").read_bytes(),
+        "LICENSE": (ROOT / "LICENSE").read_bytes(),
+        "CONTRIBUTING.md": (ROOT / "CONTRIBUTING.md").read_bytes(),
         "README.md": (ROOT / "README.md").read_bytes(),
-        "firmware/README.md": (ROOT / "firmware/README.md").read_bytes(),
-        "firmware/autonomous-design.md": (ROOT / "firmware/autonomous-design.md").read_bytes(),
-        "firmware/verification.md": (ROOT / "firmware/verification.md").read_bytes(),
+        "HOST-SETUP.md": (
+            b"# PaperDesk host setup\n\n"
+            b"See the complete [host setup guide](docs/host-setup.md).\n"
+        ),
+        "web/paperdesk-brand.png": (ROOT / "web/paperdesk-brand.png").read_bytes(),
     }
+    for path in tracked_paths("docs", "firmware"):
+        if path.suffix.lower() == ".md":
+            docs[path.relative_to(ROOT).as_posix()] = path.read_bytes()
+    for path in tracked_paths("samples"):
+        if path.is_file():
+            docs[path.relative_to(ROOT).as_posix()] = path.read_bytes()
     icon_root = ROOT / "frontend" / "public" / "icons"
     for target, source in (("PaperDesk-logo.png", "brand.png"),
                            ("PaperDesk.ico", "favicon.ico"),
@@ -104,19 +123,21 @@ def bundled_docs(goroot, modern=False):
     if (goroot / "PATENTS").is_file():
         docs["DATA-LICENSES/Go-PATENTS.txt"] = (goroot / "PATENTS").read_bytes()
     for name in SKY_FILES:
-        docs["DATA-LICENSES/sky/" + name] = (ROOT / "internal/paperdesk/sky_assets" / name).read_bytes()
+        data = (ROOT / "internal/paperdesk/sky_assets" / name).read_bytes()
+        docs["DATA-LICENSES/sky/" + name] = data
+        docs["internal/paperdesk/sky_assets/" + name] = data
     for name in MUSEUM_RECORDS:
-        docs["DATA-LICENSES/museum/" + name] = (ROOT / "internal/paperdesk/museum_assets" / name).read_bytes()
+        data = (ROOT / "internal/paperdesk/museum_assets" / name).read_bytes()
+        docs["DATA-LICENSES/museum/" + name] = data
+        docs["internal/paperdesk/museum_assets/" + name] = data
+    for name in ("inter", "space-grotesk", "jetbrains-mono"):
+        notice = (ROOT / "frontend/public/assets/font-licenses" / (name + ".txt")).read_bytes()
+        docs["frontend/public/assets/font-licenses/" + name + ".txt"] = notice
+        docs["DATA-LICENSES/frontend/fonts/" + name + ".txt"] = notice
     if modern:
-        docs["docs/modern-ui-migration.md"] = (ROOT / "docs/modern-ui-migration.md").read_bytes()
-        docs["docs/bug-bash-matrix.md"] = (ROOT / "docs/bug-bash-matrix.md").read_bytes()
         frontend = ROOT / "frontend"
         lock = (frontend / "package-lock.json").read_bytes()
         docs["DATA-LICENSES/frontend/package-lock.json"] = lock
-        for name in ("inter", "space-grotesk", "jetbrains-mono"):
-            docs[f"DATA-LICENSES/frontend/fonts/{name}.txt"] = (
-                frontend / "public" / "assets" / "font-licenses" / (name + ".txt")
-            ).read_bytes()
         # Include notices for all installed locked non-dev entries (a
         # conservative superset of the JS runtime bundle). An absent peer
         # or optional entry is not redistributed as installed code.

@@ -13,7 +13,7 @@ im = Image.new('RGB',(W,H),inks[1])
 draw = ImageDraw.Draw(im)
 draw.fontmode = "1"
 font = ImageFont.load_default(size=13)
-names = {'red-fuji-full':'Red Fuji','rose-curator-mat':'Rose study','ursa-major-framed':'Ursa Major'}
+names = {'red-fuji-full':'Red Fuji','rose-curator-mat':'Rose study','blaeu-globe-framed':'Celestial globe'}
 draw.text((17,13),'WEEKLY GALLERY  /  7-13 DEC 2026',font=font,fill=inks[0])
 draw.text((17,30),'Simulated schedule · UTC · current representative frames',font=font,fill=inks[0])
 draw.line((16,48,784,48), fill=inks[0],width=2)

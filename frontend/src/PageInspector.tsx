@@ -13,12 +13,13 @@ import {WeatherImport,CalendarImport} from "./LocalImports.tsx";
 import {localContentDisabled} from "./parity.ts";
 import type {RunLocal} from "./local.ts";
 import type {ArtStatus,CachedContent} from "./hooks.ts";
+import {legacyMuseumWorkOption} from "./museum-legacy.ts";
 
 function Note({children}:{children:React.ReactNode}){return <Typography variant="caption" color="text.secondary" component="p">{children}</Typography>;}
 function Toggle({label,value,onChange,disabled}:{label:string;value:boolean;onChange:(value:boolean)=>void;disabled?:boolean}){
   return <FormControlLabel control={<Switch checked={value} disabled={disabled} onChange={e=>onChange(e.target.checked)}/>} label={label}/>;
 }
-const collectionOptions:Option[]=[{value:"all",label:"All classic works"},{value:"japan",label:"Japanese woodblock"},{value:"europe",label:"European painting"},{value:"america",label:"American landscape"},{value:"woodblock",label:"Weather in Woodblock"},{value:"natural",label:"Natural history"},{value:"botanical",label:"Botanical illustrations"},{value:"birds",label:"Audubon birds"},{value:"astronomical",label:"Historical star plates"}];
+const collectionOptions:Option[]=[{value:"all",label:"All classic works"},{value:"japan",label:"Japanese woodblock"},{value:"europe",label:"European painting"},{value:"america",label:"American landscape"},{value:"woodblock",label:"Weather in Woodblock"},{value:"natural",label:"Natural history"},{value:"botanical",label:"Botanical illustrations"},{value:"birds",label:"Audubon birds"},{value:"astronomical",label:"Celestial globes"}];
 
 export function ArtFrameControls({scene,device,effective,edit,disabled}:{scene:Scene;device:DeviceProfile;effective?:DisplayTheme;edit:(patch:ScenePatch)=>void;disabled:boolean}){
   if(!isArtFrameKind(scene.kind))return null;
@@ -94,7 +95,7 @@ export function PageInspector({scene,workspace,edit,onWorkspace,disabled,metadat
     case "seasonal":return <><SelectField label="Season" value={scene.seasonalMode||"auto"} items={[{value:"auto",label:"Auto · shared location"},...options(["winter","spring","summer","autumn"])]} disabled={disabled} onChange={seasonalMode=>edit({seasonalMode})}/><Toggle label="Show artwork caption" value={!!scene.museumCaption} disabled={disabled} onChange={museumCaption=>edit({museumCaption})}/><ArtDetails art={art} failed={artFailed}/>{office}</>;
     case "museum":{
       const works=[{value:"daily",label:"Daily selection (UTC)"},...(art?.catalog||[]).map(w=>({value:w.id,label:`${w.artist} · ${w.title}`}))];
-      const work=scene.museumWork||"daily";if(!works.some(w=>w.value===work))works.push({value:work,label:"Saved artwork · awaiting catalog"});
+      const work=scene.museumWork||"daily";if(!works.some(w=>w.value===work))works.push(legacyMuseumWorkOption(work,art?.catalog)||{value:work,label:"Saved artwork · awaiting catalog"});
       return <><SelectField label="Artwork" value={work} items={works} disabled={disabled} onChange={museumWork=>edit({museumWork})}/><SelectField label="Daily collection" value={scene.museumCollection||"all"} items={collectionOptions} disabled={disabled||work!=="daily"} onChange={museumCollection=>edit({museumCollection})}/><Toggle label="Artwork attribution caption" value={!!scene.museumCaption} disabled={disabled||!!scene.museumContext} onChange={museumCaption=>edit({museumCaption})}/><Toggle label="Museum context card" value={!!scene.museumContext} disabled={disabled} onChange={museumContext=>edit({museumContext})}/><ArtDetails art={art} failed={artFailed}/></>;
     }
     case "astronomy":return <><SelectField label="Astronomy view" value={scene.skyView||"approximate"} items={[{value:"tonight",label:"Tonight’s sky · official + catalog"},{value:"approximate",label:"Sun and moon · approximate"}]} disabled={disabled} onChange={skyView=>edit({skyView})}/>{scene.skyView==="tonight"?<SkyProviderControls content={content} disabled={localDisabled} runLocal={runLocal} refresh={refresh}/>:<AstronomyOverride scene={scene} disabled={disabled} edit={edit}/>} {office}</>;

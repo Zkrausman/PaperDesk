@@ -76,6 +76,7 @@ func TestSmartPhotoCropAndDiffusion(t *testing.T) {
 		t.Fatalf("uniform crop not centered: %f %f", x, y)
 	}
 }
+
 // A synthetic ramp checks local color coverage against the native nearest-ink
 // baseline; this is a software quality regression, not panel calibration.
 func TestPhotoDitherPreservesLocalToneOnNeutralRamp(t *testing.T) {
@@ -124,6 +125,86 @@ func TestPhotoDitherPreservesLocalToneOnNeutralRamp(t *testing.T) {
 		t.Fatalf("error diffusion local-tone error = %.2f, ordered = %.2f", diffusion, ordered)
 	}
 }
+
+// Pairwise chromatic midpoints exercise mixtures between all six preview inks;
+// the existing neutral ramp alone cannot catch a regression isolated to hue.
+func TestPhotoDitherPreservesLocalColorAcrossInkPairs(t *testing.T) {
+	const columns, rows = 5, 3
+	const tileWidth, tileHeight = 32, 32
+	width, height := columns*tileWidth, rows*tileHeight
+	source := image.NewNRGBA(image.Rect(0, 0, width, height))
+	wants := make([][3]float64, 0, len(photoPalette)*(len(photoPalette)-1)/2)
+	for first := 0; first < len(photoPalette); first++ {
+		for second := first + 1; second < len(photoPalette); second++ {
+			a := color.NRGBAModel.Convert(photoPalette[first]).(color.NRGBA)
+			b := color.NRGBAModel.Convert(photoPalette[second]).(color.NRGBA)
+			want := [3]float64{
+				math.Round((float64(a.R) + float64(b.R)) / 2),
+				math.Round((float64(a.G) + float64(b.G)) / 2),
+				math.Round((float64(a.B) + float64(b.B)) / 2),
+			}
+			wants = append(wants, want)
+			index := len(wants) - 1
+			midpoint := color.NRGBA{R: uint8(want[0]), G: uint8(want[1]), B: uint8(want[2]), A: 255}
+			left, top := index%columns*tileWidth, index/columns*tileHeight
+			for y := top; y < top+tileHeight; y++ {
+				for x := left; x < left+tileWidth; x++ {
+					source.SetNRGBA(x, y, midpoint)
+				}
+			}
+		}
+	}
+	data := auditPNG(t, source)
+	localColorError := func(mode string) float64 {
+		t.Helper()
+		encoded, err := renderPhotoAtMat(data, "contain", mode, width, height, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		again, err := renderPhotoAtMat(data, "contain", mode, width, height, 0)
+		if err != nil || !bytes.Equal(encoded, again) {
+			t.Fatalf("%s output is not deterministic: %v", mode, err)
+		}
+		frame, err := png.Decode(bytes.NewReader(encoded))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var total float64
+		for index, want := range wants {
+			left, top := index%columns*tileWidth, index/columns*tileHeight
+			var got [3]float64
+			// Ignore tile edges where diffusion can carry error across a color
+			// transition; score the steady-state local preview-RGB mix in each
+			// flat patch, not per-pixel perceptual quality or panel calibration.
+			for y := top + 8; y < top+24; y++ {
+				for x := left + 8; x < left+24; x++ {
+					r, g, b, _ := frame.At(x, y).RGBA()
+					got[0] += float64(r) / 257
+					got[1] += float64(g) / 257
+					got[2] += float64(b) / 257
+				}
+			}
+			const pixels = 16 * 16
+			for channel := range got {
+				got[channel] /= pixels
+			}
+			dr, dg, db := got[0]-want[0], got[1]-want[1], got[2]-want[2]
+			total += 3*dr*dr + 4*dg*dg + 2*db*db
+		}
+		return total / float64(len(wants))
+	}
+
+	nearest := localColorError("none")
+	ordered := localColorError("ordered")
+	diffusion := localColorError("diffusion")
+	if ordered >= nearest*0.8 {
+		t.Fatalf("ordered dither local-color error = %.2f, nearest = %.2f", ordered, nearest)
+	}
+	if diffusion >= nearest*0.65 {
+		t.Fatalf("error diffusion local-color error = %.2f, nearest = %.2f", diffusion, nearest)
+	}
+}
+
 func TestPhotoCollectionPersistence(t *testing.T) {
 	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
 	c := &PhotoCuration{Favorites: []string{a}, Albums: []PhotoAlbum{{ID: "album-one", Name: "Curated", PhotoIDs: []string{b, a}}}}
