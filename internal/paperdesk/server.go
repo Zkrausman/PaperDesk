@@ -228,7 +228,7 @@ func handleSetupSimulation(w http.ResponseWriter, r *http.Request, content *Loca
 		Steps: []string{
 			"Local E1002 profile selected: 800 × 480, six-color palette.",
 			"Scene validated; the local renderer supports a downloadable preview frame.",
-			"Next: download the exact 800 × 480 PNG, pack it with pack-frame, then run device-feed -check with the chosen frame, address and private token file (required for LAN). Keep credentials outside the editor.",
+			"Next: download the exact 800 × 480 PNG and pack it with pack-frame. The saved browser rotation is not part of the read-only feed; provide packed frames or a playlist separately. Then run device-feed -check with the chosen frame, address and private token file (required for LAN). Keep credentials outside the editor.",
 			"Physical checks skipped: no live feed or USB connection was tested, and no firmware was flashed. Offline input validation cannot confirm LAN reachability or panel behavior.",
 		},
 		PhysicalFlashAttempted: false,
