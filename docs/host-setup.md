@@ -134,7 +134,8 @@ SHA-256. It never returns a local path or token. A successful authenticated
 request confirms that the caller can reach the feed and that the selected file
 validates at that moment; it does not confirm that an E1002 polled, refreshed
 its panel, or is reachable over USB. The startup log confirms only that the
-local listener bound successfully.
+local listener bound successfully. `/status` has no last-device-poll timestamp
+or age; request it again to inspect the currently selected frame's validity.
 
 The script/toolchain for compiling ESP32-S3 firmware is Linux x86-64 only. Windows host preview, packing and serving are independent of that toolchain. Native Windows firmware build/USB flashing and physical panel behavior are not verified. See [firmware guide](firmware/README.md) (included documentation) for the separately built candidate, storage-clear procedure and physical acceptance checklist. Do not flash a nonexistent or unverified device.
 
