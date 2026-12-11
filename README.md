@@ -6,7 +6,7 @@
 
 **License:** [MIT](LICENSE) for project code. Bundled data, artwork, fonts, and brand assets have separate terms; see [assets and licensing](docs/assets-and-licensing.md).
 
-<img src="web/paperdesk-brand.png" alt="Gold outline display mark for PaperDesk" width="240" align="right">
+<img src="web/paperdesk-brand.png" alt="Gold folded-paper diamond mark for PaperDesk" width="240" align="right">
 
 ## Run locally
 
