@@ -244,10 +244,13 @@ func assertThemedContain(t *testing.T, a, b []byte, area image.Rectangle, source
 		t.Fatal("native bounds")
 	}
 	inkA, inkB := color.RGBAModel.Convert(photoPalette[inkIndex(beforeMat)]), color.RGBAModel.Convert(photoPalette[inkIndex(afterMat)])
+	// Match the renderer's source-coverage check at exact half-pixel edges.
+	// Equivalent floating-point expressions can differ by a few ULPs there.
+	const edgeEpsilon = 1e-7
 	for y := area.Min.Y; y < area.Max.Y; y++ {
 		for x := area.Min.X; x < area.Max.X; x++ {
 			p, q := color.RGBAModel.Convert(first.At(x, y)), color.RGBAModel.Convert(second.At(x, y))
-			if float64(x)+.5 >= x0 && float64(x)+.5 < x1 && float64(y)+.5 >= y0 && float64(y)+.5 < y1 {
+			if float64(x)+.5 >= x0-edgeEpsilon && float64(x)+.5 < x1+edgeEpsilon && float64(y)+.5 >= y0-edgeEpsilon && float64(y)+.5 < y1+edgeEpsilon {
 				if p != q {
 					t.Fatal("source art recolored", x, y)
 				}

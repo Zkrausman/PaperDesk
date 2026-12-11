@@ -343,7 +343,7 @@ func TestNaturalHistoryEditorEntryPoint(t *testing.T) {
 	rr := httptest.NewRecorder()
 	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/museum?work=ursa-major&collection=natural&context=true", nil))
 	var selection paperdesk.MuseumSelection
-	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &selection) != nil || len(selection.Catalog) != 22 || selection.Selected == nil || selection.Selected.Institution != "Library of Congress" || selection.Fallback {
+	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &selection) != nil || len(selection.Catalog) != 22 || selection.Selected == nil || selection.Selected.ID != "blaeu-globe" || selection.Selected.Institution != "The Met / Open Access" || selection.Fallback {
 		t.Fatal(rr.Code, rr.Body)
 	}
 	s := paperdesk.DefaultConfig().Scenes[4]

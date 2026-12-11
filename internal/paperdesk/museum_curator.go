@@ -37,12 +37,7 @@ func museumInfo(w MuseumWork) (MuseumInfo, error) {
 	if e != nil || !validMuseumInstitution(r) || r.Credit == "" {
 		return MuseumInfo{}, errors.New("unverified artwork metadata")
 	}
-	institution, rights := "The Met / Open Access", "Public domain / CC0"
-	if r.Provider == "loc" {
-		institution = "Library of Congress"
-		rights = r.PublicDomainBasis + "; " + r.RightsAdvisory
-	}
-	return MuseumInfo{ID: w.ID, Title: w.ShortTitle, Artist: r.Artist, Date: r.Date, Collection: w.Collection, Era: w.Era, Medium: w.Medium, Context: w.Context, Source: r.URL, Credit: r.Credit, Institution: institution, Rights: rights}, nil
+	return MuseumInfo{ID: w.ID, Title: w.ShortTitle, Artist: r.Artist, Date: r.Date, Collection: w.Collection, Era: w.Era, Medium: w.Medium, Context: w.Context, Source: r.URL, Credit: r.Credit, Institution: "The Met / Open Access", Rights: "Public domain / CC0"}, nil
 }
 
 // The injected check makes corrupt/missing local assets independently testable.
@@ -145,10 +140,7 @@ func MuseumContextSVG(id string) (string, error) {
 		officeText(&b, 525, 322+20*i, 15, black, "start", "Georgia,serif", v)
 	}
 	line(&b, 24, 451, 776, 451, 1, black)
-	sourceLabel := "THE MET · OPEN ACCESS · PUBLIC DOMAIN"
-	if info.Institution == "Library of Congress" {
-		sourceLabel = "LIBRARY OF CONGRESS · PUBLIC DOMAIN (US)"
-	}
+	sourceLabel := "THE MET · OPEN ACCESS · CC0"
 	label(&b, 24, 473, black, "start", sourceLabel)
 	label(&b, 776, 473, black, "end", "CURATED COLLECTION")
 	b.WriteString("</svg>")
@@ -238,12 +230,12 @@ func renderMuseumContext(s Scene, w MuseumWork, source []byte, t *Theme, fallbac
 	}
 	if s.ArtFrame != nil {
 		if e = designRasterArt(plate, image.Rect(24, 74, 494, 438), s.ArtFrame, func(width, height int, mat uint8) ([]byte, error) {
-			return renderMuseumArtMat(w, source, width, height, mat)
+			return renderMuseumArtMat(source, width, height, mat)
 		}); e != nil {
 			return nil, e
 		}
 	} else {
-		artData, e := renderMuseumArtMat(w, source, 470, 364, bg)
+		artData, e := renderMuseumArtMat(source, 470, 364, bg)
 		if e != nil {
 			return nil, e
 		}
